@@ -27,6 +27,7 @@ class LLMS_Settings_Security extends LLMS_Settings_Page {
 	 * Get settings array
 	 *
 	 * @since 9.0.0
+	 * @since [version] Added Bunny Stream settings.
 	 *
 	 * @return array
 	 */
@@ -140,6 +141,59 @@ class LLMS_Settings_Security extends LLMS_Settings_Page {
 				'id'   => 'security_and_spam_options_end',
 				'type' => 'sectionend',
 			);
+
+		$account_settings = array_merge(
+			$account_settings,
+			array(
+				array(
+					'id'   => 'bunny_stream_options_start',
+					'type' => 'sectionstart',
+				),
+				array(
+					'desc'  => __( 'Bunny Stream video URLs can be pasted into any Video Embed URL field. For libraries with embed token authentication turned on, add the library\'s token authentication key so embeds are signed.', 'lifterlms' ),
+					'id'    => 'bunny_stream_options_title',
+					'title' => __( 'Bunny Stream Videos', 'lifterlms' ),
+					'type'  => 'title',
+				),
+				array(
+					'autoload' => false,
+					'default'  => '',
+					'desc'     => '<br>' . __( 'Only sign videos from this library. Leave blank to sign videos from every library.', 'lifterlms' ),
+					'id'       => 'lifterlms_bunny_stream_library_id',
+					'title'    => __( 'Library ID', 'lifterlms' ),
+					'type'     => 'text',
+				),
+				array(
+					'autoload'          => false,
+					'default'           => '',
+					'desc'              => '<br>' . __( 'Found under Stream > Library > Security > Token authentication. This is not the library API key. Saved keys are partially hidden. Can also be defined in wp-config.php as LLMS_BUNNY_STREAM_TOKEN_KEY.', 'lifterlms' ),
+					'id'                => 'lifterlms_bunny_stream_token_key',
+					'secure_option'     => 'LLMS_BUNNY_STREAM_TOKEN_KEY',
+					'obfuscate'         => true,
+					'title'             => __( 'Token Authentication Key', 'lifterlms' ),
+					'type'              => 'text',
+					'custom_attributes' => array(
+						'autocomplete' => 'off',
+						'spellcheck'   => 'false',
+					),
+				),
+				array(
+					'autoload'          => false,
+					'default'           => HOUR_IN_SECONDS,
+					'desc'              => '<br>' . __( 'How long a signed embed stays playable after the page loads.', 'lifterlms' ),
+					'id'                => 'lifterlms_bunny_stream_token_ttl',
+					'title'             => __( 'Token Lifetime (seconds)', 'lifterlms' ),
+					'type'              => 'number',
+					'custom_attributes' => array(
+						'min' => 300,
+					),
+				),
+				array(
+					'id'   => 'bunny_stream_options_end',
+					'type' => 'sectionend',
+				),
+			)
+		);
 
 		/**
 		 * Filters the account settings.

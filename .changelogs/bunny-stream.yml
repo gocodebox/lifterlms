@@ -1,0 +1,3 @@
+significance: minor
+type: added
+entry: "Added support for Bunny Stream video URLs in the Video Embed URL field, with optional token authentication (LifterLMS > Settings > Security)."

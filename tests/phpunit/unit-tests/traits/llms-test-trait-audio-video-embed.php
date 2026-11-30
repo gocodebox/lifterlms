@@ -126,6 +126,94 @@ class LLMS_Test_Audio_Video_Embed_Trait extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test that Bunny Stream URLs are embedded as a player iframe without an oEmbed request.
+	 *
+	 * @since [version]
+	 */
+	public function test_get_embed_bunny_stream_urls() {
+
+		$requested = array();
+		$handler   = function ( $result, $url ) use ( &$requested ) {
+			$requested[] = $url;
+			return $result;
+		};
+		add_filter( 'pre_oembed_result', $handler, 10, 2 );
+
+		$guid  = 'acb95221-ad10-4d4e-94f9-271dfd7ea958';
+		$attrs = 'loading="lazy" style="border:0;" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+
+		$this->mock->set( 'video_embed', "https://player.mediadelivery.net/embed/826615/{$guid}" );
+		$this->assertEquals( "<iframe src=\"https://player.mediadelivery.net/embed/826615/{$guid}\" title=\"Mock Post with the Audio Video Embed Trait\" {$attrs}", $this->mock->get_video() );
+
+		// A play page URL becomes an embed URL and keeps its player options; an uppercase GUID is lowercased.
+		$this->mock->set( 'video_embed', 'https://player.mediadelivery.net/play/826615/' . strtoupper( $guid ) . '?t=30s&autoplay=false' );
+		$this->assertEquals( "<iframe src=\"https://player.mediadelivery.net/embed/826615/{$guid}?t=30s&#038;autoplay=false\" title=\"Mock Post with the Audio Video Embed Trait\" {$attrs}", $this->mock->get_video() );
+
+		// The legacy player host is kept, and a pasted token is dropped when there's no key to re-sign it.
+		$this->mock->set( 'video_embed', "https://iframe.mediadelivery.net/embed/826615/{$guid}?token=abc&expires=1" );
+		$this->assertEquals( "<iframe src=\"https://iframe.mediadelivery.net/embed/826615/{$guid}\" title=\"Mock Post with the Audio Video Embed Trait\" {$attrs}", $this->mock->get_video() );
+
+		$this->assertEquals( array(), $requested );
+
+		// Other URLs on the host still go through oEmbed.
+		$this->mock->set( 'video_embed', 'https://player.mediadelivery.net/embed/826615/not-a-guid' );
+		$this->mock->get_video();
+		$this->assertEquals( array( 'https://player.mediadelivery.net/embed/826615/not-a-guid' ), $requested );
+
+		remove_filter( 'pre_oembed_result', $handler, 10 );
+	}
+
+	/**
+	 * Test that Bunny Stream embeds are signed with the saved token authentication key.
+	 *
+	 * @since [version]
+	 */
+	public function test_get_embed_bunny_stream_signed() {
+
+		add_filter( 'llms_bunny_stream_disable_page_cache', '__return_false' );
+
+		$guid = 'acb95221-ad10-4d4e-94f9-271dfd7ea958';
+		$src  = function () {
+			preg_match( '/src="([^"]+)"/', $this->mock->get_video(), $m );
+			parse_str( (string) wp_parse_url( html_entity_decode( $m[1] ), PHP_URL_QUERY ), $query );
+			return array( strtok( html_entity_decode( $m[1] ), '?' ), $query );
+		};
+
+		// Without a key, a pasted token is dropped and the embed is unsigned.
+		$this->mock->set( 'video_embed', "https://player.mediadelivery.net/embed/826615/{$guid}?autoplay=true&token=old&expires=1" );
+		$this->assertEquals( array( 'autoplay' => 'true' ), $src()[1] );
+
+		update_option( 'lifterlms_bunny_stream_token_key', 'secret-key' );
+		update_option( 'lifterlms_bunny_stream_token_ttl', 600 );
+
+		$before = time();
+		list( $url, $query ) = $src();
+		$this->assertEquals( "https://player.mediadelivery.net/embed/826615/{$guid}", $url );
+		$this->assertEquals( array( 'autoplay', 'token', 'expires' ), array_keys( $query ) );
+		$this->assertGreaterThanOrEqual( $before + 600, (int) $query['expires'] );
+		$this->assertLessThanOrEqual( time() + 600, (int) $query['expires'] );
+		$this->assertEquals( hash( 'sha256', 'secret-key' . $guid . $query['expires'] ), $query['token'] );
+
+		// Only the configured library is signed.
+		update_option( 'lifterlms_bunny_stream_library_id', '111' );
+		$this->assertArrayNotHasKey( 'token', $src()[1] );
+		update_option( 'lifterlms_bunny_stream_library_id', '826615' );
+		$this->assertArrayHasKey( 'token', $src()[1] );
+
+		// The filter can supply a key for another library.
+		$filter = function ( $key, $library_id ) {
+			return '222' === $library_id ? 'other-key' : $key;
+		};
+		add_filter( 'llms_bunny_stream_token_key', $filter, 10, 2 );
+		$this->mock->set( 'video_embed', "https://player.mediadelivery.net/embed/222/{$guid}" );
+		$query = $src()[1];
+		$this->assertEquals( hash( 'sha256', 'other-key' . $guid . $query['expires'] ), $query['token'] );
+		remove_filter( 'llms_bunny_stream_token_key', $filter, 10 );
+
+		remove_filter( 'llms_bunny_stream_disable_page_cache', '__return_false' );
+	}
+
+	/**
 	 * Test the {@see LLMS_Trait_Audio_Video_Embed::get_video()} method.
 	 *
 	 * @since 5.3.0
