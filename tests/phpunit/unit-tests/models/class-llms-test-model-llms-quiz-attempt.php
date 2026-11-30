@@ -742,6 +742,57 @@ class LLMS_Test_Model_Quiz_Attempt extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * A student cannot see grading details or correct answers of an attempt that is still in progress.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_results_hidden_while_attempt_incomplete() {
+
+		$student = $this->factory->student->create();
+		$attempt = $this->get_mock_attempt( 3, $student );
+		$quiz    = $attempt->get_quiz();
+		$quiz->set( 'show_correct_answer', 'yes' );
+		$quiz->set( 'can_be_resumed', 'no' );
+		$attempt->start();
+
+		$render = function () use ( $attempt ) {
+			ob_start();
+			lifterlms_template_quiz_attempt_results( $attempt );
+			lifterlms_template_quiz_attempt_results_questions_list( $attempt );
+			return ob_get_clean();
+		};
+
+		// The student, while the non-resumable attempt is incomplete.
+		wp_set_current_user( $student );
+		$html = $render();
+		$this->assertStringNotContainsString( 'llms-quiz-attempt-question ', $html );
+		$this->assertStringNotContainsString( 'llms-correct-answer', $html );
+		$this->assertStringNotContainsString( 'llms-quiz-results-aside', $html );
+		$this->assertStringContainsString( 'This attempt has not been completed', $html );
+		$this->assertTrue( $attempt->are_results_hidden() );
+
+		// Staff on the admin reporting screen still see what was recorded.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		set_current_screen( 'lifterlms_page_llms-reporting' );
+		$this->assertFalse( $attempt->are_results_hidden() );
+		$this->assertStringContainsString( 'llms-quiz-attempt-question ', $render() );
+		set_current_screen( 'front' );
+
+		// Once the attempt has ended, the student sees the results.
+		wp_set_current_user( $student );
+		$attempt->end();
+		$this->assertFalse( $attempt->are_results_hidden() );
+		$html = $render();
+		$this->assertStringContainsString( 'llms-quiz-attempt-question ', $html );
+		$this->assertStringContainsString( 'llms-correct-answer', $html );
+
+		wp_set_current_user( 0 );
+
+	}
+
+	/**
 	 * Returns a question object id given a LLMS_Quiz_Attempt
 	 *
 	 * @since 5.3.0
