@@ -1172,17 +1172,97 @@ abstract class LLMS_REST_Posts_Controller extends LLMS_REST_Controller {
 			'ping_status'      => $object->get( 'ping_status' ),
 			'content'          => array(
 				'raw'       => $object->get( 'content', true ),
-				'rendered'  => $password_required ? '' : apply_filters( 'the_content', $object->get( 'content', true ) ),
+				'rendered'  => $password_required ? '' : $this->get_rendered_content( $object ),
 				'protected' => (bool) $password,
 			),
 			'excerpt'          => array(
 				'raw'       => $object->get( 'excerpt', true ),
-				'rendered'  => $password_required ? '' : apply_filters( 'the_excerpt', $object->get( 'excerpt' ) ),
+				'rendered'  => $password_required || $this->is_excerpt_hidden_by_sales_page( $object ) ? '' : apply_filters( 'the_excerpt', $object->get( 'excerpt' ) ),
 				'protected' => (bool) $password,
 			),
 		);
 
 		return $data;
+	}
+
+	/**
+	 * Determine if the current user gets the sales page of an object instead of its content.
+	 *
+	 * @since [version]
+	 *
+	 * @param LLMS_Post_Model $object The LLMS_Post_Model object.
+	 * @return bool
+	 */
+	protected function is_sales_page_shown( $object ) {
+
+		$post_id = $object->get( 'id' );
+
+		return post_type_supports( get_post_type( $post_id ), 'llms-sales-page' )
+			&& ! current_user_can( 'edit_post', $post_id )
+			&& ! llms_is_user_enrolled( get_current_user_id(), $post_id );
+	}
+
+	/**
+	 * Determine if the rendered excerpt of an object must be hidden from the current user.
+	 *
+	 * Without an excerpt of its own, the excerpt is generated from the content, which users
+	 * redirected to the sales page never get on the front end.
+	 *
+	 * @since [version]
+	 *
+	 * @param LLMS_Post_Model $object The LLMS_Post_Model object.
+	 * @return bool
+	 */
+	protected function is_excerpt_hidden_by_sales_page( $object ) {
+
+		return '' === trim( (string) $object->get( 'excerpt', true ) )
+			&& $this->is_sales_page_shown( $object )
+			&& is_callable( array( $object, 'has_sales_page_redirect' ) )
+			&& $object->has_sales_page_redirect();
+	}
+
+	/**
+	 * Render the content of an object as the current user would see it on the front end.
+	 *
+	 * `llms_page_restricted()` applies the course and membership enrollment restriction on singular
+	 * requests only, which a REST request never is. Without this, users who are not enrolled would
+	 * receive the full content of a course or membership whose sales page shows them other content
+	 * or redirects them away.
+	 *
+	 * @since [version]
+	 *
+	 * @param LLMS_Post_Model $object The LLMS_Post_Model object.
+	 * @return string
+	 */
+	protected function get_rendered_content( $object ) {
+
+		$content   = $object->get( 'content', true );
+		$post_id   = $object->get( 'id' );
+		$post_type = get_post_type( $post_id );
+
+		if ( ! $this->is_sales_page_shown( $object ) ) {
+			return apply_filters( 'the_content', $content );
+		}
+
+		// On the front end, users who are not enrolled are redirected to the sales page and never get the content.
+		if ( is_callable( array( $object, 'has_sales_page_redirect' ) ) && $object->has_sales_page_redirect() ) {
+			return '';
+		}
+
+		$restrict = function ( $results, $restricted_id ) use ( $post_id, $post_type ) {
+			if ( absint( $restricted_id ) === absint( $post_id ) ) {
+				$results['restriction_id'] = $post_id;
+				$results['reason']         = 'llms_membership' === $post_type ? 'enrollment_membership' : 'enrollment_course';
+			}
+			return $results;
+		};
+
+		// Have `llms_get_post_content()` swap in the sales page content, as it does on the front end.
+		add_filter( 'llms_page_restricted_before_check_access', $restrict, 10, 2 );
+		$rendered = apply_filters( 'the_content', $content );
+		remove_filter( 'llms_page_restricted_before_check_access', $restrict, 10 );
+
+		return $rendered;
 	}
 
 	/**

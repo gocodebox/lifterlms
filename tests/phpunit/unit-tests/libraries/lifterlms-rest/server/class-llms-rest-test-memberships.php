@@ -1421,4 +1421,44 @@ class LLMS_REST_Test_Memberships extends LLMS_REST_Unit_Test_Case_Posts {
 		// Not found.
 		$this->assertEquals( 404, $response->get_status() );
 	}
+
+	/**
+	 * The rendered content of a membership with a sales page is only output to members and users who can edit it.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_rendered_content_follows_sales_page() {
+
+		$membership = $this->factory->membership->create_and_get();
+		wp_update_post(
+			array(
+				'ID'           => $membership->get( 'id' ),
+				'post_content' => 'ENROLLED-ONLY-MARKER',
+				'post_excerpt' => 'SALES-PAGE-MARKER',
+			)
+		);
+		$membership->set( 'sales_page_content_type', 'content' );
+
+		$member = $this->factory->student->create();
+		llms_enroll_student( $member, $membership->get( 'id' ) );
+
+		$GLOBALS['wp']->query_vars['rest_route'] = $this->route;
+
+		foreach ( array( 0 => false, $this->factory->student->create() => false, $member => true ) as $user_id => $full ) {
+			wp_set_current_user( $user_id );
+			$rendered = $this->perform_mock_request( 'GET', $this->route . '/' . $membership->get( 'id' ) )->get_data()['content']['rendered'];
+			if ( $full ) {
+				$this->assertStringContainsString( 'ENROLLED-ONLY-MARKER', $rendered, $user_id );
+			} else {
+				$this->assertStringNotContainsString( 'ENROLLED-ONLY-MARKER', $rendered, $user_id );
+				$this->assertStringContainsString( 'SALES-PAGE-MARKER', $rendered, $user_id );
+			}
+		}
+
+		unset( $GLOBALS['wp']->query_vars['rest_route'] );
+
+	}
+
 }
