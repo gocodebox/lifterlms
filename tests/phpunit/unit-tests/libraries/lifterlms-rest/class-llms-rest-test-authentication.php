@@ -10,11 +10,20 @@
  */
 class LLMS_REST_Test_Authentication extends LLMS_REST_Unit_Test_Case_Base {
 
+	/**
+	 * Value of the global `$pagenow` before the test, restored on tear down.
+	 *
+	 * @var string|null
+	 */
+	private $original_pagenow;
+
 	public function set_up() {
 
 		parent::set_up();
 
 		$this->auth = new LLMS_REST_Authentication();
+
+		$this->original_pagenow = isset( $GLOBALS['pagenow'] ) ? $GLOBALS['pagenow'] : null;
 
 	}
 
@@ -36,6 +45,8 @@ class LLMS_REST_Test_Authentication extends LLMS_REST_Unit_Test_Case_Base {
 			unset( $GLOBALS['wp']->query_vars['rest_route'] );
 		}
 
+		$GLOBALS['pagenow'] = $this->original_pagenow;
+
 		parent::tear_down();
 
 	}
@@ -45,10 +56,15 @@ class LLMS_REST_Test_Authentication extends LLMS_REST_Unit_Test_Case_Base {
 	 *
 	 * @since 1.0.0-beta.1
 	 * @since 1.0.0-beta.12 Unset the global `current_user` where needed to catch possibile infinite loops on authentication error.
+	 * @since [version] Set up the request as a REST request served by the front controller.
 	 *
 	 * @return void
 	 */
 	public function test_authenticate() {
+
+		// A REST request served by the front controller, as `rest_api_loaded()` sees it.
+		$GLOBALS['pagenow']                      = 'index.php';
+		$GLOBALS['wp']->query_vars['rest_route'] = '/llms/v1/mock';
 
 		$expected_actions = did_action( 'llms_rest_basic_auth_success' );
 
@@ -94,6 +110,64 @@ class LLMS_REST_Test_Authentication extends LLMS_REST_Unit_Test_Case_Base {
 		$_SERVER['HTTP_X_LLMS_CONSUMER_KEY'] = 'fakekey';
 		$this->assertEquals( false, $this->auth->authenticate( false ) );
 		$this->assertEquals( $expected_actions, did_action( 'llms_rest_basic_auth_success' ) );
+
+	}
+
+	/**
+	 * Test API keys only authenticate requests that WordPress can dispatch through the REST server.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_authenticate_only_for_rest_dispatch() {
+
+		global $pagenow, $wp_actions;
+
+		$_SERVER['HTTPS'] = 'ON';
+		$owner            = $this->get_mock_api_key( 'read' )->get( 'user_id' );
+
+		// Front controller before the request is parsed: authenticates.
+		unset( $wp_actions['parse_request'] );
+		$pagenow                = 'index.php';
+		$_SERVER['REQUEST_URI'] = '/wp-json/llms/v1/courses';
+		$this->assertEquals( $owner, $this->auth->authenticate( false ) );
+
+		// Other entry points that only look like a LifterLMS REST request: never authenticate.
+		$_SERVER['REQUEST_URI'] = '/wp-admin/admin-ajax.php?rest_route=/llms/v1/courses';
+		$pagenow                = 'admin-ajax.php';
+		$this->assertFalse( $this->auth->authenticate( false ) );
+
+		$pagenow = 'index.php';
+		set_current_screen( 'dashboard' );
+		$this->assertFalse( $this->auth->authenticate( false ) );
+		set_current_screen( 'front' );
+
+		$_SERVER['REQUEST_URI'] = '/wp-comments-post.php?rest_route=/llms/v1/courses';
+		$pagenow                = 'wp-comments-post.php';
+		$this->assertFalse( $this->auth->authenticate( false ) );
+
+		// Once parsed, only a request with a REST route authenticates.
+		$pagenow                     = 'index.php';
+		$wp_actions['parse_request'] = 1;
+		$_SERVER['REQUEST_URI']      = '/x/wp-json/llms/';
+		$this->assertFalse( $this->auth->authenticate( false ) );
+
+		$_SERVER['REQUEST_URI']                  = '/wp-json/llms/v1/courses';
+		$GLOBALS['wp']->query_vars['rest_route'] = '/llms/v1/courses';
+		$this->assertEquals( $owner, $this->auth->authenticate( false ) );
+
+		// Identity granted before parsing is kept for a REST request...
+		wp_set_current_user( $owner );
+		$this->auth->drop_identity_without_rest_dispatch();
+		$this->assertEquals( $owner, get_current_user_id() );
+		$this->assertNotNull( LLMS_Unit_Test_Util::get_private_property_value( $this->auth, 'api_key' ) );
+
+		// ...and dropped for a front-end path that merely contains `/wp-json/llms/`.
+		unset( $GLOBALS['wp']->query_vars['rest_route'] );
+		$this->auth->drop_identity_without_rest_dispatch();
+		$this->assertEquals( 0, get_current_user_id() );
+		$this->assertNull( LLMS_Unit_Test_Util::get_private_property_value( $this->auth, 'api_key' ) );
 
 	}
 

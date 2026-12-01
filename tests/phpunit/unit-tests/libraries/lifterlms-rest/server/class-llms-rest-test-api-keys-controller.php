@@ -272,6 +272,60 @@ class LLMS_REST_Test_API_Keys_Controller extends LLMS_REST_Unit_Test_Case_Server
 	}
 
 	/**
+	 * Test an LMS Manager cannot change or delete a key owned by a user they cannot edit.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_update_delete_item_forbidden_existing_owner() {
+
+		$manager = $this->factory->user->create( array( 'role' => 'lms_manager' ) );
+		$admin   = $this->factory->user->create( array( 'role' => 'administrator' ) );
+
+		$key = $this->get_mock_api_key( 'read', $admin, false );
+		$id  = $key->get( 'id' );
+
+		wp_set_current_user( $manager );
+
+		$requests = array(
+			array( 'POST', array( 'permissions' => 'read_write' ) ),
+			array( 'POST', array( 'user_id' => $manager ) ),
+			array( 'POST', array( 'description' => 'changed' ) ),
+			array( 'DELETE', array() ),
+		);
+		foreach ( $requests as $req ) {
+			$response = $this->perform_mock_request( $req[0], sprintf( '%1$s/%2$d', $this->route, $id ), $req[1] );
+			$this->assertResponseStatusEquals( 403, $response );
+			$this->assertResponseCodeEquals( 'llms_rest_forbidden_request', $response );
+		}
+
+		// Key unchanged.
+		$key = LLMS_REST_API()->keys()->get( $id );
+		$this->assertEquals( $admin, $key->get( 'user_id' ) );
+		$this->assertEquals( 'read', $key->get( 'permissions' ) );
+		$this->assertNotEquals( 'changed', $key->get( 'description' ) );
+
+		// The same manager can still change and delete their own key.
+		$own = $this->get_mock_api_key( 'read', $manager, false )->get( 'id' );
+		$response = $this->perform_mock_request( 'POST', sprintf( '%1$s/%2$d', $this->route, $own ), array( 'permissions' => 'read_write' ) );
+		$this->assertResponseStatusEquals( 200, $response );
+		$this->assertEquals( 'read_write', LLMS_REST_API()->keys()->get( $own )->get( 'permissions' ) );
+		$response = $this->perform_mock_request( 'DELETE', sprintf( '%1$s/%2$d', $this->route, $own ) );
+		$this->assertResponseStatusEquals( 204, $response );
+		$this->assertFalse( LLMS_REST_API()->keys()->get( $own ) );
+
+		// An administrator can still change and delete the administrator's key.
+		wp_set_current_user( $admin );
+		$response = $this->perform_mock_request( 'POST', sprintf( '%1$s/%2$d', $this->route, $id ), array( 'permissions' => 'read_write' ) );
+		$this->assertResponseStatusEquals( 200, $response );
+		$response = $this->perform_mock_request( 'DELETE', sprintf( '%1$s/%2$d', $this->route, $id ) );
+		$this->assertResponseStatusEquals( 204, $response );
+		$this->assertFalse( LLMS_REST_API()->keys()->get( $id ) );
+
+	}
+
+	/**
 	 * Test the permissions check methods.
 	 *
 	 * @return void
