@@ -228,6 +228,63 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Listings of several posts never output an awarded certificate the current user cannot view.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_exclude_unviewable_certificates_from_listings() {
+
+		$student_a = $this->factory->student->create();
+		$student_b = $this->factory->student->create();
+
+		$cert_a = $this->factory->post->create(
+			array(
+				'post_type'    => 'llms_my_certificate',
+				'post_author'  => $student_a,
+				'post_content' => 'CERT_A_BODY',
+				'post_date'    => '2026-01-01 00:00:00',
+			)
+		);
+		$cert_b = $this->factory->post->create(
+			array(
+				'post_type'   => 'llms_my_certificate',
+				'post_author' => $student_b,
+				'post_date'   => '2026-02-01 00:00:00',
+			)
+		);
+		$public = $this->factory->post->create( array( 'post_date' => '2026-03-01 00:00:00' ) );
+
+		// Logged out, a public post sorts first.
+		wp_set_current_user( 0 );
+		$this->go_to( add_query_arg( 'post_type', array( 'post', 'llms_my_certificate' ), home_url( '/' ) ) );
+		$ids = wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' );
+		$this->assertContains( $public, $ids );
+		$this->assertNotContains( $cert_a, $ids );
+		$this->assertNotContains( $cert_b, $ids );
+
+		// Logged in, the student's own certificate sorts first.
+		wp_set_current_user( $student_b );
+		$this->go_to( add_query_arg( 'post_type', 'llms_my_certificate', home_url( '/' ) ) );
+		$this->assertSame( array( $cert_b ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+
+		// Logged out, a shared certificate sorts first.
+		wp_set_current_user( 0 );
+		( new LLMS_User_Certificate( $cert_b ) )->set( 'allow_sharing', 'yes' );
+		$this->go_to( add_query_arg( 'post_type', 'llms_my_certificate', home_url( '/' ) ) );
+		$this->assertSame( array( $cert_b ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+
+		// The owner still sees their own certificate in a listing.
+		wp_set_current_user( $student_a );
+		$this->go_to( add_query_arg( 'post_type', 'llms_my_certificate', home_url( '/' ) ) );
+		$this->assertSame( array( $cert_b, $cert_a ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+
+		wp_set_current_user( 0 );
+
+	}
+
+	/**
 	 * Test exclude_protected_posts_from_feeds().
 	 *
 	 * @since 10.3.0

@@ -55,6 +55,7 @@ class LLMS_Query {
 
 		add_action( 'pre_get_posts', array( $this, 'pre_get_posts' ), 15 );
 		add_filter( 'the_posts', array( $this, 'exclude_protected_posts_from_feeds' ), 10, 2 );
+		add_filter( 'the_posts', array( $this, 'exclude_unviewable_certificates_from_listings' ), 10, 2 );
 		add_filter( 'is_post_embeddable', array( $this, 'maybe_disable_certificate_embed' ), 10, 2 );
 		add_filter( 'oembed_response_data', array( $this, 'maybe_hide_certificate_oembed' ), 20, 2 );
 		add_filter( 'redirect_canonical', array( $this, 'maybe_prevent_certificate_canonical_redirect' ), 10, 2 );
@@ -407,6 +408,36 @@ class LLMS_Query {
 
 		foreach ( $posts as $post ) {
 			if ( $post instanceof WP_Post && in_array( $post->post_type, self::get_feed_excluded_post_types(), true ) ) {
+				continue;
+			}
+			$filtered[] = $post;
+		}
+
+		return $filtered;
+	}
+
+	/**
+	 * Drop awarded certificates the current user cannot view from front-end listings.
+	 *
+	 * `maybe_404_certificate()` only checks the first post of the main query, which protects
+	 * singular requests. A listing can hold several certificates, or start with another post type.
+	 *
+	 * @since [version]
+	 *
+	 * @param WP_Post[] $posts Array of post objects.
+	 * @param WP_Query  $query Query object.
+	 * @return WP_Post[]
+	 */
+	public function exclude_unviewable_certificates_from_listings( $posts, $query ) {
+
+		if ( is_admin() || ! $query instanceof WP_Query || ! $query->is_main_query() || $query->is_singular() || ! $posts ) {
+			return $posts;
+		}
+
+		$filtered = array();
+
+		foreach ( $posts as $post ) {
+			if ( $this->is_unviewable_awarded_certificate( $post ) ) {
 				continue;
 			}
 			$filtered[] = $post;
