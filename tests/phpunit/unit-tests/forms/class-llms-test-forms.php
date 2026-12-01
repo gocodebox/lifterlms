@@ -1497,6 +1497,50 @@ class LLMS_Test_Forms extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Field block attributes saved by an author cannot add attributes or script to the rendered field.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_render_field_block_attributes_cannot_add_attributes() {
+
+		$blocks = array(
+			array( 'html_attrs' => array( 'autofocus' => 'autofocus', 'onfocus' => 'window.x=1' ) ),
+			array( 'match' => 'x" style="color:red' ),
+			array( 'field' => 'text" style="color:red' ),
+			array( 'className' => array( 'a" style="color:red' ) ),
+		);
+
+		foreach ( $blocks as $i => $attrs ) {
+
+			$attrs  = array_merge( array( 'field' => 'text', 'id' => "llms-qa-{$i}", 'name' => "llms-qa-{$i}", 'data_store' => false ), $attrs );
+			$parsed = parse_blocks( sprintf( '<!-- wp:llms/form-field-text %s /-->', wp_json_encode( $attrs ) ) );
+			$html   = $this->forms->render_field_block( '', $parsed[0] );
+
+			$tags = new WP_HTML_Tag_Processor( $html );
+			while ( $tags->next_tag() ) {
+				$this->assertSame( array(), $tags->get_attribute_names_with_prefix( 'on' ), $html );
+				$this->assertNull( $tags->get_attribute( 'style' ), $html );
+			}
+		}
+
+		// The password strength settings can't leave the inline script.
+		$parsed = parse_blocks( '<!-- wp:llms/form-field-password {"field":"password","id":"llms-password-strength-meter","min_strength":"weak\');window.x=1;(\'"} /-->' );
+		$this->forms->render_field_block( '', $parsed[0] );
+		do_action( 'wp_enqueue_scripts' );
+
+		$inline = LLMS_Unit_Test_Util::get_private_property_value( llms()->assets, 'inline' );
+		$script = $inline['llms-pw-strength-settings']['asset'];
+		$this->assertStringNotContainsString( 'window.x', $script );
+		$this->assertStringContainsString( '"min_strength":"weak"', $script );
+
+		global $wp_actions;
+		unset( $wp_actions['wp_enqueue_scripts'] );
+
+	}
+
+	/**
 	 * Test rendering a field block which contains fields in the inner blocks
 	 *
 	 * @since 5.0.0
