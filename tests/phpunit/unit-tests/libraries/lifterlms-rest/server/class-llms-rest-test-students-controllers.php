@@ -302,6 +302,35 @@ class LLMS_REST_Test_Students_Controllers extends LLMS_REST_Unit_Test_Case_Users
 	}
 
 	/**
+	 * Test LMS Managers can't delete users they can't manage.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_delete_item_lms_manager_unmanageable_users() {
+
+		$lms_manager = $this->factory->user->create( array( 'role' => 'lms_manager' ) );
+		wp_set_current_user( $lms_manager );
+
+		foreach ( array( 'administrator', 'editor', 'subscriber' ) as $role ) {
+			$id  = $this->factory->user->create( array( 'role' => $role ) );
+			$res = $this->perform_mock_request( 'DELETE', sprintf( '%1$s/%2$d', $this->route, $id ), array(), array( 'reassign' => $lms_manager ) );
+			$this->assertResponseStatusEquals( 403, $res );
+			$this->assertResponseCodeEquals( 'llms_rest_forbidden_request', $res );
+			$this->assertInstanceOf( 'WP_User', get_user_by( 'id', $id ), $role );
+		}
+
+		foreach ( array( 'student', 'instructor', 'instructors_assistant', 'lms_manager' ) as $role ) {
+			$id  = $this->factory->user->create( array( 'role' => $role ) );
+			$res = $this->perform_mock_request( 'DELETE', sprintf( '%1$s/%2$d', $this->route, $id ) );
+			$this->assertResponseStatusEquals( 204, $res );
+			$this->assertFalse( get_user_by( 'id', $id ), $role );
+		}
+
+	}
+
+	/**
 	 * Test get item permission check
 	 *
 	 * @since 1.0.0-beta.1

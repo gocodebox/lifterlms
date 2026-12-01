@@ -212,6 +212,48 @@ class LLMS_Test_User_Permissions extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test user_can_manage_user() when the managed user holds an LMS role and a non-LMS role.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_user_can_manage_user_managed_user_multiple_roles() {
+
+		extract( $this->create_mock_users() );
+
+		foreach ( array( $admin, $editor, $subscriber ) as $uid ) {
+			( new WP_User( $uid ) )->add_role( 'student' );
+		}
+
+		// LMS Managers can't manage users whose other roles grant capabilities they don't have.
+		wp_set_current_user( $lms_manager );
+		foreach ( array( $admin, $editor ) as $uid ) {
+			$this->assertFalse( LLMS_Unit_Test_Util::call_method( $this->obj, 'user_can_manage_user', array( $lms_manager, $uid ) ), $uid );
+			foreach ( array( 'edit_user', 'promote_user', 'delete_user' ) as $cap ) {
+				$this->assertFalse( current_user_can( $cap, $uid ), "{$cap} {$uid}" );
+			}
+		}
+
+		// Other roles that don't grant additional capabilities don't prevent management.
+		$this->assertTrue( LLMS_Unit_Test_Util::call_method( $this->obj, 'user_can_manage_user', array( $lms_manager, $subscriber ) ) );
+		$this->assertTrue( current_user_can( 'edit_user', $subscriber ) );
+
+		// Instructors can't manage their own assistants when they're also administrators.
+		$admin2 = new WP_User( $admin2 );
+		$admin2->add_role( 'instructors_assistant' );
+		llms_get_instructor( $admin2 )->add_parent( $instructor );
+		$this->assertFalse( LLMS_Unit_Test_Util::call_method( $this->obj, 'user_can_manage_user', array( $instructor, $admin2->ID ) ) );
+
+		// Instructors can still manage their own assistants who are also subscribers.
+		$assistant = new WP_User( $assistant );
+		$assistant->add_role( 'subscriber' );
+		llms_get_instructor( $assistant )->add_parent( $instructor );
+		$this->assertTrue( LLMS_Unit_Test_Util::call_method( $this->obj, 'user_can_manage_user', array( $instructor, $assistant->ID ) ) );
+
+	}
+
+	/**
 	 * Test the editable_roles() filter for users with single roles.
 	 *
 	 * @since 4.10.0
