@@ -24,6 +24,15 @@ defined( 'ABSPATH' ) || exit;
 class LLMS_Template_Loader {
 
 	/**
+	 * WP_Post ID and restriction message of the restricted queried post of a singular request.
+	 *
+	 * @since [version]
+	 *
+	 * @var array|null
+	 */
+	private $restricted_queried_post = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.0.0
@@ -580,6 +589,10 @@ class LLMS_Template_Loader {
 			}
 		}
 
+		if ( $page_restricted['is_restricted'] ) {
+			$this->maybe_restrict_queried_post_summary();
+		}
+
 		$forced_template = $this->maybe_force_php_template( $template );
 
 		/**
@@ -604,6 +617,61 @@ class LLMS_Template_Loader {
 		}
 
 		return $template;
+	}
+
+	/**
+	 * Replace the content and excerpt of a restricted queried post with its restriction message.
+	 *
+	 * The template shows the restriction notice instead of the post, but themes and SEO plugins print a
+	 * description of the queried post in the page head, built from its excerpt or content (such as the
+	 * `og:description` meta tag of Yoast SEO and Avada), and page builders may render its content in the
+	 * template's layout (such as an Avada Builder layout's Content element). Those read the queried post
+	 * object or `get_the_excerpt()`, so both are replaced. Posts are checked as when they're listed (see
+	 * `get_listed_post_restriction()`), so the public content of courses and memberships is kept.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	private function maybe_restrict_queried_post_summary() {
+
+		$post = get_queried_object();
+		if ( ! is_singular() || ! $post instanceof WP_Post ) {
+			return;
+		}
+
+		$restriction = $this->get_listed_post_restriction( $post->ID );
+		if ( ! $restriction ) {
+			return;
+		}
+
+		$message                       = $this->get_content_restriction_message( $restriction );
+		$this->restricted_queried_post = array( $post->ID, $message );
+
+		$post->post_content = $message;
+		$post->post_excerpt = $message;
+
+		add_filter( 'get_the_excerpt', array( $this, 'maybe_restrict_queried_post_excerpt' ), 9999, 2 );
+	}
+
+	/**
+	 * Replace the excerpt of a restricted queried post with its restriction message.
+	 *
+	 * See `maybe_restrict_queried_post_summary()`.
+	 *
+	 * @since [version]
+	 *
+	 * @param string  $excerpt Post excerpt.
+	 * @param WP_Post $post    Post object.
+	 * @return string
+	 */
+	public function maybe_restrict_queried_post_excerpt( $excerpt, $post ) {
+
+		if ( $this->restricted_queried_post && $post instanceof WP_Post && $post->ID === $this->restricted_queried_post[0] ) {
+			return $this->restricted_queried_post[1];
+		}
+
+		return $excerpt;
 	}
 
 	/**

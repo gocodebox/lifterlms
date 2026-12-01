@@ -967,6 +967,54 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test template_loader() replaces the content and excerpt of a restricted queried post, which themes and SEO plugins read in the page head.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_template_loader_restricted_queried_post_summary() {
+
+		$membership = llms_get_post( $this->factory->post->create( array( 'post_type' => 'llms_membership' ) ) );
+		$membership->set( 'restriction_add_notice', 'yes' );
+		$membership->set( 'restriction_notice', 'no access.' );
+
+		$post_id = $this->factory->post->create(
+			array(
+				'post_content' => 'SECRET_BODY',
+				'post_excerpt' => 'SECRET_EXCERPT',
+			)
+		);
+		update_post_meta( $post_id, '_llms_restricted_levels', array( $membership->get( 'id' ) ) );
+		update_post_meta( $post_id, '_llms_is_restricted', 'yes' );
+
+		// Members.
+		$student = $this->get_mock_student();
+		$student->enroll( $membership->get( 'id' ) );
+		wp_set_current_user( $student->get( 'id' ) );
+		$this->go_to( get_permalink( $post_id ) );
+		$this->main->template_loader( 'mock.php' );
+		$this->assertSame( 'SECRET_BODY', get_queried_object()->post_content );
+		$this->assertSame( 'SECRET_EXCERPT', get_the_excerpt( $post_id ) );
+
+		// Visitors without access.
+		wp_set_current_user( 0 );
+		$this->go_to( get_permalink( $post_id ) );
+		$this->main->template_loader( 'mock.php' );
+		$this->assertSame( 'no access.', get_queried_object()->post_content );
+		$this->assertSame( 'no access.', get_queried_object()->post_excerpt );
+		$this->assertSame( 'no access.', get_the_excerpt( $post_id ) );
+
+		// Other posts keep their excerpt.
+		$other = $this->factory->post->create( array( 'post_excerpt' => 'OTHER_EXCERPT' ) );
+		$this->assertSame( 'OTHER_EXCERPT', get_the_excerpt( $other ) );
+
+		remove_filter( 'get_the_excerpt', array( $this->main, 'maybe_restrict_queried_post_excerpt' ), 9999 );
+		llms_clear_notices();
+
+	}
+
+	/**
 	 * Test template_loader() on the blog (home) page.
 	 *
 	 * @since 4.10.1
