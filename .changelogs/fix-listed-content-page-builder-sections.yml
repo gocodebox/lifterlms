@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed shortcodes in the membership restriction notice showing as raw text for restricted posts on archives, search results, and post lists."
