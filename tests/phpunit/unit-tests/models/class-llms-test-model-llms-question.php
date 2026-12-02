@@ -457,9 +457,21 @@ class LLMS_Test_LLMS_Question extends LLMS_PostModelUnitTestCase {
 		$this->assertSame( array( array( 'ездил', 'ездила' ), array( 'в Новгород' ) ), $question->get_conditional_correct_values() );
 		$this->assertSame( array( 'ездил', 'в Новгород' ), $question->get_conditional_correct_value() );
 
-		// Brackets that don't make up the whole blank are part of the answer.
-		$question->set( 'correct_value', 'f[x]|[a] and b' );
-		$this->assertSame( array( array( 'f[x]' ), array( '[a] and b' ) ), $question->get_conditional_correct_values() );
+		// Brackets that don't make up the whole blank are part of the answer, and so is a single bracketed answer.
+		$question->set( 'correct_value', 'f[x]|[a] and b|[sic]' );
+		$this->assertSame( array( array( 'f[x]' ), array( '[a] and b' ), array( '[sic]' ) ), $question->get_conditional_correct_values() );
+
+		// Empty brackets are ignored.
+		$question->set( 'correct_value', '[ездил][]|[ ][]' );
+		$this->assertSame( array( array( 'ездил' ), array( '' ) ), $question->get_conditional_correct_values() );
+
+		// A filter that leaves a blank without answers doesn't break the first-answer list.
+		$empty = function () {
+			return array( array() );
+		};
+		add_filter( 'llms_question_conditional_correct_values', $empty );
+		$this->assertSame( array( '' ), $question->get_conditional_correct_value() );
+		remove_filter( 'llms_question_conditional_correct_values', $empty );
 
 	}
 
@@ -492,13 +504,27 @@ class LLMS_Test_LLMS_Question extends LLMS_PostModelUnitTestCase {
 		$this->assertEquals( 'no', $question->grade( array( 'вёз', 'ездил', 'Томск' ) ) );
 		$this->assertEquals( 'no', $question->grade( array( 'ездил', 'вёз' ) ) );
 
-		// Case matters now.
+		// Case matters now. Filters are removed in tear_down().
 		add_filter( 'llms_quiz_grading_case_sensitive', '__return_true' );
 		$this->assertEquals( 'yes', $question->grade( array( 'ездила', 'вез', 'Томск' ) ) );
 		$this->assertEquals( 'no', $question->grade( array( 'Ездила', 'вез', 'Томск' ) ) );
-		remove_filter( 'llms_quiz_grading_case_sensitive', '__return_true' );
 
+	}
+
+	/**
+	 * Remove filters a test added, even when one of its assertions failed.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function tear_down() {
+
+		remove_filter( 'llms_quiz_grading_case_sensitive', '__return_true' );
 		remove_all_filters( 'llms_fake_conditional_type_question_supports', 329 );
+		remove_all_filters( 'llms_question_conditional_correct_values' );
+
+		parent::tear_down();
 
 	}
 

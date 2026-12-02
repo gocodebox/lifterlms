@@ -307,19 +307,33 @@ class LLMS_Question extends LLMS_Post_Model {
 	 */
 	public function get_conditional_correct_value() {
 
+		return $this->get_first_accepted_values( $this->get_conditional_correct_values() );
+	}
+
+	/**
+	 * Retrieve the first accepted answer of each blank.
+	 *
+	 * @since [version]
+	 *
+	 * @param array[] $accepted A list of accepted answers for each blank, in order.
+	 * @return string[]
+	 */
+	private function get_first_accepted_values( $accepted ) {
+
 		return array_map(
-			function ( $accepted ) {
-				return $accepted[0];
+			function ( $values ) {
+				return $values[0] ?? '';
 			},
-			$this->get_conditional_correct_values()
+			$accepted
 		);
 	}
 
 	/**
 	 * Retrieve every accepted answer for each blank of a conditionally graded question.
 	 *
-	 * Blanks are separated by a pipe (`|`). A blank written as one or more bracketed answers, such as
-	 * `[he went][she went]`, accepts any of them. Any other blank accepts its text as written.
+	 * Blanks are separated by a pipe (`|`). A blank written as two or more bracketed answers, such as
+	 * `[he went][she went]`, accepts any of them; empty brackets are ignored. Any other blank, including
+	 * a single bracketed answer such as `[sic]`, accepts its text as written.
 	 *
 	 * @since [version]
 	 *
@@ -331,8 +345,9 @@ class LLMS_Question extends LLMS_Post_Model {
 
 		foreach ( explode( '|', (string) $this->get( 'correct_value' ) ) as $blank ) {
 
-			if ( preg_match( '/^\s*(?:\[[^\[\]]*\]\s*)+$/u', $blank ) && preg_match_all( '/\[([^\[\]]*)\]/u', $blank, $matches ) ) {
-				$values[] = array_map( 'trim', $matches[1] );
+			if ( preg_match( '/^\s*(?:\[[^\[\]]*\]\s*){2,}$/u', $blank ) && preg_match_all( '/\[([^\[\]]*)\]/u', $blank, $matches ) ) {
+				$alternatives = array_values( array_filter( array_map( 'trim', $matches[1] ), 'strlen' ) );
+				$values[]     = $alternatives ? $alternatives : array( '' );
 			} else {
 				$values[] = array( trim( $blank ) );
 			}
@@ -609,7 +624,7 @@ class LLMS_Question extends LLMS_Post_Model {
 			} elseif ( 'conditional' === $grading_type ) {
 
 				$accepted = $this->get_conditional_correct_values();
-				$correct  = $this->get_conditional_correct_value();
+				$correct  = $this->get_first_accepted_values( $accepted );
 
 				/**
 				 * Filter whether or not conditionally graded question answers are treated as a case-sensitive
@@ -625,9 +640,11 @@ class LLMS_Question extends LLMS_Post_Model {
 				 */
 				$case_sensitive = apply_filters( 'llms_quiz_grading_case_sensitive', false, $answer, $correct, $this );
 
-				$normalize = function ( $value ) use ( $case_sensitive ) {
+				// mbstring is optional, and WordPress has no fallback for mb_strtolower().
+				$lower     = function_exists( 'mb_strtolower' ) ? 'mb_strtolower' : 'strtolower';
+				$normalize = function ( $value ) use ( $case_sensitive, $lower ) {
 					$value = trim( (string) $value );
-					return false === $case_sensitive ? mb_strtolower( $value ) : $value;
+					return false === $case_sensitive ? $lower( $value ) : $value;
 				};
 
 				$answer = array_values( (array) $answer );

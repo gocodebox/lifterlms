@@ -1,3 +1,3 @@
 significance: minor
 type: added
-entry: "Conditionally graded questions, such as fill in the blank questions in Advanced Quizzes, can accept several answers for one blank: write them in brackets, as in `[he went][she went]`."
+entry: "Conditionally graded questions, such as fill in the blank questions in Advanced Quizzes, can accept several answers for one blank: write two or more in brackets, as in `[he went][she went]`. A single bracketed answer, such as `[sic]`, is still graded as written."
