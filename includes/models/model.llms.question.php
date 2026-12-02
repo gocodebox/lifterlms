@@ -299,16 +299,54 @@ class LLMS_Question extends LLMS_Post_Model {
 	/**
 	 * Retrieve the correct values for a conditionally graded question
 	 *
+	 * When a blank accepts several answers, its first accepted answer is returned.
+	 *
 	 * @since 3.16.15
 	 *
 	 * @return array
 	 */
 	public function get_conditional_correct_value() {
 
-		$correct = explode( '|', $this->get( 'correct_value' ) );
-		$correct = array_map( 'trim', $correct );
+		return array_map(
+			function ( $accepted ) {
+				return $accepted[0];
+			},
+			$this->get_conditional_correct_values()
+		);
+	}
 
-		return $correct;
+	/**
+	 * Retrieve every accepted answer for each blank of a conditionally graded question.
+	 *
+	 * Blanks are separated by a pipe (`|`). A blank written as one or more bracketed answers, such as
+	 * `[he went][she went]`, accepts any of them. Any other blank accepts its text as written.
+	 *
+	 * @since [version]
+	 *
+	 * @return array[] A list of accepted answers for each blank, in order.
+	 */
+	public function get_conditional_correct_values() {
+
+		$values = array();
+
+		foreach ( explode( '|', (string) $this->get( 'correct_value' ) ) as $blank ) {
+
+			if ( preg_match( '/^\s*(?:\[[^\[\]]*\]\s*)+$/u', $blank ) && preg_match_all( '/\[([^\[\]]*)\]/u', $blank, $matches ) ) {
+				$values[] = array_map( 'trim', $matches[1] );
+			} else {
+				$values[] = array( trim( $blank ) );
+			}
+		}
+
+		/**
+		 * Filter the accepted answers for each blank of a conditionally graded question.
+		 *
+		 * @since [version]
+		 *
+		 * @param array[]       $values   A list of accepted answers for each blank, in order.
+		 * @param LLMS_Question $question Question object.
+		 */
+		return apply_filters( 'llms_question_conditional_correct_values', $values, $this );
 	}
 
 	/**
@@ -570,7 +608,8 @@ class LLMS_Question extends LLMS_Post_Model {
 
 			} elseif ( 'conditional' === $grading_type ) {
 
-				$correct = $this->get_conditional_correct_value();
+				$accepted = $this->get_conditional_correct_values();
+				$correct  = $this->get_conditional_correct_value();
 
 				/**
 				 * Filter whether or not conditionally graded question answers are treated as a case-sensitive
@@ -581,21 +620,25 @@ class LLMS_Question extends LLMS_Post_Model {
 				 *
 				 * @param boolean       $case_sensitive Whether or not answers are treated as case-sensitive.
 				 * @param string[]      $answer         User-submitted answers.
-				 * @param string[]      $correct        Correct answers.
+				 * @param string[]      $correct        Correct answers (the first accepted answer of each blank).
 				 * @param LLMS_Question $question       Question object.
 				 */
-				if ( false === apply_filters( 'llms_quiz_grading_case_sensitive', false, $answer, $correct, $this ) ) {
+				$case_sensitive = apply_filters( 'llms_quiz_grading_case_sensitive', false, $answer, $correct, $this );
 
-					$answer  = array_map( 'strtolower', $answer );
-					$correct = array_map( 'strtolower', $correct );
+				$normalize = function ( $value ) use ( $case_sensitive ) {
+					$value = trim( (string) $value );
+					return false === $case_sensitive ? mb_strtolower( $value ) : $value;
+				};
 
+				$answer = array_values( (array) $answer );
+				$grade  = count( $answer ) === count( $accepted ) ? 'yes' : 'no';
+
+				foreach ( $accepted as $i => $values ) {
+					if ( 'no' === $grade || ! in_array( $normalize( $answer[ $i ] ), array_map( $normalize, $values ), true ) ) {
+						$grade = 'no';
+						break;
+					}
 				}
-
-				$answer  = array_map( 'trim', $answer );
-				$correct = array_map( 'trim', $correct );
-
-				$grade = ( $answer === $correct ) ? 'yes' : 'no';
-
 			}
 		}
 

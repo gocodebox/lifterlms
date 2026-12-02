@@ -439,6 +439,70 @@ class LLMS_Test_LLMS_Question extends LLMS_PostModelUnitTestCase {
 	}
 
 	/**
+	 * Test get_conditional_correct_values() and get_conditional_correct_value() for blanks with several accepted answers.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_get_conditional_correct_values() {
+
+		$question = new LLMS_Question( 'new' );
+
+		$question->set( 'correct_value', 'one| TWO ' );
+		$this->assertSame( array( array( 'one' ), array( 'TWO' ) ), $question->get_conditional_correct_values() );
+		$this->assertSame( array( 'one', 'TWO' ), $question->get_conditional_correct_value() );
+
+		$question->set( 'correct_value', '[ездил][ездила]|в Новгород' );
+		$this->assertSame( array( array( 'ездил', 'ездила' ), array( 'в Новгород' ) ), $question->get_conditional_correct_values() );
+		$this->assertSame( array( 'ездил', 'в Новгород' ), $question->get_conditional_correct_value() );
+
+		// Brackets that don't make up the whole blank are part of the answer.
+		$question->set( 'correct_value', 'f[x]|[a] and b' );
+		$this->assertSame( array( array( 'f[x]' ), array( '[a] and b' ) ), $question->get_conditional_correct_values() );
+
+	}
+
+	/**
+	 * Test grade() for a conditionally auto-graded question whose blanks accept several answers.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_grade_conditional_alternatives() {
+
+		$question = new LLMS_Question( 'new' );
+		$question->set( 'question_type', 'fake_conditional_type' );
+		$question->set( 'points', 1 );
+		$question->set( 'auto_grade', 'yes' );
+		$question->set( 'correct_value', '[ездил][ездила]|[вёз][вез]|Томск' );
+
+		add_filter( 'llms_fake_conditional_type_question_supports', function( $ret, $feature, $option ) {
+			return ( 'grading' === $feature && 'conditional' === $option );
+		}, 329, 3 );
+
+		// Any accepted answer, in any case, for each blank.
+		$this->assertEquals( 'yes', $question->grade( array( 'ездил', 'вёз', 'Томск' ) ) );
+		$this->assertEquals( 'yes', $question->grade( array( 'ездила', 'вез', 'томск' ) ) );
+		$this->assertEquals( 'yes', $question->grade( array( ' ЕЗДИЛА ', 'ВЁЗ', 'ТОМСК' ) ) );
+
+		// Incorrect: a wrong answer, an answer from another blank, or a missing blank.
+		$this->assertEquals( 'no', $question->grade( array( 'ездило', 'вёз', 'Томск' ) ) );
+		$this->assertEquals( 'no', $question->grade( array( 'вёз', 'ездил', 'Томск' ) ) );
+		$this->assertEquals( 'no', $question->grade( array( 'ездил', 'вёз' ) ) );
+
+		// Case matters now.
+		add_filter( 'llms_quiz_grading_case_sensitive', '__return_true' );
+		$this->assertEquals( 'yes', $question->grade( array( 'ездила', 'вез', 'Томск' ) ) );
+		$this->assertEquals( 'no', $question->grade( array( 'Ездила', 'вез', 'Томск' ) ) );
+		remove_filter( 'llms_quiz_grading_case_sensitive', '__return_true' );
+
+		remove_all_filters( 'llms_fake_conditional_type_question_supports', 329 );
+
+	}
+
+	/**
 	 * Test get_question() converts br-separated lines to paragraphs for html format.
 	 *
 	 * @since 10.1.0

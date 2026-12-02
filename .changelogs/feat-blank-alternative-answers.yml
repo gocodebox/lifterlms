@@ -1,0 +1,3 @@
+significance: minor
+type: added
+entry: "Conditionally graded questions, such as fill in the blank questions in Advanced Quizzes, can accept several answers for one blank: write them in brackets, as in `[he went][she went]`."
