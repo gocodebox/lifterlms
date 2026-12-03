@@ -228,6 +228,63 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test the REST response of a restricted post doesn't output content rendered by `the_content` filters from elsewhere than the post's content.
+	 *
+	 * Page builders such as Elementor render a post's saved layout in place of its content.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_maybe_restrict_rest_item_response_builder_content() {
+
+		global $wp_rest_server;
+
+		$membership = llms_get_post( $this->factory->post->create( array( 'post_type' => 'llms_membership' ) ) );
+		$membership->set( 'restriction_add_notice', 'yes' );
+		$membership->set( 'restriction_notice', "You don't have access. [llms_test_rest_button]" );
+		add_shortcode( 'llms_test_rest_button', function() {
+			return '<a>Join</a>';
+		} );
+
+		$restricted = $this->factory->post->create( array( 'post_content' => 'Post content.' ) );
+		$public     = $this->factory->post->create( array( 'post_content' => 'Public content.' ) );
+		update_post_meta( $restricted, '_llms_restricted_levels', array( $membership->get( 'id' ) ) );
+		update_post_meta( $restricted, '_llms_is_restricted', 'yes' );
+
+		$builder = function( $content ) {
+			return get_the_ID() ? 'BUILDER_LAYOUT_' . get_the_ID() : $content;
+		};
+		add_filter( 'the_content', $builder, 9 );
+
+		// A new server fires `rest_api_init`, as on a REST request.
+		add_filter( 'llms_is_rest', '__return_true' );
+		$wp_rest_server = null;
+
+		$get = function( $post_id ) {
+			return rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/wp/v2/posts/' . $post_id ) )->get_data()['content']['rendered'];
+		};
+
+		wp_set_current_user( 0 );
+		// Formatted as `the_content` would format the message.
+		$this->assertSame( "<p>You don&#8217;t have access. <a>Join</a></p>\n", $get( $restricted ) );
+		$this->assertStringContainsString( 'BUILDER_LAYOUT_' . $public, $get( $public ) );
+
+		// Members get the builder's layout.
+		$student = $this->get_mock_student();
+		$student->enroll( $membership->get( 'id' ) );
+		wp_set_current_user( $student->get( 'id' ) );
+		$this->assertStringContainsString( 'BUILDER_LAYOUT_' . $restricted, $get( $restricted ) );
+
+		remove_filter( 'the_content', $builder, 9 );
+		remove_shortcode( 'llms_test_rest_button' );
+		remove_filter( 'llms_is_rest', '__return_true' );
+		$wp_rest_server = null;
+		wp_reset_postdata();
+
+	}
+
+	/**
 	 * Test maybe_restrict_post_content(): for a post restricted by a membership that is accessible by the user
 	 *
 	 * @since 3.41.1

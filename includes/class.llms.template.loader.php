@@ -33,6 +33,15 @@ class LLMS_Template_Loader {
 	private $restricted_queried_post = null;
 
 	/**
+	 * Restriction messages of the restricted posts set up during a REST request, keyed by WP_Post ID.
+	 *
+	 * @since [version]
+	 *
+	 * @var string[]
+	 */
+	private $restricted_rest_items = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.0.0
@@ -803,6 +812,8 @@ class LLMS_Template_Loader {
 	 */
 	public function maybe_restrict_post_content( $post, $query ) {
 
+		unset( $this->restricted_rest_items[ $post->ID ] );
+
 		// LifterLMS post types are restricted by the LifterLMS REST API on its own routes.
 		if ( in_array( get_post_type( $post ), $this->get_content_restriction_skip_post_types(), true ) && $this->is_llms_rest_request() ) {
 			return;
@@ -823,9 +834,41 @@ class LLMS_Template_Loader {
 			$msg                = $this->get_content_restriction_message( $page_restricted );
 			$post->post_content = $msg;
 			$post->post_excerpt = $msg;
+
+			$this->restricted_rest_items[ $post->ID ] = $msg;
+			add_filter( "rest_prepare_{$post->post_type}", array( $this, 'maybe_restrict_rest_item_response' ), 9999, 2 );
 		}
 
 		$query->is_singular = $is_singular;
+	}
+
+	/**
+	 * Replace the rendered content of a restricted post's REST response with its restriction message.
+	 *
+	 * `maybe_restrict_post_content()` replaces the post's content with the message, but `the_content` filters
+	 * that render a post from elsewhere than its content, such as a page builder rendering its saved layout
+	 * (Elementor), would output the post's real content in `content.rendered`. The message is formatted as
+	 * `the_content` formats text (texturized, with paragraphs and shortcodes rendered) without running its
+	 * filters. Only posts restricted for the current user by `maybe_restrict_post_content()` are changed.
+	 *
+	 * @since [version]
+	 *
+	 * @param WP_REST_Response $response Response object.
+	 * @param WP_Post          $post     Post object.
+	 * @return WP_REST_Response
+	 */
+	public function maybe_restrict_rest_item_response( $response, $post ) {
+
+		$data = $response->get_data();
+
+		if ( ! isset( $this->restricted_rest_items[ $post->ID ], $data['content']['rendered'] ) ) {
+			return $response;
+		}
+
+		$data['content']['rendered'] = do_shortcode( shortcode_unautop( wpautop( wptexturize( $this->restricted_rest_items[ $post->ID ] ) ) ) );
+		$response->set_data( $data );
+
+		return $response;
 	}
 
 	/**
