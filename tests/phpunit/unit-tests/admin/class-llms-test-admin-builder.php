@@ -863,6 +863,73 @@ class LLMS_Test_Admin_Builder extends LLMS_Unit_Test_Case {
 	}
 
 	/**
+	 * Test that rejected lesson and quiz entries are not passed to third parties or attached to the lesson.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_update_lessons_rejected_entries_are_not_saved_or_filtered() {
+
+		// Another instructor's course.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'instructor' ) ) );
+		$other_course_id = $this->factory->course->create( array(
+			'sections' => 0,
+			'lessons'  => 0,
+			'quizzes'  => 0,
+		) );
+
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'instructor' ) ) );
+		$course  = $this->factory->course->create_and_get( array(
+			'sections' => 1,
+			'lessons'  => 1,
+			'quizzes'  => 0,
+		) );
+		$section = $course->get_sections()[0];
+		$lesson  = $course->get_lessons()[0];
+
+		$filtered = array();
+		$recorder = function ( $res, $lesson_data, $lesson ) use ( &$filtered ) {
+			$filtered[] = $lesson;
+			return $res;
+		};
+		add_filter( 'llms_builder_update_lesson', $recorder, 10, 3 );
+
+		$res = LLMS_Unit_Test_Util::call_method(
+			$this->main,
+			'update_lessons',
+			array(
+				array(
+					array( 'id' => $other_course_id ),
+					array( 'id' => $other_course_id + 1000 ),
+					array(
+						'id'   => $lesson->get( 'id' ),
+						'quiz' => array( 'id' => $other_course_id ),
+					),
+				),
+				$section,
+				$course->get( 'id' ),
+			)
+		);
+
+		remove_filter( 'llms_builder_update_lesson', $recorder, 10 );
+
+		$this->assertArrayHasKey( 'error', $res[0] );
+		$this->assertArrayHasKey( 'error', $res[1] );
+		$this->assertArrayHasKey( 'error', $res[2]['quiz'] );
+
+		// Only the saved lesson reaches the filter.
+		$this->assertCount( 1, $filtered );
+		$this->assertInstanceOf( 'LLMS_Lesson', $filtered[0] );
+		$this->assertEquals( $lesson->get( 'id' ), $filtered[0]->get( 'id' ) );
+
+		// The rejected quiz ID is not attached to the lesson.
+		$lesson = llms_get_post( $lesson->get( 'id' ) );
+		$this->assertEmpty( $lesson->get( 'quiz' ) );
+		$this->assertFalse( $lesson->is_quiz_enabled() );
+	}
+
+	/**
 	 * Test that an existing question's parent_id is forced to the authorized quiz and cannot be re-parented.
 	 *
 	 * @since 10.0.6

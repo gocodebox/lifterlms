@@ -1401,10 +1401,10 @@ class LLMS_Admin_Builder {
 				if ( ! empty( $lesson_data['quiz'] ) && is_array( $lesson_data['quiz'] ) ) {
 					$res['quiz'] = self::update_quiz( $lesson_data['quiz'], $lesson, $course_id );
 				}
-			}
 
-			// Allow 3rd parties to update custom data.
-			$res = apply_filters( 'llms_builder_update_lesson', $res, $lesson_data, $lesson, $created );
+				// Allow 3rd parties to update custom data. Only runs for lessons that were saved, never for rejected entries.
+				$res = apply_filters( 'llms_builder_update_lesson', $res, $lesson_data, $lesson, $created );
+			}
 
 			array_push( $ret, $res );
 
@@ -1614,9 +1614,6 @@ class LLMS_Admin_Builder {
 			}
 		}
 
-		$lesson->set( 'quiz', $quiz->get( 'id' ) );
-		$lesson->set( 'quiz_enabled', 'yes' );
-
 		// We don't have a proper quiz to work with...
 		if ( empty( $quiz ) || ! is_a( $quiz, 'LLMS_Quiz' ) ) {
 
@@ -1624,6 +1621,9 @@ class LLMS_Admin_Builder {
 			$res['error'] = sprintf( esc_html__( 'Unable to update quiz "%s". Invalid quiz ID.', 'lifterlms' ), $quiz_data['id'] );
 
 		} else {
+
+			$lesson->set( 'quiz', $quiz->get( 'id' ) );
+			$lesson->set( 'quiz_enabled', 'yes' );
 
 			// Return the real ID (important when creating a new quiz).
 			$res['id'] = $quiz->get( 'id' );
