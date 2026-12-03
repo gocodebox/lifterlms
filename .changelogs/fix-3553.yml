@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed the Setup Wizard not opening after LifterLMS is activated on a new site."
