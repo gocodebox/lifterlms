@@ -453,7 +453,7 @@ class LLMS_Test_LLMS_Question extends LLMS_PostModelUnitTestCase {
 		$question->set( 'auto_grade', 'yes' );
 		$question->set( 'correct_value', 'Ездила|Αθήνα|Élan' );
 
-		$supports = function( $ret, $feature, $option ) {
+		$supports = function ( $ret, $feature, $option ) {
 			return ( 'grading' === $feature && 'conditional' === $option );
 		};
 		add_filter( 'llms_fake_conditional_type_question_supports', $supports, 10, 3 );
@@ -489,7 +489,6 @@ class LLMS_Test_LLMS_Question extends LLMS_PostModelUnitTestCase {
 		remove_filter( 'llms_quiz_grading_case_sensitive', '__return_true' );
 
 		remove_filter( 'llms_fake_conditional_type_question_supports', $supports, 10 );
-
 	}
 
 	/**
