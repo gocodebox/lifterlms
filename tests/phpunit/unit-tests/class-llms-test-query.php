@@ -197,20 +197,23 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 			$post = $this->factory->post->create_and_get( compact( 'post_type', 'post_author' ) );
 			$wp_query->init();
 
-			// Logged out user.
-			if ( 'llms_my_certificate' === $post_type ) {
-				$wp_query->is_feed     = true;
-				$wp_query->posts       = array( $post );
-				$wp_query->post_count  = 1;
-				$wp_query->found_posts = 4;
-			}
-			$this->main->maybe_404_certificate();
-			$this->assertEquals( $expect, $wp_query->is_404(), $post_type );
-			if ( $expect ) {
-				$this->assertFalse( $wp_query->is_feed );
-				$this->assertEmpty( $wp_query->posts );
-				$this->assertSame( 0, $wp_query->post_count );
-				$this->assertSame( 0, $wp_query->found_posts );
+			// Logged out user, on a feed and on an embed request.
+			foreach ( array( 'is_feed', 'is_embed' ) as $request ) {
+				$wp_query->init();
+				if ( 'llms_my_certificate' === $post_type ) {
+					$wp_query->$request    = true;
+					$wp_query->posts       = array( $post );
+					$wp_query->post_count  = 1;
+					$wp_query->found_posts = 4;
+				}
+				$this->main->maybe_404_certificate();
+				$this->assertEquals( $expect, $wp_query->is_404(), $post_type );
+				if ( $expect ) {
+					$this->assertFalse( $wp_query->is_feed );
+					$this->assertEmpty( $wp_query->posts, $request );
+					$this->assertSame( 0, $wp_query->post_count );
+					$this->assertSame( 0, $wp_query->found_posts );
+				}
 			}
 
 			// Logged in admin can always see.

@@ -278,14 +278,12 @@ class LLMS_Query {
 				status_header( 404 );
 				nocache_headers();
 
-				// set_404() keeps is_feed and the posts do_feed() would print.
-				if ( $wp_query->is_feed() ) {
-					$wp_query->is_feed       = false;
-					$wp_query->posts         = array();
-					$wp_query->post_count    = 0;
-					$wp_query->found_posts   = 0;
-					$wp_query->max_num_pages = 0;
-				}
+				// set_404() keeps is_feed and the posts that feed and embed templates would print.
+				$wp_query->is_feed       = false;
+				$wp_query->posts         = array();
+				$wp_query->post_count    = 0;
+				$wp_query->found_posts   = 0;
+				$wp_query->max_num_pages = 0;
 			}
 		}
 	}
