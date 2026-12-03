@@ -119,7 +119,7 @@ class LLMS_REST_Authentication {
 	 * entry points, such as `wp-admin/admin-ajax.php`, `wp-admin/admin-post.php` or `wp-login.php`,
 	 * never dispatch a REST request.
 	 *
-	 * @since [version]
+	 * @since 1.1.6
 	 *
 	 * @return bool
 	 */
@@ -146,7 +146,7 @@ class LLMS_REST_Authentication {
 	 * `check_permissions()` never runs for such a request, so the key's owner must not remain
 	 * the current user while the page is rendered.
 	 *
-	 * @since [version]
+	 * @since 1.1.6
 	 *
 	 * @return void
 	 */

@@ -1,5 +1,0 @@
-significance: patch
-type: security
-attributions:
-  - "@vuxvinh"
-entry: Additional checks when viewing content as another user type.

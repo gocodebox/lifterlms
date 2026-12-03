@@ -56,7 +56,7 @@ class LLMS_REST_Test_Authentication extends LLMS_REST_Unit_Test_Case_Base {
 	 *
 	 * @since 1.0.0-beta.1
 	 * @since 1.0.0-beta.12 Unset the global `current_user` where needed to catch possibile infinite loops on authentication error.
-	 * @since [version] Set up the request as a REST request served by the front controller.
+	 * @since 11.1.2 Set up the request as a REST request served by the front controller.
 	 *
 	 * @return void
 	 */
@@ -116,7 +116,7 @@ class LLMS_REST_Test_Authentication extends LLMS_REST_Unit_Test_Case_Base {
 	/**
 	 * Test API keys only authenticate requests that WordPress can dispatch through the REST server.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

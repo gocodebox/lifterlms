@@ -274,7 +274,7 @@ class LLMS_REST_Test_API_Keys_Controller extends LLMS_REST_Unit_Test_Case_Server
 	/**
 	 * Test an LMS Manager cannot change or delete a key owned by a user they cannot edit.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

@@ -55,7 +55,7 @@ class LLMS_REST_API_Keys_Controller extends LLMS_REST_Controller {
 	 * In addition to the general API key capability, the user must be allowed to edit the key's
 	 * current owner, as the admin revoke link and the credentials download already require.
 	 *
-	 * @since [version]
+	 * @since 1.1.6
 	 *
 	 * @param WP_REST_Request $request Full details about the request.
 	 * @return true|WP_Error

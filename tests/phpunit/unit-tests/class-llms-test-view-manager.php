@@ -254,7 +254,7 @@ class LLMS_Test_View_Manager extends LLMS_UnitTestCase {
 	/**
 	 * Test get_view() only applies the requested view to content the current user can bypass restrictions on.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

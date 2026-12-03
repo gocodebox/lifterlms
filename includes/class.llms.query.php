@@ -420,7 +420,7 @@ class LLMS_Query {
 	 * `maybe_404_certificate()` only checks the first post of the main query, which protects
 	 * singular requests. A listing can hold several certificates, or start with another post type.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param WP_Post[] $posts Array of post objects.
 	 * @param WP_Query  $query Query object.

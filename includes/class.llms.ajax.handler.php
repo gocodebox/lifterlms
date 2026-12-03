@@ -979,7 +979,7 @@ class LLMS_AJAX_Handler {
 	/**
 	 * Retrieves an access plan that the current user can purchase at checkout.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param int $plan_id WP_Post ID of the access plan.
 	 * @return LLMS_Access_Plan|WP_Error

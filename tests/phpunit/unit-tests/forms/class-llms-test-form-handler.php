@@ -708,7 +708,7 @@ class LLMS_Test_Form_Handler extends LLMS_UnitTestCase {
 	/**
 	 * A field that stores to the user's ID cannot turn a registration into an update of an existing user.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

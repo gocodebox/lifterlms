@@ -341,7 +341,7 @@ class LLMS_REST_Test_Webhooks extends LLMS_REST_Unit_Test_Case_Base {
 	/**
 	 * Delivery URLs must be well-formed http or https URLs.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */
@@ -368,7 +368,7 @@ class LLMS_REST_Test_Webhooks extends LLMS_REST_Unit_Test_Case_Base {
 	/**
 	 * The webhooks table escapes stored values.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

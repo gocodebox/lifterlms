@@ -233,7 +233,7 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 	/**
 	 * Listings of several posts never output an awarded certificate the current user cannot view.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

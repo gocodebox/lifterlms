@@ -1499,7 +1499,7 @@ class LLMS_Test_Forms extends LLMS_UnitTestCase {
 	/**
 	 * Field block attributes saved by an author cannot add attributes or script to the rendered field.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

@@ -9,7 +9,7 @@
  *
  * @since 3.37.11
  * @since 3.38.1 Added test on forum values saved as array of strings.
- * @since [version] Added tests on forum permissions when saving course forums and on private course forums combined with membership restrictions.
+ * @since 11.1.2 Added tests on forum permissions when saving course forums and on private course forums combined with membership restrictions.
  */
 class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 
@@ -680,7 +680,7 @@ class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 	/**
 	 * Create mock forums.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param int   $count Number of forums to create.
 	 * @param array $args  Post arguments.
@@ -693,7 +693,7 @@ class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 	/**
 	 * Test save_course_settings() only lets a course editor add or remove forums they can manage.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */
@@ -752,7 +752,7 @@ class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 	/**
 	 * Test save_course_settings() is the only writer of the forum list when the course options metabox is saved.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */
@@ -782,7 +782,7 @@ class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 	/**
 	 * Test that a private course forum stays restricted to members who aren't enrolled in the course.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

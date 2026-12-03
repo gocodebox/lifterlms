@@ -598,7 +598,7 @@ class LLMS_Admin_Builder {
 	 * of lessons, quizzes and questions saved through the builder. Keys are removed with and without
 	 * the `post_` prefix, because the post model maps both to the same `WP_Post` field.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param array    $data             Lesson, quiz or question data sent by the client.
 	 * @param string[] $allowed_statuses Post statuses the client may set. Any other status is removed.

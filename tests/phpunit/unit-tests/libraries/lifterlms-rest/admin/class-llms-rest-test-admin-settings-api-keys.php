@@ -123,7 +123,7 @@ class LLMS_REST_Test_Admin_Settings_API_Keys extends LLMS_REST_Unit_Test_Case_Ba
 	/**
 	 * A user without the API key capability cannot create or change keys.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */
@@ -167,7 +167,7 @@ class LLMS_REST_Test_Admin_Settings_API_Keys extends LLMS_REST_Unit_Test_Case_Ba
 	/**
 	 * An LMS Manager cannot change a key owned by a user they are not allowed to edit.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

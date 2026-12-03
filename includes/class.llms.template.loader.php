@@ -26,7 +26,7 @@ class LLMS_Template_Loader {
 	/**
 	 * WP_Post ID and restriction message of the restricted queried post of a singular request.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @var array|null
 	 */
@@ -35,7 +35,7 @@ class LLMS_Template_Loader {
 	/**
 	 * Restriction messages of the restricted posts set up during a REST request, keyed by WP_Post ID.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @var string[]
 	 */
@@ -638,7 +638,7 @@ class LLMS_Template_Loader {
 	 * object or `get_the_excerpt()`, so both are replaced. Posts are checked as when they're listed (see
 	 * `get_listed_post_restriction()`), so the public content of courses and memberships is kept.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */
@@ -668,7 +668,7 @@ class LLMS_Template_Loader {
 	 *
 	 * See `maybe_restrict_queried_post_summary()`.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param string  $excerpt Post excerpt.
 	 * @param WP_Post $post    Post object.
@@ -851,7 +851,7 @@ class LLMS_Template_Loader {
 	 * `the_content` formats text (texturized, with paragraphs and shortcodes rendered) without running its
 	 * filters. Only posts restricted for the current user by `maybe_restrict_post_content()` are changed.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param WP_REST_Response $response Response object.
 	 * @param WP_Post          $post     Post object.
@@ -985,7 +985,7 @@ class LLMS_Template_Loader {
 	 * block trim it and strip tags before their output's shortcodes are rendered. Themes that display it with
 	 * `the_excerpt()` don't render shortcodes, so they are rendered here.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param string $excerpt Excerpt, passed by `the_excerpt`.
 	 * @return string
@@ -1012,7 +1012,7 @@ class LLMS_Template_Loader {
 	 *
 	 * Feeds and REST requests are left to `maybe_restrict_listed_content()`.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param string[] $pages Pages of the post content.
 	 * @param WP_Post  $post  Post object.
@@ -1032,7 +1032,7 @@ class LLMS_Template_Loader {
 	/**
 	 * Determine whether front end listings are restricted by `maybe_restrict_listed_post_pages()`.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return bool
 	 */
@@ -1118,7 +1118,7 @@ class LLMS_Template_Loader {
 	/**
 	 * Retrieve the restriction of a listed post for the current user.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param int $post_id WP_Post ID.
 	 * @return array|false Array of restriction info, as from `llms_page_restricted()`, or `false` when the post is not restricted.

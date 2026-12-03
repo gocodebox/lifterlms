@@ -537,7 +537,7 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 	/**
 	 * Create a protected PNG attachment owned by the given user, in the given uploads subdirectory.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param int    $author_id Attachment author.
 	 * @param string $subdir    Directory relative to the uploads base directory.
@@ -570,7 +570,7 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 	/**
 	 * Run serve_file() for the given query args and return the file it would serve, or null when it ended without serving.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param array $args Query args.
 	 * @return string|null
@@ -619,7 +619,7 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 	/**
 	 * Test that a size request only serves the requested attachment's own files.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */
@@ -673,7 +673,7 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 	/**
 	 * Test that the REST API and the GUID do not reveal where a protected media file is stored to users who cannot edit it.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

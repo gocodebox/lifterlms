@@ -389,7 +389,7 @@ class LLMS_Media_Protector {
 	 * These are the attached file, the image sizes generated from it, and the original image of a scaled image.
 	 * The legacy `thumb` metadata entry is left out because it can be edited to name any file.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param int $media_id The media post ID.
 	 * @return string[]
@@ -839,7 +839,7 @@ class LLMS_Media_Protector {
 	 *
 	 * Hooked to the {@see 'get_the_guid'} filter by {@see LLMS_Media_Protector::register_callbacks()}.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param string $guid    The post GUID, which for a media file is its raw uploads URL.
 	 * @param int    $post_id The post ID.
@@ -859,7 +859,7 @@ class LLMS_Media_Protector {
 	 *
 	 * Hooked to the {@see 'rest_prepare_attachment'} filter by {@see LLMS_Media_Protector::register_callbacks()}.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param WP_REST_Response $response The response object.
 	 * @param WP_Post          $post     The attachment post.
@@ -1351,7 +1351,7 @@ class LLMS_Media_Protector {
 	 * The folder name keeps the location of a protected file from being guessed, so the file is not downloaded directly
 	 * from a web server that does not apply the `.htaccess` file written by {@see LLMS_Media_Protector::save_mod_rewrite_rules()}.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return string
 	 */

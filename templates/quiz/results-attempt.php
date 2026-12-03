@@ -4,9 +4,9 @@
  *
  * @param LLMS_Quiz_Attempt $attempt LLMS_Quiz_Attempt instance.
  *
- * @version  [version]
+ * @version  11.1.2
  * @since 7.8.0 Hide answers if resumable attempt is incomplete.
- * @since [version] Hide results while any attempt is incomplete.
+ * @since 11.1.2 Hide results while any attempt is incomplete.
  *
  * @since    3.16.0
  */

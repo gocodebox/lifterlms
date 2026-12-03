@@ -865,7 +865,7 @@ class LLMS_Test_Admin_Builder extends LLMS_Unit_Test_Case {
 	/**
 	 * Test that rejected lesson and quiz entries are not passed to third parties or attached to the lesson.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */
@@ -1443,7 +1443,7 @@ class LLMS_Test_Admin_Builder extends LLMS_Unit_Test_Case {
 	/**
 	 * Send a builder heartbeat save for lessons in the first section of a course.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param LLMS_Course $course  Course being edited.
 	 * @param array[]     $lessons Lesson data sent by the client.
@@ -1476,7 +1476,7 @@ class LLMS_Test_Admin_Builder extends LLMS_Unit_Test_Case {
 	/**
 	 * A new question sent with post fields creates only a question in the quiz and never writes another post.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */
@@ -1564,7 +1564,7 @@ class LLMS_Test_Admin_Builder extends LLMS_Unit_Test_Case {
 	 * Builder saves cannot change the post type, author or status of lessons, quizzes and questions,
 	 * or create other post types through a new lesson.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

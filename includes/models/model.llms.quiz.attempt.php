@@ -862,7 +862,7 @@ class LLMS_Quiz_Attempt extends LLMS_Abstract_Database_Store {
 	 * status `incomplete` still accepts answers. Staff reviewing another student's unfinished
 	 * attempt on an admin screen can still see what was recorded.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return bool Whether grading details and correct answers must not be displayed.
 	 */

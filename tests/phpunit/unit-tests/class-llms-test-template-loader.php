@@ -232,7 +232,7 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	 *
 	 * Page builders such as Elementor render a post's saved layout in place of its content.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */
@@ -446,7 +446,7 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	/**
 	 * Remove the hooks added by maybe_prepare_listed_content_restriction().
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */
@@ -1026,7 +1026,7 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	/**
 	 * Test template_loader() replaces the content and excerpt of a restricted queried post, which themes and SEO plugins read in the page head.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

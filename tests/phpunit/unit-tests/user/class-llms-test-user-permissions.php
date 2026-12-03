@@ -214,7 +214,7 @@ class LLMS_Test_User_Permissions extends LLMS_UnitTestCase {
 	/**
 	 * Test user_can_manage_user() when the managed user holds an LMS role and a non-LMS role.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */

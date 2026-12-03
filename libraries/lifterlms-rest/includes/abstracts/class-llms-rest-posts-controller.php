@@ -1188,7 +1188,7 @@ abstract class LLMS_REST_Posts_Controller extends LLMS_REST_Controller {
 	/**
 	 * Determine if the current user gets the sales page of an object instead of its content.
 	 *
-	 * @since [version]
+	 * @since 1.1.6
 	 *
 	 * @param LLMS_Post_Model $object The LLMS_Post_Model object.
 	 * @return bool
@@ -1208,7 +1208,7 @@ abstract class LLMS_REST_Posts_Controller extends LLMS_REST_Controller {
 	 * Without an excerpt of its own, the excerpt is generated from the content, which users
 	 * redirected to the sales page never get on the front end.
 	 *
-	 * @since [version]
+	 * @since 1.1.6
 	 *
 	 * @param LLMS_Post_Model $object The LLMS_Post_Model object.
 	 * @return bool
@@ -1229,7 +1229,7 @@ abstract class LLMS_REST_Posts_Controller extends LLMS_REST_Controller {
 	 * receive the full content of a course or membership whose sales page shows them other content
 	 * or redirects them away.
 	 *
-	 * @since [version]
+	 * @since 1.1.6
 	 *
 	 * @param LLMS_Post_Model $object The LLMS_Post_Model object.
 	 * @return string

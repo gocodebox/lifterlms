@@ -445,7 +445,7 @@ class LLMS_Integration_BBPress extends LLMS_Abstract_Integration {
 	 * user can manage LifterLMS or edit that forum, other forums keep their current state on the course.
 	 * IDs that are no longer forums can always be removed.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @param int      $post_id   WP_Post ID of the course.
 	 * @param string[] $submitted Submitted forum IDs.

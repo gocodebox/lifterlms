@@ -11,8 +11,8 @@
  * @since 7.8.0 Hide answers if resumable attempt is incomplete.
  * @since 10.1.0 Use a div wrapper and HTML question text so multi-line titles render as paragraphs.
  *                     Use an accessible expand/collapse control for answer details.
- * @since [version] Hide answers while any attempt is incomplete.
- * @version [version]
+ * @since 11.1.2 Hide answers while any attempt is incomplete.
+ * @version 11.1.2
  */
 
 defined( 'ABSPATH' ) || exit;

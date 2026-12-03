@@ -1,7 +1,7 @@
 /**
  * Test the redirect to the setup wizard when LifterLMS is activated.
  *
- * @since [version]
+ * @since 11.1.2
  */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
