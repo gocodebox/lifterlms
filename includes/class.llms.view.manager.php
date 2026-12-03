@@ -224,6 +224,12 @@ class LLMS_View_Manager {
 			return 'self';
 		}
 
+		// Only users who can bypass restrictions on the requested content can view it as another user.
+		$post_id = get_queried_object_id();
+		if ( ! $post_id || ! llms_can_user_bypass_restrictions( get_current_user_id(), $post_id ) ) {
+			return 'self';
+		}
+
 		// Ensure it's a valid view.
 		$views = $this->get_views();
 		$view  = llms_filter_input( INPUT_GET, 'llms-view-as' );
