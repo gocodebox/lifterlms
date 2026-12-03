@@ -856,6 +856,26 @@ class LLMS_Quiz_Attempt extends LLMS_Abstract_Database_Store {
 	}
 
 	/**
+	 * Determine if the attempt's results are hidden from the current viewer.
+	 *
+	 * Results stay hidden while the attempt is in progress, because an attempt with the
+	 * status `incomplete` still accepts answers. Staff reviewing another student's unfinished
+	 * attempt on an admin screen can still see what was recorded.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return bool Whether grading details and correct answers must not be displayed.
+	 */
+	public function are_results_hidden() {
+
+		if ( 'incomplete' !== $this->get( 'status' ) ) {
+			return false;
+		}
+
+		return $this->can_be_resumed() || ! is_admin() || get_current_user_id() === absint( $this->get( 'student_id' ) );
+	}
+
+	/**
 	 * Determine if the student's resume quiz attempt time limit is expired.
 	 *
 	 * The default resume quiz attempt time limit for a student is 1 day.

@@ -863,6 +863,73 @@ class LLMS_Test_Admin_Builder extends LLMS_Unit_Test_Case {
 	}
 
 	/**
+	 * Test that rejected lesson and quiz entries are not passed to third parties or attached to the lesson.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_update_lessons_rejected_entries_are_not_saved_or_filtered() {
+
+		// Another instructor's course.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'instructor' ) ) );
+		$other_course_id = $this->factory->course->create( array(
+			'sections' => 0,
+			'lessons'  => 0,
+			'quizzes'  => 0,
+		) );
+
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'instructor' ) ) );
+		$course  = $this->factory->course->create_and_get( array(
+			'sections' => 1,
+			'lessons'  => 1,
+			'quizzes'  => 0,
+		) );
+		$section = $course->get_sections()[0];
+		$lesson  = $course->get_lessons()[0];
+
+		$filtered = array();
+		$recorder = function ( $res, $lesson_data, $lesson ) use ( &$filtered ) {
+			$filtered[] = $lesson;
+			return $res;
+		};
+		add_filter( 'llms_builder_update_lesson', $recorder, 10, 3 );
+
+		$res = LLMS_Unit_Test_Util::call_method(
+			$this->main,
+			'update_lessons',
+			array(
+				array(
+					array( 'id' => $other_course_id ),
+					array( 'id' => $other_course_id + 1000 ),
+					array(
+						'id'   => $lesson->get( 'id' ),
+						'quiz' => array( 'id' => $other_course_id ),
+					),
+				),
+				$section,
+				$course->get( 'id' ),
+			)
+		);
+
+		remove_filter( 'llms_builder_update_lesson', $recorder, 10 );
+
+		$this->assertArrayHasKey( 'error', $res[0] );
+		$this->assertArrayHasKey( 'error', $res[1] );
+		$this->assertArrayHasKey( 'error', $res[2]['quiz'] );
+
+		// Only the saved lesson reaches the filter.
+		$this->assertCount( 1, $filtered );
+		$this->assertInstanceOf( 'LLMS_Lesson', $filtered[0] );
+		$this->assertEquals( $lesson->get( 'id' ), $filtered[0]->get( 'id' ) );
+
+		// The rejected quiz ID is not attached to the lesson.
+		$lesson = llms_get_post( $lesson->get( 'id' ) );
+		$this->assertEmpty( $lesson->get( 'quiz' ) );
+		$this->assertFalse( $lesson->is_quiz_enabled() );
+	}
+
+	/**
 	 * Test that an existing question's parent_id is forced to the authorized quiz and cannot be re-parented.
 	 *
 	 * @since 10.0.6
@@ -1371,6 +1438,212 @@ class LLMS_Test_Admin_Builder extends LLMS_Unit_Test_Case {
 		);
 		$this->assertSame( array(), $denied );
 
+	}
+
+	/**
+	 * Send a builder heartbeat save for lessons in the first section of a course.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param LLMS_Course $course  Course being edited.
+	 * @param array[]     $lessons Lesson data sent by the client.
+	 * @return array Lesson results from the heartbeat response.
+	 */
+	private function save_builder_lessons( $course, $lessons ) {
+
+		$builder_data = array(
+			'id'      => $course->get( 'id' ),
+			'updates' => array(
+				'id'       => $course->get( 'id' ),
+				'sections' => array(
+					array(
+						'id'      => $course->get_sections()[0]->get( 'id' ),
+						'lessons' => $lessons,
+					),
+				),
+			),
+		);
+
+		$res = LLMS_Unit_Test_Util::call_method(
+			$this->main,
+			'heartbeat_received',
+			array( array(), array( 'llms_builder' => wp_json_encode( $builder_data ) ) )
+		);
+
+		return $res['llms_builder']['updates']['sections'][0]['lessons'];
+	}
+
+	/**
+	 * A new question sent with post fields creates only a question in the quiz and never writes another post.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_heartbeat_new_question_cannot_write_other_posts() {
+
+		$admin   = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$page_id = $this->factory->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_title'   => 'Victim',
+				'post_content' => 'original',
+				'post_author'  => $admin,
+			)
+		);
+
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		wp_set_current_user( $instructor );
+		$course = $this->factory->course->create_and_get( array( 'sections' => 1, 'lessons' => 1, 'quizzes' => 1 ) );
+		$lesson = $course->get_lessons()[0];
+		$quiz   = $lesson->get_quiz();
+
+		$this->assertFalse( current_user_can( 'edit_post', $page_id ) );
+
+		$lessons = $this->save_builder_lessons(
+			$course,
+			array(
+				array(
+					'id'   => $lesson->get( 'id' ),
+					'quiz' => array(
+						'id'        => $quiz->get( 'id' ),
+						'questions' => array(
+							array(
+								'id'         => 'temp_1',
+								'ID'         => $page_id,
+								'post_type'  => 'page',
+								'title'      => 'overwritten-page',
+								'content'    => 'replaced',
+								'meta_input' => array( 'qa_probe' => '1' ),
+							),
+							array(
+								'id'            => 'temp_2',
+								'ID'            => $page_id,
+								'title'         => 'overwritten',
+								'question_type' => 'choice',
+							),
+							array(
+								'id'        => 'temp_3',
+								'post_type' => 'page',
+								'title'     => 'forged-page',
+							),
+						),
+					),
+				),
+			)
+		);
+
+		// The page is untouched.
+		$page = get_post( $page_id );
+		$this->assertEquals( 'page', $page->post_type );
+		$this->assertEquals( 'Victim', $page->post_title );
+		$this->assertEquals( 'original', $page->post_content );
+		$this->assertEquals( $admin, $page->post_author );
+		$this->assertFalse( metadata_exists( 'post', $page_id, 'qa_probe' ) );
+
+		// No page is created.
+		$this->assertEquals( array( $page_id ), get_posts( array( 'post_type' => 'page', 'post_status' => 'any', 'fields' => 'ids' ) ) );
+
+		// Each question is a new question in the quiz, owned by the instructor.
+		$questions = $lessons[0]['quiz']['questions'];
+		$this->assertCount( 3, $questions );
+		foreach ( array( 'overwritten-page', 'overwritten', 'forged-page' ) as $i => $title ) {
+			$this->assertArrayNotHasKey( 'error', $questions[ $i ] );
+			$question = get_post( $questions[ $i ]['id'] );
+			$this->assertNotEquals( $page_id, $question->ID );
+			$this->assertEquals( 'llms_question', $question->post_type );
+			$this->assertEquals( 'publish', $question->post_status );
+			$this->assertEquals( $instructor, $question->post_author );
+			$this->assertEquals( $title, $question->post_title );
+			$this->assertEquals( $quiz->get( 'id' ), llms_get_post( $question )->get( 'parent_id' ) );
+		}
+		$this->assertEquals( 'replaced', get_post( $questions[0]['id'] )->post_content );
+	}
+
+	/**
+	 * Builder saves cannot change the post type, author or status of lessons, quizzes and questions,
+	 * or create other post types through a new lesson.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_heartbeat_cannot_change_post_fields_or_create_other_post_types() {
+
+		$admin = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $admin );
+		$admin_course = $this->factory->course->create_and_get( array( 'sections' => 0 ) );
+
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		wp_set_current_user( $instructor );
+		$course   = $this->factory->course->create_and_get( array( 'sections' => 1, 'lessons' => 1, 'quizzes' => 1 ) );
+		$lesson   = $course->get_lessons()[0];
+		$quiz     = $lesson->get_quiz();
+		$question = $quiz->get_questions()[0];
+		$lesson->set( 'status', 'draft' );
+
+		$this->assertFalse( current_user_can( 'edit_course', $admin_course->get( 'id' ) ) );
+
+		$lessons = $this->save_builder_lessons(
+			$course,
+			array(
+				array(
+					'id'     => $lesson->get( 'id' ),
+					'type'   => 'page',
+					'status' => 'trash',
+					'author' => $admin,
+					'quiz'   => array(
+						'id'        => $quiz->get( 'id' ),
+						'type'      => 'page',
+						'author'    => $admin,
+						'status'    => 'draft',
+						'questions' => array(
+							array(
+								'id'          => $question->get( 'id' ),
+								'type'        => 'post',
+								'post_type'   => 'post',
+								'author'      => $admin,
+								'post_author' => $admin,
+								'status'      => 'draft',
+							),
+						),
+					),
+				),
+				array(
+					'id'     => 'temp_1',
+					'title'  => 'QA FREE',
+					'type'   => 'llms_access_plan',
+					'custom' => array(
+						'_llms_product_id'    => array( $admin_course->get( 'id' ) ),
+						'_llms_is_free'       => array( 'yes' ),
+						'_llms_parent_course' => array( $admin_course->get( 'id' ) ),
+						'_mock_custom'        => array( 'value' ),
+					),
+				),
+			)
+		);
+
+		// The existing lesson, quiz and question keep their type and author. Only the allowed quiz status change applies.
+		foreach ( array(
+			array( $lesson->get( 'id' ), 'lesson', 'draft' ),
+			array( $quiz->get( 'id' ), 'llms_quiz', 'draft' ),
+			array( $question->get( 'id' ), 'llms_question', 'publish' ),
+		) as list( $post_id, $post_type, $post_status ) ) {
+			$post = get_post( $post_id );
+			$this->assertEquals( $post_type, $post->post_type );
+			$this->assertEquals( $instructor, $post->post_author );
+			$this->assertEquals( $post_status, $post->post_status );
+		}
+
+		// The new lesson is a lesson in the instructor's course, and registered properties are not copied as custom fields.
+		$new_id = $lessons[1]['id'];
+		$this->assertEquals( 'lesson', get_post_type( $new_id ) );
+		$this->assertEquals( array( $course->get( 'id' ) ), array_map( 'absint', get_post_meta( $new_id, '_llms_parent_course' ) ) );
+		$this->assertEquals( 'value', get_post_meta( $new_id, '_mock_custom', true ) );
+
+		// The administrator's course gains no access plan.
+		$this->assertEmpty( get_posts( array( 'post_type' => 'llms_access_plan', 'post_status' => 'any', 'fields' => 'ids' ) ) );
+		$this->assertEmpty( ( new LLMS_Product( $admin_course->get( 'id' ) ) )->get_access_plans() );
 	}
 
 	/**

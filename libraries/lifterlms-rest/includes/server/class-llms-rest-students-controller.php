@@ -87,7 +87,8 @@ class LLMS_REST_Students_Controller extends LLMS_REST_Users_Controller {
 	 */
 	public function delete_item_permissions_check( $request ) {
 
-		if ( ! current_user_can( 'delete_students', $request['id'] ) ) {
+		// `delete_students` isn't limited to the users the current user can manage, `delete_users` is.
+		if ( ! current_user_can( 'delete_students', $request['id'] ) || ! current_user_can( 'delete_users', $request['id'] ) ) {
 			return llms_rest_authorization_required_error( __( 'You are not allowed to delete this student.', 'lifterlms' ) );
 		}
 

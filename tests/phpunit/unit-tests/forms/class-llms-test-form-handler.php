@@ -706,6 +706,66 @@ class LLMS_Test_Form_Handler extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * A field that stores to the user's ID cannot turn a registration into an update of an existing user.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_submit_registration_blocks_user_id_field() {
+
+		$admin_id = $this->factory->user->create(
+			array(
+				'role'       => 'administrator',
+				'user_email' => 'victim-admin@mock.tld',
+			)
+		);
+
+		$this->append_field_to_form(
+			'registration',
+			array(
+				'id'             => 'llms-x',
+				'name'           => 'llms_x',
+				'field'          => 'text',
+				'data_store'     => 'users',
+				'data_store_key' => 'ID',
+			)
+		);
+
+		// The guard can't be removed with the filter.
+		add_filter( 'llms_form_protected_user_fields', '__return_empty_array' );
+
+		wp_set_current_user( 0 );
+		$args = $this->get_data_for_form_submit( array( 'llms_x' => (string) $admin_id ) );
+		$ret  = $this->handler->submit( $args, 'registration' );
+
+		remove_filter( 'llms_form_protected_user_fields', '__return_empty_array' );
+
+		$this->assertWPErrorCodeEquals( 'llms-form-protected-field', $ret );
+		$this->assertFalse( get_user_by( 'email', $args['email_address'] ) );
+
+		clean_user_cache( $admin_id );
+		$victim = get_userdata( $admin_id );
+		$this->assertSame( 'victim-admin@mock.tld', $victim->user_email );
+		$this->assertSame( array( 'administrator' ), array_values( $victim->roles ) );
+
+		// Registration data never selects an existing user.
+		$prepared = LLMS_Unit_Test_Util::call_method(
+			$this->handler,
+			'prepare_data_for_insert',
+			array(
+				$args,
+				array(
+					array( 'name' => 'llms_x', 'type' => 'text', 'data_store' => 'users', 'data_store_key' => 'ID' ),
+				),
+				'registration',
+			)
+		);
+		$this->assertArrayNotHasKey( 'ID', $prepared['users'] );
+
+	}
+
+	/**
 	 * A legitimate custom usermeta field is still saved (the guard does not block normal fields).
 	 *
 	 * @since 10.0.8
