@@ -585,4 +585,76 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 
 	}
 
+	/**
+	 * Test that searches do not match restricted content for users who cannot read it.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_exclude_restricted_posts_from_search() {
+
+		$phrase = 'zebraphrase91';
+		$course = $this->factory->post->create( array( 'post_type' => 'course' ) );
+		$lesson = $this->factory->post->create( array( 'post_type' => 'lesson', 'post_content' => $phrase ) );
+		$free   = $this->factory->post->create( array( 'post_type' => 'lesson', 'post_content' => $phrase ) );
+		$quiz   = $this->factory->post->create( array( 'post_type' => 'llms_quiz', 'post_content' => $phrase ) );
+		update_post_meta( $lesson, '_llms_parent_course', $course );
+		update_post_meta( $free, '_llms_parent_course', $course );
+		update_post_meta( $free, '_llms_free_lesson', 'yes' );
+
+		$membership = $this->factory->post->create( array( 'post_type' => 'llms_membership' ) );
+		$members    = $this->factory->post->create( array( 'post_title' => 'Okapi Members Post', 'post_content' => $phrase ) );
+		$public     = $this->factory->post->create( array( 'post_content' => $phrase ) );
+		update_post_meta( $members, '_llms_is_restricted', 'yes' );
+		update_post_meta( $members, '_llms_restricted_levels', array( $membership ) );
+
+		$search = function( $post_type, $s = null ) use ( $phrase ) {
+			$ids = ( new WP_Query(
+				array(
+					's'         => $s ? $s : $phrase,
+					'post_type' => $post_type,
+					'fields'    => 'ids',
+				)
+			) )->posts;
+			sort( $ids );
+			return $ids;
+		};
+
+		// Visitor.
+		wp_set_current_user( 0 );
+		$this->assertSame( array( $free ), $search( 'lesson' ) );
+		$this->assertSame( array(), $search( 'llms_quiz' ) );
+		$this->assertSame( array( $public ), $search( 'post' ) );
+
+		// The public title of a members-only post still matches, but not with a term only in its content.
+		$this->assertSame( array( $members ), $search( 'post', 'okapi members' ) );
+		$this->assertSame( array(), $search( 'post', 'okapi ' . $phrase ) );
+		$this->assertSame( array(), $search( 'post', 'okapi -nothere' ) );
+
+		// Student who is not enrolled.
+		$student = $this->factory->student->create_and_get();
+		wp_set_current_user( $student->get_id() );
+		$this->assertSame( array( $free ), $search( 'lesson' ) );
+		$this->assertSame( array( $public ), $search( 'post' ) );
+
+		// Enrolled in the course and the membership.
+		$student->enroll( $course );
+		$student->enroll( $membership );
+		$this->assertSame( array( $lesson, $free ), $search( 'lesson' ) );
+		$this->assertSame( array(), $search( 'llms_quiz' ) );
+		$this->assertSame( array( $members, $public ), $search( 'post' ) );
+
+		// Administrator.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( array( $lesson, $free ), $search( 'lesson' ) );
+		$this->assertSame( array( $quiz ), $search( 'llms_quiz' ) );
+		$this->assertSame( array( $members, $public ), $search( 'post' ) );
+
+		// Queries without a search are untouched.
+		wp_set_current_user( 0 );
+		$this->assertCount( 2, ( new WP_Query( array( 'post_type' => 'lesson', 'fields' => 'ids' ) ) )->posts );
+
+	}
+
 }
