@@ -392,6 +392,45 @@ class LLMS_Test_AJAX_Handler_Quizzes extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test that a student cannot start a quiz while its course is unpublished or the site requires a membership they lack.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_quiz_start_course_unavailable_or_sitewide_membership() {
+
+		wp_set_current_user( $this->student->get( 'id' ) );
+
+		$start = function () {
+			return LLMS_AJAX_Handler::quiz_start(
+				array(
+					'quiz_id'   => $this->quiz->get( 'id' ),
+					'lesson_id' => $this->lesson->get( 'id' ),
+				)
+			);
+		};
+
+		// Course unpublished.
+		wp_update_post( array( 'ID' => $this->course->get( 'id' ), 'post_status' => 'draft' ) );
+		$this->assertWPErrorCodeEquals( 403, $start() );
+		wp_update_post( array( 'ID' => $this->course->get( 'id' ), 'post_status' => 'publish' ) );
+
+		// Site restricted to a membership the student is not enrolled in.
+		$membership_id = $this->factory->membership->create();
+		update_option( 'lifterlms_membership_required', $membership_id );
+		$this->assertWPErrorCodeEquals( 403, $start() );
+
+		// Allowed once the student is a member.
+		llms_enroll_student( $this->student->get( 'id' ), $membership_id );
+		$this->assertArrayHasKey( 'attempt_key', $start() );
+
+		delete_option( 'lifterlms_membership_required' );
+		wp_set_current_user( 0 );
+
+	}
+
+	/**
 	 * Test that a student cannot finish a quiz attempt after its lesson becomes restricted.
 	 *
 	 * @since 11.1.0

@@ -489,8 +489,20 @@ class LLMS_AJAX_Handler {
 			return new WP_Error( 403, __( 'This quiz is not associated with a valid course.', 'lifterlms' ) );
 		}
 
-		if ( ! $student->is_enrolled( $course->get( 'id' ) ) ) {
+		// As on the quiz page, a quiz can't be taken while its course can't be viewed (draft, private, trashed...).
+		$course_id = $course->get( 'id' );
+		if ( ! is_post_publicly_viewable( $course_id ) && ! current_user_can( 'read_post', $course_id ) ) {
+			return new WP_Error( 403, __( 'This quiz is not available.', 'lifterlms' ) );
+		}
+
+		if ( ! $student->is_enrolled( $course_id ) ) {
 			return new WP_Error( 403, __( 'You must be enrolled in this course to take this quiz.', 'lifterlms' ) );
+		}
+
+		// As on the quiz page, when the site is restricted to a membership the student must be enrolled in it.
+		$sitewide_membership_id = llms_is_post_restricted_by_sitewide_membership( $lesson_quiz_id ? $lesson_quiz_id : $lesson->get( 'id' ), $student->get( 'id' ) );
+		if ( $sitewide_membership_id && ! $student->is_enrolled( $sitewide_membership_id ) ) {
+			return new WP_Error( 403, __( 'You must be a member of this site to take this quiz.', 'lifterlms' ) );
 		}
 
 		// Apply the same course time period, drip, and prerequisite restrictions as the quiz page.
