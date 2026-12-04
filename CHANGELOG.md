@@ -1,6 +1,25 @@
 LifterLMS Changelog
 ===================
 
+v11.1.2 - 2026-12-03
+--------------------
+
+##### Bug Fixes
+
++ Fixed the Setup Wizard not opening after LifterLMS is activated on a new site.
++ Fixed shortcodes in the membership restriction notice showing as raw text for restricted posts on archives, search results, and post lists.
+
+##### Security Fixes
+
++ Additional security enhancements.
++ Additional checks when viewing content as another user type. Thanks [@vuxvinh](https://github.com/vuxvinh)!
+
+##### Updated Templates
+
++ [templates/quiz/results-attempt-questions-list.php](https://github.com/gocodebox/lifterlms/blob/11.1.2/templates/quiz/results-attempt-questions-list.php)
++ [templates/quiz/results-attempt.php](https://github.com/gocodebox/lifterlms/blob/11.1.2/templates/quiz/results-attempt.php)
+
+
 v11.1.1 - 2026-11-24
 --------------------
 

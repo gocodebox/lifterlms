@@ -416,6 +416,20 @@ class LLMS_User_Permissions {
 			return false;
 		}
 
+		/**
+		 * Don't allow managing a user who holds a non-LMS role granting capabilities the requesting user doesn't have,
+		 * eg: an Administrator or Editor who also has the student role. Legacy user levels are ignored.
+		 */
+		foreach ( array_diff( $edit_user->roles, $lms_roles ) as $role ) {
+			$role_obj = get_role( $role );
+			$caps     = $role_obj ? array_keys( array_filter( $role_obj->capabilities ) ) : array();
+			foreach ( $caps as $cap ) {
+				if ( 0 !== strpos( $cap, 'level_' ) && empty( $user->allcaps[ $cap ] ) ) {
+					return false;
+				}
+			}
+		}
+
 		$edit_roles = array_intersect( $edit_user->roles, $lms_roles );
 
 		$editable_roles = self::get_editable_roles();

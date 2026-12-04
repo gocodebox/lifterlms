@@ -63,4 +63,23 @@
 	.select2-search--inline .select2-search__field {
 		min-height: 38px;
 	}
+
+	// List table toolbars (e.g. Users, Lessons) keep WP's compact 32px
+	// controls above the 782px breakpoint; below it WP uses 40px again.
+	@media screen and (min-width: 783px) {
+		.tablenav .select2-container .select2-selection--single {
+			height: 32px;
+
+			.select2-selection__rendered {
+				// Matches `.wp-core-ui .tablenav select` font size and left padding.
+				font-size: 14px;
+				line-height: 30px;
+				padding-left: 8px;
+			}
+
+			.select2-selection__arrow {
+				height: 30px;
+			}
+		}
+	}
 }
