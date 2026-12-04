@@ -551,6 +551,47 @@ class LLMS_REST_Test_Students_Controllers extends LLMS_REST_Unit_Test_Case_Users
 
 	}
 
+	/**
+	 * Test that on multisite get_item() only returns members of the current site.
+	 *
+	 * Run the suite with `WP_MULTISITE=1` to run this test.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_get_item_multisite_non_member() {
+
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+
+		$other_blog = $this->factory->blog->create();
+		$outsider   = $this->factory->user->create( array( 'role' => 'student' ) );
+		remove_user_from_blog( $outsider, get_current_blog_id() );
+		add_user_to_blog( $other_blog, $outsider, 'subscriber' );
+
+		$route = sprintf( '%1$s/%2$d', $this->route, $outsider );
+
+		$lms_manager = $this->factory->user->create( array( 'role' => 'lms_manager' ) );
+		foreach ( array( $this->user_admin, $lms_manager ) as $user_id ) {
+			wp_set_current_user( $user_id );
+			$this->assertFalse( is_super_admin() );
+			foreach ( array( 'view', 'edit' ) as $context ) {
+				$res = $this->perform_mock_request( 'GET', $route, array(), array( 'context' => $context ) );
+				$this->assertResponseStatusEquals( 404, $res );
+				$this->assertResponseCodeEquals( 'llms_rest_not_found', $res );
+			}
+		}
+
+		// Once a member of the current site, the user can be retrieved.
+		add_user_to_blog( get_current_blog_id(), $outsider, 'student' );
+		$res = $this->perform_mock_request( 'GET', $route );
+		$this->assertResponseStatusEquals( 200, $res );
+		$this->assertEquals( $outsider, $res->get_data()['id'] );
+
+	}
+
 	public function test_get_items_errors() {
 
 
