@@ -16,11 +16,12 @@ class LLMS_Blocks_Test_Visibility extends LLMS_Blocks_Unit_Test_Case {
 	 *
 	 * @param string $expected    Expected content.
 	 * @param string $raw_content Raw content to check against, will be run through `the_content` filter.
+	 * @param string $message     Optional. Message shown when the assertion fails.
 	 * @return void
 	 */
-	private function assertPostContentEquals( $expected, $raw_content ) {
+	private function assertPostContentEquals( $expected, $raw_content, $message = '' ) {
 
-		$this->assertEquals( $this->clean_content( $expected ), $this->clean_content( apply_filters( 'the_content', $raw_content ) ) );
+		$this->assertEquals( $this->clean_content( $expected ), $this->clean_content( apply_filters( 'the_content', $raw_content ) ), $message );
 
 	}
 
@@ -693,9 +694,166 @@ class LLMS_Blocks_Test_Visibility extends LLMS_Blocks_Unit_Test_Case {
 		) );
 		$this->assertTrue( LLMS_Unit_Test_Util::call_method( $main, 'should_filter_block', array( array() ) ) );
 
-		// We have a valid user now.
+		// We have a valid user now, but the request is not a block renderer request.
 		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertFalse( LLMS_Unit_Test_Util::call_method( $main, 'should_filter_block', array( array() ) ) );
+		$block = array( 'blockName' => 'llms/pricing-table' );
+		$this->assertTrue( LLMS_Unit_Test_Util::call_method( $main, 'should_filter_block', array( $block ) ) );
+
+		// Another REST route that renders post content.
+		global $wp;
+		$wp->query_vars['rest_route'] = '/wp/v2/pages/1';
+		$this->assertTrue( LLMS_Unit_Test_Util::call_method( $main, 'should_filter_block', array( $block ) ) );
+
+		// Block renderer request for a different block.
+		$wp->query_vars['rest_route'] = '/wp/v2/block-renderer/llms/course-syllabus';
+		$this->assertTrue( LLMS_Unit_Test_Util::call_method( $main, 'should_filter_block', array( $block ) ) );
+
+		// Block renderer request from the editor for the block being rendered.
+		$wp->query_vars['rest_route'] = '/wp/v2/block-renderer/llms/pricing-table';
+		$this->assertFalse( LLMS_Unit_Test_Util::call_method( $main, 'should_filter_block', array( $block ) ) );
+
+	}
+
+	/**
+	 * Test that the "any" enrollment settings ignore enrollments that were cancelled or expired.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_visibility_any_ignores_ended_enrollments() {
+
+		$course_id     = $this->factory->post->create( array( 'post_type' => 'course' ) );
+		$membership_id = $this->factory->post->create( array( 'post_type' => 'llms_membership' ) );
+
+		$cases = array(
+			'any_course'     => array( $course_id, 'cancelled' ),
+			'any_membership' => array( $membership_id, 'expired' ),
+			'any'            => array( $course_id, 'cancelled' ),
+		);
+
+		foreach ( $cases as $in => $case ) {
+
+			list( $product_id, $status ) = $case;
+
+			$enrolled     = $this->create_post( array( 'llms_visibility' => 'enrolled', 'llms_visibility_in' => $in ) );
+			$not_enrolled = $this->create_post( array( 'llms_visibility' => 'not_enrolled', 'llms_visibility_in' => $in ) );
+
+			$student_id = $this->factory->student->create();
+			wp_set_current_user( $student_id );
+
+			llms_enroll_student( $student_id, $product_id );
+			$this->assertPostContentEquals( $enrolled->post_content, $enrolled->post_content, $in );
+			$this->assertPostContentEquals( '', $not_enrolled->post_content, $in );
+
+			// The enrollment ends.
+			llms_unenroll_student( $student_id, $product_id, $status );
+			$this->assertPostContentEquals( '', $enrolled->post_content, "{$in} {$status}" );
+			$this->assertPostContentEquals( $not_enrolled->post_content, $not_enrolled->post_content, "{$in} {$status}" );
+
+			// Enrolled again.
+			llms_enroll_student( $student_id, $product_id );
+			$this->assertPostContentEquals( $enrolled->post_content, $enrolled->post_content, "{$in} re-enrolled" );
+
+		}
+
+		wp_set_current_user( null );
+
+	}
+
+	/**
+	 * Test that automatically generated excerpts apply visibility settings of group and columns blocks.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_excerpt_respects_wrapper_visibility() {
+
+		$course_id = $this->factory->post->create( array( 'post_type' => 'course' ) );
+
+		$group   = '<!-- wp:group {"llms_visibility":"logged_in"} --><div class="wp-block-group"><!-- wp:paragraph --><p>GROUPSECRET</p><!-- /wp:paragraph --></div><!-- /wp:group -->';
+		// Double-escaped because `wp_insert_post()` unslashes the content.
+		$columns = '<!-- wp:columns {"llms_visibility":"enrolled","llms_visibility_in":"list_all","llms_visibility_posts":"[{\\\\u0022id\\\\u0022:' . $course_id . '}]"} --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column"><!-- wp:group --><div class="wp-block-group"><!-- wp:paragraph --><p>COLUMNSECRET</p><!-- /wp:paragraph --></div><!-- /wp:group --></div><!-- /wp:column --></div><!-- /wp:columns -->';
+		$nested  = '<!-- wp:group --><div class="wp-block-group"><!-- wp:group {"llms_visibility":"logged_in"} --><div class="wp-block-group"><!-- wp:paragraph --><p>NESTEDSECRET</p><!-- /wp:paragraph --></div><!-- /wp:group --><!-- wp:paragraph --><p>NESTEDPUBLIC</p><!-- /wp:paragraph --></div><!-- /wp:group -->';
+		$public  = '<!-- wp:paragraph --><p>PUBLICTAIL</p><!-- /wp:paragraph -->';
+
+		$post_id = $this->factory->post->create( array( 'post_content' => $group . $columns . $nested . $public, 'post_excerpt' => '' ) );
+
+		// Logged out.
+		wp_set_current_user( null );
+		$excerpt = get_the_excerpt( $post_id );
+		$this->assertStringNotContainsString( 'GROUPSECRET', $excerpt );
+		$this->assertStringNotContainsString( 'COLUMNSECRET', $excerpt );
+		$this->assertStringNotContainsString( 'NESTEDSECRET', $excerpt );
+		$this->assertStringContainsString( 'NESTEDPUBLIC', $excerpt );
+		$this->assertStringContainsString( 'PUBLICTAIL', $excerpt );
+
+		// Logged in without the enrollment.
+		$student_id = $this->factory->student->create();
+		wp_set_current_user( $student_id );
+		$excerpt = get_the_excerpt( $post_id );
+		$this->assertStringContainsString( 'GROUPSECRET', $excerpt );
+		$this->assertStringNotContainsString( 'COLUMNSECRET', $excerpt );
+		$this->assertStringContainsString( 'NESTEDSECRET', $excerpt );
+
+		// Enrolled.
+		llms_enroll_student( $student_id, $course_id );
+		$excerpt = get_the_excerpt( $post_id );
+		$this->assertStringContainsString( 'COLUMNSECRET', $excerpt );
+		$this->assertStringContainsString( 'PUBLICTAIL', $excerpt );
+
+		// A hand-written excerpt is left alone.
+		wp_set_current_user( null );
+		wp_update_post( array( 'ID' => $post_id, 'post_excerpt' => 'Handwritten.' ) );
+		$this->assertEquals( 'Handwritten.', get_the_excerpt( $post_id ) );
+
+	}
+
+	/**
+	 * Test that hidden blocks stay hidden in post content returned by REST routes other than the block renderer.
+	 *
+	 * @since [version]
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_rest_post_content_respects_visibility() {
+
+		define( 'REST_REQUEST', true );
+
+		$course_id = $this->factory->post->create( array( 'post_type' => 'course' ) );
+		$hidden    = '<!-- wp:paragraph {"llms_visibility":"enrolled","llms_visibility_in":"list_all","llms_visibility_posts":"[{\\\\u0022id\\\\u0022:' . $course_id . '}]"} --><p>RESTSECRET</p><!-- /wp:paragraph -->';
+		$public    = '<!-- wp:paragraph --><p>RESTPUBLIC</p><!-- /wp:paragraph -->';
+		$post_id   = $this->factory->post->create( array( 'post_content' => $hidden . $public ) );
+
+		// A contributor who can edit their own draft, sending the editor's query values with another route.
+		$user_id  = $this->factory->user->create( array( 'role' => 'contributor' ) );
+		$draft_id = $this->factory->post->create( array( 'post_author' => $user_id, 'post_status' => 'draft' ) );
+		wp_set_current_user( $user_id );
+		$this->mockGetRequest( array(
+			'context' => 'edit',
+			'post_id' => $draft_id,
+		) );
+
+		global $wp;
+		$wp->query_vars['rest_route'] = '/wp/v2/posts/' . $post_id;
+
+		$get_content = function () use ( $post_id ) {
+			$response = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/posts/' . $post_id ) );
+			$this->assertEquals( 200, $response->get_status() );
+			return $response->get_data()['content']['rendered'];
+		};
+
+		$content = $get_content();
+		$this->assertStringNotContainsString( 'RESTSECRET', $content );
+		$this->assertStringContainsString( 'RESTPUBLIC', $content );
+
+		// Shown once the user is enrolled.
+		llms_enroll_student( $user_id, $course_id );
+		$this->assertStringContainsString( 'RESTSECRET', $get_content() );
 
 	}
 
