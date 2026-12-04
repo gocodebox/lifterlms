@@ -55,6 +55,9 @@ class LLMS_REST_Authentication {
 			add_filter( 'rest_post_dispatch', array( $this, 'send_unauthorized_headers' ), 50 );
 			add_filter( 'rest_pre_dispatch', array( $this, 'check_permissions' ), 10, 3 );
 
+			// Runs just before `rest_api_loaded()`, which serves REST requests on `parse_request` at priority 10.
+			add_action( 'parse_request', array( $this, 'drop_identity_without_rest_dispatch' ), 9 );
+
 		}
 	}
 
@@ -79,7 +82,8 @@ class LLMS_REST_Authentication {
 		// 1. If we already have a user, use that user.
 		// 2. Only authenticate via ssl.
 		// 3. Only authenticate to our end points.
-		if ( ! empty( $user_id ) || ! is_ssl() || ! $this->is_rest_request() ) {
+		// 4. Only authenticate requests WordPress can still dispatch through the REST server.
+		if ( ! empty( $user_id ) || ! is_ssl() || ! $this->is_rest_request() || ! $this->can_dispatch_rest() ) {
 			return $user_id;
 		}
 
@@ -104,6 +108,54 @@ class LLMS_REST_Authentication {
 		do_action( 'llms_rest_basic_auth_success', $user_id );
 
 		return $user_id;
+	}
+
+	/**
+	 * Determine if WordPress can still dispatch the current request through the REST server.
+	 *
+	 * API key identity is only valid inside a REST dispatch, where `check_permissions()` enforces
+	 * the key's route binding and read/write permission. WordPress serves REST requests only from
+	 * the front controller, and only when the parsed request has a `rest_route` query var. Other
+	 * entry points, such as `wp-admin/admin-ajax.php`, `wp-admin/admin-post.php` or `wp-login.php`,
+	 * never dispatch a REST request.
+	 *
+	 * @since 1.1.6
+	 *
+	 * @return bool
+	 */
+	protected function can_dispatch_rest() {
+
+		global $wp, $pagenow;
+
+		if ( is_admin() || 'index.php' !== $pagenow ) {
+			return false;
+		}
+
+		if ( did_action( 'parse_request' ) ) {
+			return $wp instanceof WP && ! empty( $wp->query_vars['rest_route'] ) && is_string( $wp->query_vars['rest_route'] );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Drop API key identity when the parsed request will not be served by the REST server.
+	 *
+	 * A front-end URL can look like a LifterLMS REST request (for example a path that merely
+	 * contains `/wp-json/llms/`) without WordPress dispatching it through the REST server.
+	 * `check_permissions()` never runs for such a request, so the key's owner must not remain
+	 * the current user while the page is rendered.
+	 *
+	 * @since 1.1.6
+	 *
+	 * @return void
+	 */
+	public function drop_identity_without_rest_dispatch() {
+
+		if ( $this->api_key && ! $this->can_dispatch_rest() ) {
+			$this->api_key = null;
+			wp_set_current_user( 0 );
+		}
 	}
 
 	/**

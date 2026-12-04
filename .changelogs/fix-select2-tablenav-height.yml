@@ -1,0 +1,5 @@
+significance: patch
+type: fixed
+links:
+  - "#3562"
+entry: Matched the height of course, membership, and group dropdowns in admin list table toolbars, such as on the Users screen, to the other toolbar controls in WordPress 7.0+.

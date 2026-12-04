@@ -228,6 +228,63 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test the REST response of a restricted post doesn't output content rendered by `the_content` filters from elsewhere than the post's content.
+	 *
+	 * Page builders such as Elementor render a post's saved layout in place of its content.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_maybe_restrict_rest_item_response_builder_content() {
+
+		global $wp_rest_server;
+
+		$membership = llms_get_post( $this->factory->post->create( array( 'post_type' => 'llms_membership' ) ) );
+		$membership->set( 'restriction_add_notice', 'yes' );
+		$membership->set( 'restriction_notice', "You don't have access. [llms_test_rest_button]" );
+		add_shortcode( 'llms_test_rest_button', function() {
+			return '<a>Join</a>';
+		} );
+
+		$restricted = $this->factory->post->create( array( 'post_content' => 'Post content.' ) );
+		$public     = $this->factory->post->create( array( 'post_content' => 'Public content.' ) );
+		update_post_meta( $restricted, '_llms_restricted_levels', array( $membership->get( 'id' ) ) );
+		update_post_meta( $restricted, '_llms_is_restricted', 'yes' );
+
+		$builder = function( $content ) {
+			return get_the_ID() ? 'BUILDER_LAYOUT_' . get_the_ID() : $content;
+		};
+		add_filter( 'the_content', $builder, 9 );
+
+		// A new server fires `rest_api_init`, as on a REST request.
+		add_filter( 'llms_is_rest', '__return_true' );
+		$wp_rest_server = null;
+
+		$get = function( $post_id ) {
+			return rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/wp/v2/posts/' . $post_id ) )->get_data()['content']['rendered'];
+		};
+
+		wp_set_current_user( 0 );
+		// Formatted as `the_content` would format the message.
+		$this->assertSame( "<p>You don&#8217;t have access. <a>Join</a></p>\n", $get( $restricted ) );
+		$this->assertStringContainsString( 'BUILDER_LAYOUT_' . $public, $get( $public ) );
+
+		// Members get the builder's layout.
+		$student = $this->get_mock_student();
+		$student->enroll( $membership->get( 'id' ) );
+		wp_set_current_user( $student->get( 'id' ) );
+		$this->assertStringContainsString( 'BUILDER_LAYOUT_' . $restricted, $get( $restricted ) );
+
+		remove_filter( 'the_content', $builder, 9 );
+		remove_shortcode( 'llms_test_rest_button' );
+		remove_filter( 'llms_is_rest', '__return_true' );
+		$wp_rest_server = null;
+		wp_reset_postdata();
+
+	}
+
+	/**
 	 * Test maybe_restrict_post_content(): for a post restricted by a membership that is accessible by the user
 	 *
 	 * @since 3.41.1
@@ -354,14 +411,51 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 		$this->assertSame( array( "<p>no access.</p>\n", 'no access.' ), $render( $public ) );
 		delete_option( 'lifterlms_membership_required' );
 
+		// Shortcodes in the notice are rendered in content, and in excerpts once displayed.
+		add_shortcode( 'llms_test_button', function( $atts, $content ) {
+			return '<a>' . $content . '</a>';
+		} );
+		$membership->set( 'restriction_notice', 'no access. [llms_test_button]Sign in[/llms_test_button]' );
+		$post = get_post( $restricted['post'] );
+		setup_postdata( $post );
+		$this->assertSame( "<p>no access. <a>Sign in</a></p>\n", apply_filters( 'the_content', $post->post_content ) );
+		// Callers such as the Post Excerpt block trim and strip tags before rendering shortcodes, so the excerpt keeps them as-is.
+		$this->assertSame( 'no access. [llms_test_button]Sign in[/llms_test_button]', get_the_excerpt( $restricted['page'] ) );
+		$this->assertSame( "<p>no access. <a>Sign in</a></p>\n", apply_filters( 'the_excerpt', get_the_excerpt( $post ) ) );
+
+		// Content read for a given post is the notice too, whatever its more and page break tags.
+		$more  = $this->factory->post->create( array( 'post_content' => 'Teaser words only members may read.<!--more-->Hidden body after the more tag.' ) );
+		$paged = $this->factory->post->create( array( 'post_content' => 'First page only members may read.<!--nextpage-->Second page.' ) );
+		foreach ( array( $more, $paged ) as $post_id ) {
+			update_post_meta( $post_id, '_llms_restricted_levels', array( $membership->get( 'id' ) ) );
+			update_post_meta( $post_id, '_llms_is_restricted', 'yes' );
+			$this->assertSame( 'no access. [llms_test_button]Sign in[/llms_test_button]', get_the_content( null, false, $post_id ) );
+		}
+		remove_shortcode( 'llms_test_button' );
+		$membership->set( 'restriction_notice', 'no access.' );
+
 		// The queried post of a singular request is left to the template loader.
 		$this->go_to( get_permalink( $restricted['post'] ) );
 		$this->assertStringContainsString( 'SECRET_BODY', $render( $restricted['post'] )[0] );
 
-		remove_filter( 'the_content', array( $this->main, 'maybe_restrict_listed_content' ), 9999 );
-		remove_filter( 'get_the_excerpt', array( $this->main, 'maybe_restrict_listed_content' ), 9999 );
+		$this->remove_listed_content_restriction();
 		wp_reset_postdata();
 
+	}
+
+	/**
+	 * Remove the hooks added by maybe_prepare_listed_content_restriction().
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	private function remove_listed_content_restriction() {
+
+		remove_filter( 'content_pagination', array( $this->main, 'maybe_restrict_listed_post_pages' ), 9999 );
+		remove_filter( 'the_excerpt', array( $this->main, 'maybe_render_listed_excerpt_shortcodes' ), 9999 );
+		remove_filter( 'the_content', array( $this->main, 'maybe_restrict_listed_content' ), 9999 );
+		remove_filter( 'get_the_excerpt', array( $this->main, 'maybe_restrict_listed_content' ), 9999 );
 	}
 
 	/**
@@ -414,8 +508,7 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 			$this->assertStringContainsString( 'PUBLIC_BODY', $render( $public )[0] );
 		}
 
-		remove_filter( 'the_content', array( $this->main, 'maybe_restrict_listed_content' ), 9999 );
-		remove_filter( 'get_the_excerpt', array( $this->main, 'maybe_restrict_listed_content' ), 9999 );
+		$this->remove_listed_content_restriction();
 		wp_reset_postdata();
 
 	}
@@ -489,8 +582,7 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 		$this->assertSame( array( '', '' ), $render( $lessons[0]->get( 'id' ) ) );
 		$this->assertSame( array( '', '' ), $render( $quiz_id ) );
 
-		remove_filter( 'the_content', array( $this->main, 'maybe_restrict_listed_content' ), 9999 );
-		remove_filter( 'get_the_excerpt', array( $this->main, 'maybe_restrict_listed_content' ), 9999 );
+		$this->remove_listed_content_restriction();
 		wp_reset_postdata();
 
 	}
@@ -928,6 +1020,54 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	public function test_template_loader_default() {
 
 		$this->assertEquals( '/html/wp-content/theme/atheme/mock.php', $this->main->template_loader( '/html/wp-content/theme/atheme/mock.php' ) );
+
+	}
+
+	/**
+	 * Test template_loader() replaces the content and excerpt of a restricted queried post, which themes and SEO plugins read in the page head.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_template_loader_restricted_queried_post_summary() {
+
+		$membership = llms_get_post( $this->factory->post->create( array( 'post_type' => 'llms_membership' ) ) );
+		$membership->set( 'restriction_add_notice', 'yes' );
+		$membership->set( 'restriction_notice', 'no access.' );
+
+		$post_id = $this->factory->post->create(
+			array(
+				'post_content' => 'SECRET_BODY',
+				'post_excerpt' => 'SECRET_EXCERPT',
+			)
+		);
+		update_post_meta( $post_id, '_llms_restricted_levels', array( $membership->get( 'id' ) ) );
+		update_post_meta( $post_id, '_llms_is_restricted', 'yes' );
+
+		// Members.
+		$student = $this->get_mock_student();
+		$student->enroll( $membership->get( 'id' ) );
+		wp_set_current_user( $student->get( 'id' ) );
+		$this->go_to( get_permalink( $post_id ) );
+		$this->main->template_loader( 'mock.php' );
+		$this->assertSame( 'SECRET_BODY', get_queried_object()->post_content );
+		$this->assertSame( 'SECRET_EXCERPT', get_the_excerpt( $post_id ) );
+
+		// Visitors without access.
+		wp_set_current_user( 0 );
+		$this->go_to( get_permalink( $post_id ) );
+		$this->main->template_loader( 'mock.php' );
+		$this->assertSame( 'no access.', get_queried_object()->post_content );
+		$this->assertSame( 'no access.', get_queried_object()->post_excerpt );
+		$this->assertSame( 'no access.', get_the_excerpt( $post_id ) );
+
+		// Other posts keep their excerpt.
+		$other = $this->factory->post->create( array( 'post_excerpt' => 'OTHER_EXCERPT' ) );
+		$this->assertSame( 'OTHER_EXCERPT', get_the_excerpt( $other ) );
+
+		remove_filter( 'get_the_excerpt', array( $this->main, 'maybe_restrict_queried_post_excerpt' ), 9999 );
+		llms_clear_notices();
 
 	}
 

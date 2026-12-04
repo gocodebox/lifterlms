@@ -34,7 +34,7 @@ final class LifterLMS {
 	 *
 	 * @var string
 	 */
-	public $version = '11.1.0';
+	public $version = '11.1.2';
 
 	/**
 	 * LLMS_Assets instance
