@@ -55,6 +55,59 @@ class LLMS_Admin_Page_Orders {
 		add_action( 'admin_init', array( $this, 'maybe_redirect_old_listing' ) );
 		add_action( 'admin_init', array( $this, 'maybe_serve_transaction_receipt' ) );
 		add_action( 'admin_notices', array( $this, 'maybe_render_transaction_parent_notice' ) );
+		add_filter( 'set_screen_option_llms_orders_transactions_per_page', array( $this, 'save_per_page_screen_option' ), 10, 3 );
+		add_filter( 'set_screen_option_llms_subscriptions_per_page', array( $this, 'save_per_page_screen_option' ), 10, 3 );
+	}
+
+	/**
+	 * Get a new instance of the table displayed on the current page.
+	 *
+	 * @since [version]
+	 *
+	 * @return LLMS_Table_Orders_Transactions|LLMS_Table_Subscriptions
+	 */
+	protected function get_page_table() {
+		return 'llms-subscriptions' === llms_filter_input( INPUT_GET, 'page' ) ? new LLMS_Table_Subscriptions() : new LLMS_Table_Orders_Transactions();
+	}
+
+	/**
+	 * Add the WordPress Screen Options of the current page's table: its columns and the number of items per page.
+	 *
+	 * WordPress saves the columns a user hides to the `manage{$screen_id}columnshidden` user option,
+	 * which the table reads to hide them.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function add_screen_options() {
+
+		$table = $this->get_page_table();
+
+		add_screen_option(
+			'per_page',
+			array(
+				'default' => 25,
+				'option'  => $table->get_per_page_option(),
+			)
+		);
+
+		add_filter( 'manage_' . get_current_screen()->id . '_columns', array( $table, 'get_screen_columns' ) );
+	}
+
+	/**
+	 * Save the "Number of items per page" Screen Option of the Orders & Transactions and Subscriptions tables.
+	 *
+	 * @since [version]
+	 *
+	 * @param mixed  $keep   Value to save, or `false` to not save the option.
+	 * @param string $option Option name.
+	 * @param int    $value  Submitted number of items per page.
+	 * @return int|false
+	 */
+	public function save_per_page_screen_option( $keep, $option, $value ) {
+		$value = absint( $value );
+		return $value ? min( $value, 999 ) : $keep;
 	}
 
 	/**
@@ -175,6 +228,7 @@ class LLMS_Admin_Page_Orders {
 		if ( $orders_hook ) {
 			$this->page_hooks[] = $orders_hook;
 			add_action( 'load-' . $orders_hook, array( $this, 'maybe_handle_bulk_action' ) );
+			add_action( 'load-' . $orders_hook, array( $this, 'add_screen_options' ) );
 		}
 
 		$subscriptions_hook = add_submenu_page(
@@ -189,6 +243,7 @@ class LLMS_Admin_Page_Orders {
 		if ( $subscriptions_hook ) {
 			$this->page_hooks[] = $subscriptions_hook;
 			add_action( 'load-' . $subscriptions_hook, array( $this, 'maybe_handle_bulk_action' ) );
+			add_action( 'load-' . $subscriptions_hook, array( $this, 'add_screen_options' ) );
 		}
 	}
 
@@ -272,7 +327,8 @@ class LLMS_Admin_Page_Orders {
 	 */
 	public function render_subscriptions_page() {
 		$table = new LLMS_Table_Subscriptions();
-		$table->get_results();
+		// The status links load the page with their status selected.
+		$table->get_results( array_filter( array( 'status' => llms_filter_input( INPUT_GET, 'status' ) ) ) );
 		echo '<div class="wrap lifterlms llms-subscriptions-wrap">';
 		// Hidden heading gives admin notices a home; the table renders its own visible title.
 		echo '<h1 class="screen-reader-text">' . esc_html__( 'Subscriptions', 'lifterlms' ) . '</h1>';

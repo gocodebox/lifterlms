@@ -1,0 +1,3 @@
+significance: minor
+type: added
+entry: "Orders & Transactions and Subscriptions: filter by course or membership, and choose columns and items per page in Screen Options. Subscriptions also shows status counts, combines its status, course, and month filters, shows each order's plan ID, and can sort by remaining payments."

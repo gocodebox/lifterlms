@@ -169,4 +169,41 @@ class LLMS_Test_Table_Orders_Transactions extends LLMS_UnitTestCase {
 		$this->assertNotContains( $trashed->get( 'id' ), $ids );
 	}
 
+	/**
+	 * The course filter shows the transactions of the course's orders and its transaction-less orders,
+	 * and combines with the status filter.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_product_filter() {
+
+		$plan  = $this->get_mock_plan( 25.99, 1 );
+		$paid  = $this->get_mock_order( $plan );
+		$free  = $this->get_mock_order( $plan );
+		$other = $this->get_mock_order( $this->get_mock_plan( 25.99, 1 ) );
+
+		$succeeded = $paid->record_transaction( array( 'amount' => 10, 'payment_type' => 'recurring' ) );
+		$failed    = $paid->record_transaction( array( 'amount' => 10, 'payment_type' => 'recurring', 'status' => 'llms-txn-failed' ) );
+		$other->record_transaction( array( 'amount' => 10, 'payment_type' => 'recurring' ) );
+
+		$get_ids = function ( $args ) {
+			$table = new LLMS_Table_Orders_Transactions();
+			$table->get_results( array_merge( array( 'per_page' => 100 ), $args ) );
+			$ids = wp_list_pluck( $table->get_tbody_data(), 'id' );
+			sort( $ids );
+			return $ids;
+		};
+
+		$expected = array( $free->get( 'id' ), $succeeded->get( 'id' ), $failed->get( 'id' ) );
+		sort( $expected );
+		$this->assertSame( $expected, $get_ids( array( 'product' => $plan->get( 'product_id' ) ) ) );
+
+		$this->assertSame(
+			array( $failed->get( 'id' ) ),
+			$get_ids( array( 'product' => $plan->get( 'product_id' ), 'status' => 'llms-txn-failed' ) )
+		);
+	}
+
 }
