@@ -335,6 +335,44 @@ class LLMS_Test_View_Manager extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test enable_open_reg() only previews the registration form for a verified visitor view.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_enable_open_reg() {
+
+		$dashboard = $this->factory->post->create( array( 'post_type' => 'page' ) );
+
+		// Logged out, with the parameter but no valid nonce.
+		wp_set_current_user( 0 );
+		$this->go_to( get_permalink( $dashboard ) );
+		$this->mockGetRequest( array( 'llms-view-as' => 'visitor' ) );
+		$this->assertEquals( 'no', $this->main->enable_open_reg( 'no' ) );
+
+		// Logged out, with a nonce created for a logged-out user.
+		$this->mock_view_data( 'visitor' );
+		$this->assertEquals( 'no', $this->main->enable_open_reg( 'no' ) );
+
+		// A student with a view nonce.
+		wp_set_current_user( $this->factory->student->create() );
+		$this->mock_view_data( 'visitor' );
+		$this->assertEquals( 'no', $this->main->enable_open_reg( 'no' ) );
+
+		// An administrator previewing as a visitor.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$this->go_to( get_permalink( $dashboard ) );
+		$this->mock_view_data( 'visitor' );
+		$this->assertEquals( 'yes', $this->main->enable_open_reg( 'no' ) );
+
+		// An administrator previewing as a student keeps the stored status.
+		$this->mock_view_data( 'student' );
+		$this->assertEquals( 'no', $this->main->enable_open_reg( 'no' ) );
+
+	}
+
+	/**
 	 * Test modify_course_open().
 	 *
 	 * @since 5.9.0
