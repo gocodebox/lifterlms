@@ -203,12 +203,38 @@ class LLMS_REST_Authentication {
 				return llms_rest_authorization_required_error( '', false );
 			}
 
+			if ( ! $this->is_key_scope_change_allowed( $request ) ) {
+				return llms_rest_authorization_required_error( '', false );
+			}
+
 			// Update the API key's last access time.
 			$this->api_key->set( 'last_access', current_time( 'mysql' ) )->save();
 
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Determine if a request to the API keys routes stays within the scope of the authenticating key.
+	 *
+	 * A `read_write` key may set any permissions on a key it creates or updates. Any other key
+	 * may only set the permissions it has itself.
+	 *
+	 * @since [version]
+	 *
+	 * @param WP_REST_Request $request Request used to generate the response.
+	 * @return bool
+	 */
+	protected function is_key_scope_change_allowed( $request ) {
+
+		if ( ! preg_match( '#^/llms/v1/api-keys(?:/\\d+)?/?$#i', (string) $request->get_route() ) || null === $request['permissions'] ) {
+			return true;
+		}
+
+		$own = $this->api_key->get( 'permissions' );
+
+		return 'read_write' === $own || $own === $request['permissions'];
 	}
 
 	/**
