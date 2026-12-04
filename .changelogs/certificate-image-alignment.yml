@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed centered images showing at the left of awarded certificates, and left and right aligned images not floating, when using a block theme."

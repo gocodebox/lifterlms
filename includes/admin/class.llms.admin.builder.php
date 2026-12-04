@@ -592,11 +592,38 @@ class LLMS_Admin_Builder {
 	}
 
 	/**
+	 * Remove the WP_Post fields that a builder save never accepts from the client.
+	 *
+	 * The server decides the post type, author, parent, dates, password, and comment and ping status
+	 * of lessons, quizzes and questions saved through the builder. Keys are removed with and without
+	 * the `post_` prefix, because the post model maps both to the same `WP_Post` field.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param array    $data             Lesson, quiz or question data sent by the client.
+	 * @param string[] $allowed_statuses Post statuses the client may set. Any other status is removed.
+	 * @return array
+	 */
+	private static function remove_locked_post_props( $data, $allowed_statuses = array() ) {
+
+		$locked = array( 'author', 'type', 'password', 'parent', 'date', 'date_gmt', 'modified', 'modified_gmt', 'comment_status', 'ping_status', 'status' );
+		foreach ( $locked as $prop ) {
+			unset( $data[ "post_{$prop}" ] );
+			if ( 'status' !== $prop || ! isset( $data['status'] ) || ! in_array( $data['status'], $allowed_statuses, true ) ) {
+				unset( $data[ $prop ] );
+			}
+		}
+		unset( $data['edit_date'] );
+
+		return $data;
+	}
+
+	/**
 	 * Link quiz question media to its quiz so protected media authorizes students who attempt the quiz.
 	 *
 	 * Each media file is only linked when the current user can edit it.
 	 *
-	 * @since [version]
+	 * @since 11.1.1
 	 *
 	 * @param int[] $media_ids WP_Post IDs of the attachments.
 	 * @param int   $quiz_id   WP_Post ID of the quiz.
@@ -1274,6 +1301,8 @@ class LLMS_Admin_Builder {
 				$skip_props[] = 'parent_course';
 				$skip_props[] = 'parent_section';
 
+				$lesson_data = self::remove_locked_post_props( $lesson_data, array( 'publish', 'draft', 'pending', 'private' ) );
+
 				// The server decides this flag: new lessons sync the model's empty default (which would
 				// scrub to "no" and hide the builder editor) and a stale client could send "yes".
 				unset( $lesson_data['content_added_in_builder'] );
@@ -1329,7 +1358,15 @@ class LLMS_Admin_Builder {
 
 				// During clone's we want to ensure custom field data comes with the lesson.
 				if ( $created && isset( $lesson_data['custom'] ) ) {
+					// Registered lesson properties, such as the parent course, are never copied as custom fields.
+					$registered_meta = array();
+					foreach ( array_keys( $lesson->get_properties() ) as $prop ) {
+						$registered_meta[] = $lesson->get( 'meta_prefix' ) . $prop;
+					}
 					foreach ( (array) $lesson_data['custom'] as $custom_key => $custom_vals ) {
+						if ( in_array( $custom_key, $registered_meta, true ) ) {
+							continue;
+						}
 						foreach ( (array) $custom_vals as $val ) {
 							// Values come from `toArray()`, which has already unserialized them, so a serialized
 							// string here is never legitimate and is not stored to avoid later unserialization.
@@ -1364,10 +1401,10 @@ class LLMS_Admin_Builder {
 				if ( ! empty( $lesson_data['quiz'] ) && is_array( $lesson_data['quiz'] ) ) {
 					$res['quiz'] = self::update_quiz( $lesson_data['quiz'], $lesson, $course_id );
 				}
-			}
 
-			// Allow 3rd parties to update custom data.
-			$res = apply_filters( 'llms_builder_update_lesson', $res, $lesson_data, $lesson, $created );
+				// Allow 3rd parties to update custom data. Only runs for lessons that were saved, never for rejected entries.
+				$res = apply_filters( 'llms_builder_update_lesson', $res, $lesson_data, $lesson, $created );
+			}
 
 			array_push( $ret, $res );
 
@@ -1429,7 +1466,15 @@ class LLMS_Admin_Builder {
 			$questions = ( isset( $q_data['questions'] ) && is_array( $q_data['questions'] ) ) ? $q_data['questions'] : false;
 			unset( $q_data['questions'] );
 
-			$question_id = $parent->questions()->update_question( $q_data );
+			$q_data = self::remove_locked_post_props( $q_data );
+
+			// Create an empty question owned by the current user, then save the client data through the update path,
+			// so no client data reaches `wp_insert_post()`.
+			if ( ! isset( $q_data['id'] ) ) {
+				$q_data['id'] = $parent->questions()->create_question();
+			}
+
+			$question_id = $q_data['id'] ? $parent->questions()->update_question( $q_data ) : false;
 
 			if ( ! $question_id ) {
 
@@ -1569,9 +1614,6 @@ class LLMS_Admin_Builder {
 			}
 		}
 
-		$lesson->set( 'quiz', $quiz->get( 'id' ) );
-		$lesson->set( 'quiz_enabled', 'yes' );
-
 		// We don't have a proper quiz to work with...
 		if ( empty( $quiz ) || ! is_a( $quiz, 'LLMS_Quiz' ) ) {
 
@@ -1579,6 +1621,9 @@ class LLMS_Admin_Builder {
 			$res['error'] = sprintf( esc_html__( 'Unable to update quiz "%s". Invalid quiz ID.', 'lifterlms' ), $quiz_data['id'] );
 
 		} else {
+
+			$lesson->set( 'quiz', $quiz->get( 'id' ) );
+			$lesson->set( 'quiz_enabled', 'yes' );
 
 			// Return the real ID (important when creating a new quiz).
 			$res['id'] = $quiz->get( 'id' );
@@ -1600,6 +1645,8 @@ class LLMS_Admin_Builder {
 					'title',
 				)
 			);
+
+			$quiz_data = self::remove_locked_post_props( $quiz_data, array( 'publish', 'draft' ) );
 
 			// Update all updatable properties.
 			// Never trust a client-supplied lesson_id; the quiz must belong to the authorized lesson.

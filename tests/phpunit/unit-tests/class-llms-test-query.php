@@ -197,20 +197,23 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 			$post = $this->factory->post->create_and_get( compact( 'post_type', 'post_author' ) );
 			$wp_query->init();
 
-			// Logged out user.
-			if ( 'llms_my_certificate' === $post_type ) {
-				$wp_query->is_feed     = true;
-				$wp_query->posts       = array( $post );
-				$wp_query->post_count  = 1;
-				$wp_query->found_posts = 4;
-			}
-			$this->main->maybe_404_certificate();
-			$this->assertEquals( $expect, $wp_query->is_404(), $post_type );
-			if ( $expect ) {
-				$this->assertFalse( $wp_query->is_feed );
-				$this->assertEmpty( $wp_query->posts );
-				$this->assertSame( 0, $wp_query->post_count );
-				$this->assertSame( 0, $wp_query->found_posts );
+			// Logged out user, on a feed and on an embed request.
+			foreach ( array( 'is_feed', 'is_embed' ) as $request ) {
+				$wp_query->init();
+				if ( 'llms_my_certificate' === $post_type ) {
+					$wp_query->$request    = true;
+					$wp_query->posts       = array( $post );
+					$wp_query->post_count  = 1;
+					$wp_query->found_posts = 4;
+				}
+				$this->main->maybe_404_certificate();
+				$this->assertEquals( $expect, $wp_query->is_404(), $post_type );
+				if ( $expect ) {
+					$this->assertFalse( $wp_query->is_feed );
+					$this->assertEmpty( $wp_query->posts, $request );
+					$this->assertSame( 0, $wp_query->post_count );
+					$this->assertSame( 0, $wp_query->found_posts );
+				}
 			}
 
 			// Logged in admin can always see.
@@ -224,6 +227,63 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 		}
 
 		$post = $temp;
+
+	}
+
+	/**
+	 * Listings of several posts never output an awarded certificate the current user cannot view.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_exclude_unviewable_certificates_from_listings() {
+
+		$student_a = $this->factory->student->create();
+		$student_b = $this->factory->student->create();
+
+		$cert_a = $this->factory->post->create(
+			array(
+				'post_type'    => 'llms_my_certificate',
+				'post_author'  => $student_a,
+				'post_content' => 'CERT_A_BODY',
+				'post_date'    => '2026-01-01 00:00:00',
+			)
+		);
+		$cert_b = $this->factory->post->create(
+			array(
+				'post_type'   => 'llms_my_certificate',
+				'post_author' => $student_b,
+				'post_date'   => '2026-02-01 00:00:00',
+			)
+		);
+		$public = $this->factory->post->create( array( 'post_date' => '2026-03-01 00:00:00' ) );
+
+		// Logged out, a public post sorts first.
+		wp_set_current_user( 0 );
+		$this->go_to( add_query_arg( 'post_type', array( 'post', 'llms_my_certificate' ), home_url( '/' ) ) );
+		$ids = wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' );
+		$this->assertContains( $public, $ids );
+		$this->assertNotContains( $cert_a, $ids );
+		$this->assertNotContains( $cert_b, $ids );
+
+		// Logged in, the student's own certificate sorts first.
+		wp_set_current_user( $student_b );
+		$this->go_to( add_query_arg( 'post_type', 'llms_my_certificate', home_url( '/' ) ) );
+		$this->assertSame( array( $cert_b ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+
+		// Logged out, a shared certificate sorts first.
+		wp_set_current_user( 0 );
+		( new LLMS_User_Certificate( $cert_b ) )->set( 'allow_sharing', 'yes' );
+		$this->go_to( add_query_arg( 'post_type', 'llms_my_certificate', home_url( '/' ) ) );
+		$this->assertSame( array( $cert_b ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+
+		// The owner still sees their own certificate in a listing.
+		wp_set_current_user( $student_a );
+		$this->go_to( add_query_arg( 'post_type', 'llms_my_certificate', home_url( '/' ) ) );
+		$this->assertSame( array( $cert_b, $cert_a ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+
+		wp_set_current_user( 0 );
 
 	}
 
