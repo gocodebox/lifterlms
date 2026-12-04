@@ -1141,8 +1141,6 @@ class LLMS_Order extends LLMS_Post_Model {
 		}
 
 		global $wpdb;
-		$placeholders = implode( ', ', array_fill( 0, count( $order_ids ), '%d' ) );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders holds one %d per order ID.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT m1.meta_value AS order_id,
@@ -1154,13 +1152,12 @@ class LLMS_Order extends LLMS_Post_Model {
 				WHERE p.post_type = 'llms_transaction'
 				  AND p.post_status IN ( 'llms-txn-refunded', 'llms-txn-succeeded' )
 				  AND m1.meta_key = '_llms_order_id'
-				  AND m1.meta_value IN ( $placeholders )
+				  AND m1.meta_value IN ( " . implode( ', ', array_fill( 0, count( $order_ids ), '%d' ) ) . " )
 				  AND m2.meta_key IN ( '_llms_amount', '_llms_refund_amount' )
 				GROUP BY m1.meta_value;",
 				$order_ids
 			)
 		); // db call ok; no-cache ok.
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
 		$totals = array_fill_keys(
 			$order_ids,
