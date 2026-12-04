@@ -18,6 +18,9 @@ class LLMS_Test_Controller_Checkout extends LLMS_UnitTestCase {
 		parent::set_up();
 		$this->main = LLMS_Controller_Checkout::instance();
 
+		// Orders for plans that require payment can only use the manual gateway while it's enabled.
+		$this->setManualGatewayStatus( 'yes' );
+
 	}
 
 	/**

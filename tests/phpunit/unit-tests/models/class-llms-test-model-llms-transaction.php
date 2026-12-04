@@ -10,6 +10,22 @@
 class LLMS_Test_LLMS_Transaction extends LLMS_PostModelUnitTestCase {
 
 	/**
+	 * Setup the test case.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function set_up() {
+
+		parent::set_up();
+
+		// Orders for plans that require payment can only use the manual gateway while it's enabled.
+		$this->setManualGatewayStatus( 'yes' );
+
+	}
+
+	/**
 	 * Class name for the model being tested by the class.
 	 *
 	 * @var  string
