@@ -90,7 +90,8 @@ class LLMS_Test_Admin_Media_Protection_Attachment_Settings extends LLMS_UnitTest
 		$settings = new LLMS_Admin_Media_Protection_Attachment_Settings();
 		$this->assertTrue( $settings->move_attachment_to_protected_dir( $attachment_id ) );
 
-		$this->assertStringStartsWith( $upload_path . '/', get_attached_file( $attachment_id ) );
+		// The file is moved into a folder with a random name so its location cannot be guessed.
+		$this->assertMatchesRegularExpression( '#^' . preg_quote( $upload_path, '#' ) . '/\d{4}/\d{2}/[A-Za-z0-9]{24}/llms-move-test-#', get_attached_file( $attachment_id ) );
 		$this->assertFileExists( $upload_path . '/.htaccess' );
 		$this->assertStringContainsString( 'deny from all', file_get_contents( $upload_path . '/.htaccess' ) );
 
@@ -131,6 +132,7 @@ class LLMS_Test_Admin_Media_Protection_Attachment_Settings extends LLMS_UnitTest
 		$this->assertTrue( $settings->move_attachment_to_protected_dir( $attachment_id ) );
 
 		$this->assertFileDoesNotExist( $original );
+		$this->assertSame( _wp_relative_upload_path( get_attached_file( $attachment_id ) ), wp_get_attachment_metadata( $attachment_id )['file'] );
 		$this->assertStringStartsWith( $upload_path . '/', wp_get_original_image_path( $attachment_id ) );
 		$this->assertSame( 'original', file_get_contents( wp_get_original_image_path( $attachment_id ) ) );
 
