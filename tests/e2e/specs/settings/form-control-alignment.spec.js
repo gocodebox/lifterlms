@@ -108,4 +108,21 @@ test.describe( 'Settings/FormControlAlignment', () => {
 		expect( Math.abs( select2Height - referenceHeight ) ).toBeLessThanOrEqual( 2 );
 	} );
 
+	test( 'Select2 singles match compact list table toolbar selects on Users screen', async ( { admin, page } ) => {
+		await page.setViewportSize( { width: 1280, height: 800 } );
+		await admin.visitAdminPage( 'users.php' );
+
+		const select2 = '.tablenav.top #llms_bulk_enroll_product + .select2-container .select2-selection--single';
+		await expect( page.locator( select2 ) ).toBeVisible();
+
+		const isWp70 = await page.evaluate( () => document.body.classList.contains( 'llms-wp-version-gte-70' ) );
+		test.skip( ! isWp70, 'WP 7.0+ form-control sizing only' );
+
+		const nativeHeight = await getHeight( page, '#bulk-action-selector-top' );
+		const select2Height = await getHeight( page, select2 );
+
+		expect( nativeHeight ).toBeLessThan( 40 );
+		expect( Math.abs( select2Height - nativeHeight ) ).toBeLessThanOrEqual( 2 );
+	} );
+
 } );
