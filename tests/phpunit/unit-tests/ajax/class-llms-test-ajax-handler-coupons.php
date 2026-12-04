@@ -24,7 +24,7 @@ class LLMS_Test_AJAX_Handler_Coupons extends LLMS_UnitTestCase {
 		llms()->session->set( 'llms_coupon', 'this-will-be-cleared' );
 
 		$res = LLMS_AJAX_Handler::remove_coupon_code( array(
-			'plan_id' => $this->get_mock_plan(),
+			'plan_id' => $this->get_mock_plan()->get( 'id' ),
 		) );
 
 		// HTML returned.
@@ -105,7 +105,7 @@ class LLMS_Test_AJAX_Handler_Coupons extends LLMS_UnitTestCase {
 
 		$request = array(
 			'code' => 'couponname',
-			'plan_id' => $this->get_mock_plan(),
+			'plan_id' => $this->get_mock_plan()->get( 'id' ),
 		);
 		$res = LLMS_AJAX_Handler::validate_coupon_code( $request );
 		$this->assertWPError( $res );
@@ -128,7 +128,7 @@ class LLMS_Test_AJAX_Handler_Coupons extends LLMS_UnitTestCase {
 
 		$request = array(
 			'code' => 'couponname',
-			'plan_id' => $this->get_mock_plan(),
+			'plan_id' => $this->get_mock_plan()->get( 'id' ),
 		);
 
 		$res = LLMS_AJAX_Handler::validate_coupon_code( $request );
@@ -185,6 +185,46 @@ class LLMS_Test_AJAX_Handler_Coupons extends LLMS_UnitTestCase {
 		$this->assertWPError( $res );
 		$this->assertWPErrorCodeEquals( 'error', $res );
 		$this->assertWPErrorMessageEquals( 'Coupon code "FAKE_CODE_WITH_TAGS" not found.', $res );
+
+	}
+
+	/**
+	 * Test validate_coupon_code() and remove_coupon_code() with plans that cannot be purchased.
+	 *
+	 * Neither the summary nor an error message may contain the plan or product title.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_coupon_code_unpurchasable_plan() {
+
+		$coupon = new LLMS_Coupon( 'new', 'couponname' );
+		$coupon->set( 'status', 'publish' );
+
+		$restricted = new LLMS_Coupon( 'new', 'restrictedcoupon' );
+		$restricted->set( 'status', 'publish' );
+		$restricted->set( 'coupon_courses', array( $this->factory->post->create( array( 'post_type' => 'course' ) ) ) );
+
+		$draft_plan = $this->get_mock_plan();
+		$draft_plan->set( 'title', 'SECRET PLAN' );
+		wp_update_post( array( 'ID' => $draft_plan->get( 'product_id' ), 'post_status' => 'draft', 'post_title' => 'SECRET COURSE' ) );
+
+		$private_post = $this->factory->post->create( array( 'post_status' => 'private', 'post_title' => 'SECRET POST' ) );
+
+		foreach ( array( $draft_plan->get( 'id' ), $private_post ) as $plan_id ) {
+			foreach ( array( 'couponname', 'restrictedcoupon' ) as $code ) {
+				$res = LLMS_AJAX_Handler::validate_coupon_code( compact( 'code', 'plan_id' ) );
+				$this->assertWPError( $res );
+				$this->assertWPErrorCodeEquals( 'error', $res );
+				$this->assertStringNotContainsString( 'SECRET', $res->get_error_message() );
+			}
+
+			$res = LLMS_AJAX_Handler::remove_coupon_code( compact( 'plan_id' ) );
+			$this->assertWPError( $res );
+		}
+
+		$this->assertFalse( llms()->session->get( 'llms_coupon' ) );
 
 	}
 

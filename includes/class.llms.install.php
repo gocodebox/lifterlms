@@ -762,6 +762,11 @@ CREATE TABLE `{$wpdb->prefix}lifterlms_lesson_time_sessions` (
 	 */
 	public static function wizard_redirect() {
 
+		// Keep the redirect for the admin's next page load: background requests, such as Action Scheduler's loopback, can't redirect anyone.
+		if ( wp_doing_ajax() || wp_doing_cron() || ! current_user_can( 'install_plugins' ) ) {
+			return;
+		}
+
 		if ( 'yes' === get_option( '_llms_first_time_setup_redirect', 'no' ) ) {
 
 			update_option( '_llms_first_time_setup_redirect', 'no' );
@@ -770,12 +775,8 @@ CREATE TABLE `{$wpdb->prefix}lifterlms_lesson_time_sessions` (
 				return;
 			}
 
-			if ( current_user_can( 'install_plugins' ) ) {
-
-				wp_safe_redirect( admin_url() . '?page=llms-setup' );
-				exit;
-
-			}
+			wp_safe_redirect( admin_url() . '?page=llms-setup' );
+			exit;
 		}
 	}
 
