@@ -620,7 +620,14 @@ abstract class LLMS_Abstract_Notification_View extends LLMS_Abstract_Options_Dat
 
 				}
 
-				$string = str_replace( $code, $this->$func( $code ), $string );
+				$data = $this->$func( $code );
+
+				// Merged data is not template content, it must never be parsed as a shortcode.
+				if ( 'set_merge_data' === $func && is_string( $data ) ) {
+					$data = str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $data );
+				}
+
+				$string = str_replace( $code, $data, $string );
 
 			}
 		}
