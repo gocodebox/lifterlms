@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed answers in non-Latin scripts, such as Cyrillic or Greek, being marked wrong when only their letter case differs from the correct answer, on questions that aren't case-sensitive."
