@@ -209,6 +209,64 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 	}
 
 	/**
+	 * Checks if an access plan can be edited.
+	 *
+	 * The `llms_access_plan` post type has no capabilities of its own, so the generic
+	 * post capabilities do not tell who may manage a plan: only users who can edit the
+	 * plan's course or membership can edit the plan.
+	 *
+	 * @since [version]
+	 *
+	 * @param LLMS_Access_Plan $object Optional. The access plan. Default null.
+	 * @return bool Whether the access plan can be edited.
+	 */
+	protected function check_update_permission( $object = null ) {
+
+		if ( is_null( $object ) ) {
+			return parent::check_update_permission();
+		}
+
+		$product_id = (int) $object->get( 'product_id' );
+
+		// A plan whose course or membership is gone can only be managed by LMS managers.
+		if ( ! llms_rest_validate_products( $product_id ) ) {
+			return current_user_can( 'manage_lifterlms' );
+		}
+
+		return llms_current_user_can_edit_product( $product_id );
+	}
+
+	/**
+	 * Checks if an access plan can be deleted.
+	 *
+	 * @since [version]
+	 *
+	 * @param LLMS_Access_Plan $object The access plan.
+	 * @return bool Whether the access plan can be deleted.
+	 */
+	protected function check_delete_permission( $object ) {
+		return $this->check_update_permission( $object );
+	}
+
+	/**
+	 * Determine if the current user's role grants editing every access plan.
+	 *
+	 * @since [version]
+	 *
+	 * @return bool
+	 */
+	protected function can_edit_others_posts() {
+
+		if ( is_super_admin() ) {
+			return true;
+		}
+
+		$caps = wp_get_current_user()->allcaps;
+
+		return ! empty( $caps['edit_others_courses'] ) && ! empty( $caps['edit_others_memberships'] );
+	}
+
+	/**
 	 * Restrict collection query arguments to the access plans the current user can read.
 	 *
 	 * Pagination totals come from the collection query, before the per-item
