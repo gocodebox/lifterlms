@@ -120,6 +120,7 @@ class LLMS_Admin_Media_Protection_Attachment_Settings {
 		}
 
 		$new_file = str_replace( wp_upload_dir()['basedir'], wp_upload_dir()['basedir'] . untrailingslashit( $protected_dir ), $file );
+		$new_file = dirname( $new_file ) . '/' . LLMS_Media_Protector::get_private_dir_name() . '/' . wp_basename( $new_file );
 		if ( ! $wp_filesystem->is_dir( dirname( $new_file ) ) ) {
 			wp_mkdir_p( dirname( $new_file ) );
 
@@ -178,7 +179,7 @@ class LLMS_Admin_Media_Protection_Attachment_Settings {
 
 			// This only exists with images it seems.
 			if ( array_key_exists( 'file', $metadata ) ) {
-				$metadata['file'] = ltrim( $protected_dir, '/' ) . $metadata['file'];
+				$metadata['file'] = _wp_relative_upload_path( $new_file );
 				wp_update_attachment_metadata( $attachment_id, $metadata );
 			}
 

@@ -5,7 +5,7 @@
  *
  * @package LifterLMS/Tests/E2E
  *
- * @since [version]
+ * @since 11.1.2
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Register the fresh install fixture route used by the activation redirect spec.
  *
- * @since [version]
+ * @since 11.1.2
  *
  * @return void
  */

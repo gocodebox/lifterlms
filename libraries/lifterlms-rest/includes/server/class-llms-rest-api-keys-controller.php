@@ -50,6 +50,32 @@ class LLMS_REST_API_Keys_Controller extends LLMS_REST_Controller {
 	}
 
 	/**
+	 * Check if the authenticated user can change or delete the API key targeted by the request.
+	 *
+	 * In addition to the general API key capability, the user must be allowed to edit the key's
+	 * current owner, as the admin revoke link and the credentials download already require.
+	 *
+	 * @since 1.1.6
+	 *
+	 * @param WP_REST_Request $request Full details about the request.
+	 * @return true|WP_Error
+	 */
+	protected function check_existing_key_permissions( $request ) {
+
+		$allowed = $this->check_permissions();
+		if ( is_wp_error( $allowed ) ) {
+			return $allowed;
+		}
+
+		$key = isset( $request['id'] ) ? $this->get_object( $request['id'] ) : null;
+		if ( $key && ! is_wp_error( $key ) && ! current_user_can( 'edit_user', (int) $key->get( 'user_id' ) ) ) {
+			return llms_rest_authorization_required_error( __( 'You are not allowed to manage an API key owned by this user.', 'lifterlms' ) );
+		}
+
+		return true;
+	}
+
+	/**
 	 * Check if a given request has access to create an item.
 	 *
 	 * @param  WP_REST_Request $request Full details about the request.
@@ -68,7 +94,7 @@ class LLMS_REST_API_Keys_Controller extends LLMS_REST_Controller {
 	 * @return bool|WP_Error
 	 */
 	public function delete_item_permissions_check( $request ) {
-		return $this->check_permissions();
+		return $this->check_existing_key_permissions( $request );
 	}
 
 	/**
@@ -501,7 +527,7 @@ class LLMS_REST_API_Keys_Controller extends LLMS_REST_Controller {
 	 * @return WP_Error|boolean
 	 */
 	public function update_item_permissions_check( $request ) {
-		return $this->check_permissions();
+		return $this->check_existing_key_permissions( $request );
 	}
 
 	/**

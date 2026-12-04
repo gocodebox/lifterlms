@@ -382,7 +382,7 @@ class LLMS_Test_Install extends LLMS_UnitTestCase {
 	 * Activating LifterLMS makes Action Scheduler send a logged out admin-ajax loopback request,
 	 * which runs `admin_init` before the admin's next page load.
 	 *
-	 * @since [version]
+	 * @since 11.1.2
 	 *
 	 * @return void
 	 */
