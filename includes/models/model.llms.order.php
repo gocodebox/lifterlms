@@ -108,6 +108,15 @@ class LLMS_Order extends LLMS_Post_Model {
 	protected $model_post_type = 'order';
 
 	/**
+	 * Transaction totals cached for the current request, keyed by order ID, then total type.
+	 *
+	 * @since [version]
+	 *
+	 * @var array
+	 */
+	private static $transaction_totals = array();
+
+	/**
 	 * Meta properties.
 	 *
 	 * @var array
@@ -1060,7 +1069,7 @@ class LLMS_Order extends LLMS_Post_Model {
 	public function get_transaction_total( $type = 'amount' ) {
 
 		// Check the cache.
-		static $cache = array();
+		$cache = &self::$transaction_totals;
 		if ( isset( $cache[ $this->get( 'id' ) ] )
 			&& isset( $cache[ $this->get( 'id' ) ][ $type ] ) ) {
 			return $cache[ $this->get( 'id' ) ][ $type ];
@@ -1110,6 +1119,65 @@ class LLMS_Order extends LLMS_Post_Model {
 		$cache[ $this->get( 'id' ) ][ $type ] = floatval( $grosse );
 
 		return $cache[ $this->get( 'id' ) ][ $type ];
+	}
+
+	/**
+	 * Load the transaction totals of several orders with one query.
+	 *
+	 * Fills the cache read by {@see LLMS_Order::get_transaction_total()} with the same totals
+	 * it would compute order by order, so a list of orders can show revenue without two
+	 * queries per order. Orders already in the cache are skipped.
+	 *
+	 * @since [version]
+	 *
+	 * @param int[] $order_ids WP_Post IDs of the orders.
+	 * @return void
+	 */
+	public static function prime_transaction_totals( $order_ids ) {
+
+		$order_ids = array_diff( array_unique( array_map( 'absint', $order_ids ) ), array( 0 ), array_keys( self::$transaction_totals ) );
+		if ( ! $order_ids ) {
+			return;
+		}
+
+		global $wpdb;
+		$placeholders = implode( ', ', array_fill( 0, count( $order_ids ), '%d' ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders holds one %d per order ID.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT m1.meta_value AS order_id,
+					SUM( CASE WHEN m2.meta_key = '_llms_amount' THEN m2.meta_value END ) AS amount,
+					SUM( CASE WHEN m2.meta_key = '_llms_refund_amount' AND p.post_status = 'llms-txn-refunded' THEN m2.meta_value END ) AS refund_amount
+				FROM $wpdb->posts AS p
+				INNER JOIN $wpdb->postmeta AS m1 ON m1.post_id = p.ID
+				INNER JOIN $wpdb->postmeta AS m2 ON m2.post_id = p.ID
+				WHERE p.post_type = 'llms_transaction'
+				  AND p.post_status IN ( 'llms-txn-refunded', 'llms-txn-succeeded' )
+				  AND m1.meta_key = '_llms_order_id'
+				  AND m1.meta_value IN ( $placeholders )
+				  AND m2.meta_key IN ( '_llms_amount', '_llms_refund_amount' )
+				GROUP BY m1.meta_value;",
+				$order_ids
+			)
+		); // db call ok; no-cache ok.
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+
+		$totals = array_fill_keys(
+			$order_ids,
+			array(
+				'amount'        => 0.0,
+				'refund_amount' => 0.0,
+			)
+		);
+		foreach ( $rows as $row ) {
+			$order_id = absint( $row->order_id );
+			if ( isset( $totals[ $order_id ] ) ) {
+				$totals[ $order_id ]['amount']        += floatval( $row->amount );
+				$totals[ $order_id ]['refund_amount'] += floatval( $row->refund_amount );
+			}
+		}
+
+		self::$transaction_totals = $totals + self::$transaction_totals;
 	}
 
 	/**
