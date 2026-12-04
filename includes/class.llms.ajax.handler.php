@@ -299,6 +299,7 @@ class LLMS_AJAX_Handler {
 
 			case 'save':
 				$instructors = array();
+				$existing    = array_map( 'absint', wp_list_pluck( $post->get_instructors(), 'id' ) );
 
 				foreach ( $request['rows'] as $instructor ) {
 
@@ -309,6 +310,12 @@ class LLMS_AJAX_Handler {
 						$instructor[ $new_key ] = $val;
 						unset( $instructor[ $key ] );
 
+					}
+
+					// Only keep existing instructors and users the current user is allowed to view.
+					$user_id = isset( $instructor['id'] ) ? absint( $instructor['id'] ) : 0;
+					if ( ! in_array( $user_id, $existing, true ) && ! self::can_view_instructor( $user_id ) ) {
+						continue;
 					}
 
 					$instructors[] = $instructor;
@@ -328,7 +335,9 @@ class LLMS_AJAX_Handler {
 			$new_instructor = array();
 			foreach ( $instructor as $key => $val ) {
 				if ( 'id' === $key ) {
-					$val = llms_make_select2_student_array( array( $instructor['id'] ) );
+					// Only include the email address of users the current user is allowed to view.
+					$template = self::can_view_instructor( absint( $val ) ) ? '' : '%1$s';
+					$val      = llms_make_select2_student_array( array( $val ), $template );
 				}
 				$new_instructor[ '_llms_' . $key ] = $val;
 			}
@@ -342,6 +351,27 @@ class LLMS_AJAX_Handler {
 				'success' => true,
 			)
 		);
+	}
+
+	/**
+	 * Determines whether the current user is allowed to view a user's identity in the instructors metabox.
+	 *
+	 * @since [version]
+	 *
+	 * @param int $user_id WP_User ID of the instructor.
+	 * @return bool
+	 */
+	private static function can_view_instructor( $user_id ) {
+
+		if ( ! $user_id || ! get_userdata( $user_id ) ) {
+			return false;
+		}
+
+		if ( get_current_user_id() === $user_id ) {
+			return true;
+		}
+
+		return current_user_can( 'view_others_students' ) || current_user_can( 'view_students', $user_id ) || current_user_can( 'edit_user', $user_id );
 	}
 
 	/**
