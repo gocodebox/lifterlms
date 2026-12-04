@@ -1455,15 +1455,23 @@ class LLMS_AJAX_Handler {
 		$post_id       = absint( $request['post_id'] );
 		$metabox->post = get_post( $post_id );
 
+		// Access plans can only be saved for a product (course or membership).
+		if ( ! $metabox->post || ! in_array( $metabox->post->post_type, $metabox->screens, true ) ) {
+			wp_die();
+		}
+
+		// WordPress post fields that are not access plan settings and must never come from the request.
+		$disallowed_keys = array_flip( array( 'author', 'comment_status', 'date', 'date_gmt', 'edit_date', 'excerpt', 'modified', 'modified_gmt', 'name', 'parent', 'password', 'ping_status', 'status', 'type' ) );
+
 		$errors = array();
 
 		foreach ( $request['plans'] as $raw_plan_data ) {
 
-			if ( empty( $raw_plan_data ) ) {
+			if ( empty( $raw_plan_data ) || ! is_array( $raw_plan_data ) ) {
 				continue;
 			}
 
-			$raw_plan_data = wp_unslash( $raw_plan_data );
+			$raw_plan_data = array_diff_key( wp_unslash( $raw_plan_data ), $disallowed_keys );
 
 			if ( ! empty( $raw_plan_data['id'] ) ) {
 				$existing_plan = llms_get_post( absint( $raw_plan_data['id'] ) );

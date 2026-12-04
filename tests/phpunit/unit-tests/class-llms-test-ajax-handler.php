@@ -1137,6 +1137,69 @@ class LLMS_Test_AJAX_Handler extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Saving access plans requires a course or membership and only saves access plan settings.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_llms_update_access_plans_post_fields() {
+
+		$admin = $this->factory->user->create( array( 'role' => 'administrator' ) );
+
+		// A contributor's own draft post is not a product.
+		$contributor = $this->factory->user->create( array( 'role' => 'contributor' ) );
+		$draft       = $this->factory->post->create( array( 'post_author' => $contributor, 'post_status' => 'draft' ) );
+		wp_set_current_user( $contributor );
+		$this->assertTrue( llms_current_user_can_edit_product( $draft ) );
+
+		$died = false;
+		ob_start();
+		try {
+			LLMS_AJAX_Handler::llms_update_access_plans(
+				array(
+					'post_id' => $draft,
+					'plans'   => array( array( 'title' => 'Forged page', 'type' => 'page', 'author' => $admin ) ),
+				)
+			);
+		} catch ( WPAjaxDieContinueException $e ) {
+			$died = true;
+		}
+		$this->assertTrue( $died );
+		$this->assertEmpty( get_posts( array( 'post_type' => array( 'post', 'page', 'course', 'llms_access_plan' ), 'post_status' => 'any', 'title' => 'Forged page' ) ) );
+
+		// An instructor's assistant on a course can save plans, but not choose the saved post's type, author, or status.
+		$assistant = $this->factory->user->create( array( 'role' => 'instructors_assistant' ) );
+		$course    = $this->factory->course->create( array( 'sections' => 0, 'post_author' => $admin ) );
+		llms_get_post( $course )->set_instructors( array( array( 'id' => $admin ), array( 'id' => $assistant ) ) );
+		$existing = llms_insert_access_plan( array( 'product_id' => $course, 'title' => 'Existing', 'price' => 10 ) );
+
+		wp_set_current_user( $assistant );
+		$res = LLMS_AJAX_Handler::llms_update_access_plans(
+			array(
+				'post_id' => $course,
+				'plans'   => array(
+					array( 'title' => 'New plan', 'price' => 25, 'type' => 'course', 'author' => $admin, 'status' => 'draft', 'menu_order' => 1 ),
+					array( 'id' => $existing->get( 'id' ), 'title' => 'Renamed', 'type' => 'post', 'menu_order' => 2 ),
+				),
+			)
+		);
+		$this->assertSame( array(), $res['errors'] );
+
+		$new = get_posts( array( 'post_type' => array( 'post', 'page', 'course', 'llms_access_plan' ), 'post_status' => 'any', 'title' => 'New plan' ) );
+		$this->assertCount( 1, $new );
+		$this->assertSame( 'llms_access_plan', $new[0]->post_type );
+		$this->assertSame( 'publish', $new[0]->post_status );
+		$this->assertNotEquals( $admin, $new[0]->post_author );
+		$this->assertEquals( 25, llms_get_post( $new[0] )->get( 'price' ) );
+		$this->assertEquals( $course, llms_get_post( $new[0] )->get( 'product_id' ) );
+
+		$existing = get_post( $existing->get( 'id' ) );
+		$this->assertSame( 'llms_access_plan', $existing->post_type );
+		$this->assertSame( 'Renamed', $existing->post_title );
+	}
+
+	/**
 	 * The instructors metabox store only discloses and accepts users the current user can view.
 	 *
 	 * @since [version]
