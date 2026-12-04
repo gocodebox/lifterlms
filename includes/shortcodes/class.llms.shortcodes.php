@@ -232,8 +232,15 @@ class LLMS_Shortcodes {
 
 		$ret = '';
 
-		if ( ! empty( $atts['id'] ) && is_numeric( $atts['id'] ) ) {
-			$plan = new LLMS_Access_Plan( $atts['id'] );
+		$plan_post  = ( ! empty( $atts['id'] ) && is_numeric( $atts['id'] ) ) ? get_post( absint( $atts['id'] ) ) : null;
+		$product_id = $plan_post ? absint( get_post_meta( $plan_post->ID, '_llms_product_id', true ) ) : 0;
+
+		// Only output a button for a published access plan whose product the current user can view.
+		if (
+			$plan_post && 'llms_access_plan' === $plan_post->post_type && 'publish' === $plan_post->post_status &&
+			$product_id && ( is_post_publicly_viewable( $product_id ) || current_user_can( 'read_post', $product_id ) )
+		) {
+			$plan = new LLMS_Access_Plan( $plan_post );
 
 			$classes  = 'llms-button-' . $atts['type'] . ' wp-element-button';
 			$classes .= ! empty( $atts['size'] ) ? ' ' . $atts['size'] : '';
@@ -612,13 +619,19 @@ class LLMS_Shortcodes {
 			}
 		}
 
-		if ( ! empty( $atts['product'] ) && is_numeric( $atts['product'] ) ) {
+		$product_post = ( ! empty( $atts['product'] ) && is_numeric( $atts['product'] ) ) ? get_post( absint( $atts['product'] ) ) : null;
+
+		// Only output the pricing table of a course or membership the current user can view.
+		if (
+			$product_post && in_array( $product_post->post_type, array( 'course', 'llms_membership' ), true ) &&
+			( is_post_publicly_viewable( $product_post ) || current_user_can( 'read_post', $product_post->ID ) )
+		) {
 
 			// enqueue match height for height alignments.
 			self::enqueue_script( 'llms-jquery-matchheight' );
 
 			ob_start();
-			lifterlms_template_pricing_table( $atts['product'] );
+			lifterlms_template_pricing_table( $product_post->ID );
 			$ret = ob_get_clean();
 		}
 
