@@ -23,6 +23,7 @@ jobs:
   test:
     name: Playwright E2E
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
 
       - name: Checkout
@@ -51,8 +52,10 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist
 
+      # Only Chromium: the Playwright configs run a single Chromium project. Firefox and WebKit
+      # pull in ~117 MB of extra apt packages, which can take 10-30 min on a slow Ubuntu mirror.
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: npx playwright install --with-deps chromium
 
       - name: Start wp-env
         run: npx wp-env start

@@ -1,7 +1,7 @@
 /**
  * The block editor's Author panel and the Instructors tab follow each other.
  *
- * @since [version]
+ * @since 11.1.1
  */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';

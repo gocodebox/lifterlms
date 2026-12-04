@@ -4,8 +4,9 @@
  *
  * @param LLMS_Quiz_Attempt $attempt LLMS_Quiz_Attempt instance.
  *
- * @version  3.27.0
+ * @version  11.1.2
  * @since 7.8.0 Hide answers if resumable attempt is incomplete.
+ * @since 11.1.2 Hide results while any attempt is incomplete.
  *
  * @since    3.16.0
  */
@@ -22,7 +23,7 @@ if ( in_array( $donut_class, array( 'pass', 'fail' ) ) ) {
 
 <h2 class="llms-quiz-results-title"><?php echo esc_html( sprintf( __( 'Attempt #%d Results', 'lifterlms' ), $attempt->get( 'attempt' ) ) ); ?></h2>
 
-<?php if ( ! $attempt->can_be_resumed() ) : ?>
+<?php if ( ! $attempt->are_results_hidden() ) : ?>
 	<aside class="llms-quiz-results-aside">
 		<?php if ( $attempt->get_count( 'available_points' ) ) : ?>
 			<?php echo wp_kses_post( llms_get_donut( $attempt->get( 'grade' ), $attempt->l10n( 'status' ), 'default', array( $donut_class ) ) ); ?>

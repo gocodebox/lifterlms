@@ -517,6 +517,11 @@ class LLMS_REST_Webhooks extends LLMS_REST_Database_Resource {
 			}
 		}
 
+		// Only accept well-formed http and https delivery URLs.
+		if ( isset( $data['delivery_url'] ) && esc_url_raw( $data['delivery_url'], array( 'http', 'https' ) ) !== $data['delivery_url'] ) {
+			return new WP_Error( 'llms_rest_webhook_invalid_delivery_url', __( '"delivery_url" must be a valid http or https URL.', 'lifterlms' ), array( 'status' => 400 ) );
+		}
+
 		return true;
 
 	}

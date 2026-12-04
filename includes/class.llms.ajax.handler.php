@@ -145,6 +145,7 @@ class LLMS_AJAX_Handler {
 	 * Move a Product Access Plan to the trash
 	 *
 	 * @since 3.0.0
+	 * @since 11.1.1 Only trash access plans.
 	 *
 	 * @param array $request $_REQUEST object.
 	 * @return bool|WP_Error WP_Error on error, true if successful.
@@ -156,7 +157,7 @@ class LLMS_AJAX_Handler {
 		}
 
 		$access_plan = llms_get_post( $request['plan_id'] );
-		if ( ! $access_plan->get( 'product_id' ) ) {
+		if ( ! $access_plan instanceof LLMS_Access_Plan || ! $access_plan->get( 'product_id' ) ) {
 			wp_die();
 		}
 		if ( ! llms_current_user_can_edit_product( $access_plan->get( 'product_id' ) ) ) {
@@ -446,6 +447,11 @@ class LLMS_AJAX_Handler {
 
 		if ( $quiz_id && absint( $lesson->get( 'quiz' ) ) !== absint( $quiz_id ) ) {
 			return new WP_Error( 403, __( 'This quiz does not belong to the specified lesson.', 'lifterlms' ) );
+		}
+
+		$lesson_quiz_id = absint( $lesson->get( 'quiz' ) );
+		if ( $lesson_quiz_id && ! is_post_publicly_viewable( $lesson_quiz_id ) && ! current_user_can( 'read_post', $lesson_quiz_id ) ) {
+			return new WP_Error( 403, __( 'This quiz is not available.', 'lifterlms' ) );
 		}
 
 		$course = $lesson->get_course();
@@ -925,13 +931,16 @@ class LLMS_AJAX_Handler {
 	 * @since 3.0.0
 	 *
 	 * @param array $request $_POST data.
-	 * @return array
+	 * @return array|WP_Error
 	 */
 	public static function remove_coupon_code( $request ) {
 
 		llms()->session->set( 'llms_coupon', false );
 
-		$plan = new LLMS_Access_Plan( $request['plan_id'] );
+		$plan = self::get_checkout_plan( $request['plan_id'] ?? 0 );
+		if ( is_wp_error( $plan ) ) {
+			return $plan;
+		}
 
 		ob_start();
 		llms_get_template( 'checkout/form-coupon.php' );
@@ -965,6 +974,26 @@ class LLMS_AJAX_Handler {
 			'gateways_html' => $gateways_html,
 			'summary_html'  => $summary_html,
 		);
+	}
+
+	/**
+	 * Retrieves an access plan that the current user can purchase at checkout.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param int $plan_id WP_Post ID of the access plan.
+	 * @return LLMS_Access_Plan|WP_Error
+	 */
+	private static function get_checkout_plan( $plan_id ) {
+
+		$plan = llms_get_post( absint( $plan_id ) );
+		if ( ! $plan || 'llms_access_plan' !== $plan->get( 'type' ) ) {
+			return new WP_Error( 'error', __( 'Invalid Access Plan ID.', 'lifterlms' ) );
+		}
+
+		$purchasable = llms_check_access_plan_purchasable( $plan );
+
+		return is_wp_error( $purchasable ) ? $purchasable : $plan;
 	}
 
 	/**
@@ -1238,12 +1267,17 @@ class LLMS_AJAX_Handler {
 
 		} else {
 
-			$cid = llms_find_coupon( $request['code'] );
+			$plan = self::get_checkout_plan( $request['plan_id'] );
+			$cid  = llms_find_coupon( $request['code'] );
 
 			if ( ! $cid ) {
 
 				// Translators: %s = coupon code.
 				$error->add( 'error', sprintf( __( 'Coupon code "%s" not found.', 'lifterlms' ), $request['code'] ) );
+
+			} elseif ( is_wp_error( $plan ) ) {
+
+				$error->add( 'error', $plan->get_error_message() );
 
 			} else {
 
@@ -1263,8 +1297,6 @@ class LLMS_AJAX_Handler {
 							'coupon_id' => $coupon->get( 'id' ),
 						)
 					);
-
-					$plan = new LLMS_Access_Plan( $request['plan_id'] );
 
 					ob_start();
 					llms_get_template(
