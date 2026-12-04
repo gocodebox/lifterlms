@@ -298,7 +298,7 @@ class LLMS_Controller_Orders {
 	}
 
 	/**
-	 * Flush the Orders & Transactions admin report's cached aggregate queries.
+	 * Flush the Orders & Transactions and Subscriptions admin reports' cached aggregate queries.
 	 *
 	 * @since 11.0.0
 	 *
@@ -307,6 +307,9 @@ class LLMS_Controller_Orders {
 	public function clear_orders_transactions_report_cache() {
 		if ( class_exists( 'LLMS_Table_Orders_Transactions' ) ) {
 			LLMS_Table_Orders_Transactions::clear_cache();
+		}
+		if ( class_exists( 'LLMS_Table_Subscriptions' ) ) {
+			LLMS_Table_Subscriptions::clear_cache();
 		}
 	}
 

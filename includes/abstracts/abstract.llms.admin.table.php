@@ -899,7 +899,13 @@ abstract class LLMS_Admin_Table extends LLMS_Abstract_Exportable_Admin_Table {
 		<thead>
 		<tr>
 			<?php foreach ( $this->get_columns() as $id => $data ) : ?>
-				<th class="<?php echo esc_attr( $id ); ?>">
+				<?php
+				$attrs = '';
+				foreach ( $this->get_column_header_attributes( $id ) as $attr => $attr_value ) {
+					$attrs .= sprintf( ' %1$s="%2$s"', esc_attr( $attr ), esc_attr( $attr_value ) );
+				}
+				?>
+				<th<?php echo $attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>>
 					<?php if ( 'cb' === $id ) : ?>
 						<input class="llms-table-select-all" id="llms-table-select-all-<?php echo esc_attr( $this->id ); ?>" type="checkbox">
 						<label for="llms-table-select-all-<?php echo esc_attr( $this->id ); ?>"><span class="screen-reader-text"><?php esc_html_e( 'Select All', 'lifterlms' ); ?></span></label>
@@ -921,6 +927,44 @@ abstract class LLMS_Admin_Table extends LLMS_Abstract_Exportable_Admin_Table {
 		</tr>
 		</thead>
 		<?php
+	}
+
+	/**
+	 * Get the CSS class list (as a string) for a column's header and cells.
+	 *
+	 * @since [version]
+	 *
+	 * @param string $id Column ID.
+	 * @return string
+	 */
+	protected function get_column_classes( $id ) {
+		return $id;
+	}
+
+	/**
+	 * Get the HTML attributes of a column's header cell.
+	 *
+	 * @since [version]
+	 *
+	 * @param string $id Column ID.
+	 * @return string[] Attribute values, keyed by attribute name.
+	 */
+	protected function get_column_header_attributes( $id ) {
+		return array(
+			'class' => $this->get_column_classes( $id ),
+		);
+	}
+
+	/**
+	 * Whether a column is hidden by the current user, such as through the screen's Screen Options.
+	 *
+	 * @since [version]
+	 *
+	 * @param string $id Column ID.
+	 * @return bool
+	 */
+	protected function is_column_hidden( $id ) {
+		return false;
 	}
 
 	/**
@@ -982,8 +1026,13 @@ abstract class LLMS_Admin_Table extends LLMS_Abstract_Exportable_Admin_Table {
 		?>
 		<tr class="<?php echo esc_attr( $this->get_tr_classes( $row ) ); ?>">
 			<?php foreach ( $this->get_columns() as $id => $title ) : ?>
-				<td class="<?php echo esc_attr( $id ); ?>">
-					<?php echo $this->get_data( $id, $row ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<td class="<?php echo esc_attr( $this->get_column_classes( $id ) ); ?>">
+					<?php
+					// Hidden columns skip their (possibly costly) data; showing one again reloads the table.
+					if ( ! $this->is_column_hidden( $id ) ) {
+						echo $this->get_data( $id, $row ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					}
+					?>
 				</td>
 			<?php endforeach; ?>
 		</tr>

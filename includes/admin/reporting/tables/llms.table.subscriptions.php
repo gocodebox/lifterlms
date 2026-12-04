@@ -21,6 +21,42 @@ defined( 'ABSPATH' ) || exit;
 class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 
 	use LLMS_Trait_Order_Bulk_Trash_Table;
+	use LLMS_Trait_Order_Admin_Table;
+
+	/**
+	 * Object cache group for this table's cached aggregate queries.
+	 *
+	 * @var string
+	 */
+	const CACHE_GROUP = 'llms_subscriptions';
+
+	/**
+	 * ID of the admin screen the table is displayed on.
+	 *
+	 * @var string
+	 */
+	protected $screen_id = 'llms_order_page_llms-subscriptions';
+
+	/**
+	 * Currently selected order status filter.
+	 *
+	 * @var string
+	 */
+	protected $status_filter = '';
+
+	/**
+	 * Currently selected month filter, formatted `YYYYMM`.
+	 *
+	 * @var string
+	 */
+	protected $date_filter = '';
+
+	/**
+	 * Number of payments made on each order of the current page, keyed by order ID.
+	 *
+	 * @var int[]
+	 */
+	private $payments_made = array();
 
 	/**
 	 * Unique ID for the Table.
@@ -104,11 +140,12 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 	 *
 	 * @since 11.0.0
 	 *
-	 * @param string     $key  The column id / key.
-	 * @param LLMS_Order $data Order object.
+	 * @param string     $key     The column id / key.
+	 * @param LLMS_Order $data    Order object.
+	 * @param string     $context Optional. Display context [display|export]. Default 'display'.
 	 * @return mixed
 	 */
-	protected function get_data( $key, $data ) {
+	protected function get_data( $key, $data, $context = 'display' ) {
 
 		$value = '';
 
@@ -156,6 +193,26 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 				if ( $length > 0 ) {
 					/* translators: %d: billing length (number of payments) */
 					$value .= ' ' . sprintf( __( '(%d payments)', 'lifterlms' ), $length );
+				}
+				if ( 'display' === $context && $data->get( 'plan_id' ) ) {
+					/* translators: %d: access plan ID */
+					$value .= '<br><small class="llms-plan-id">' . esc_html( sprintf( __( 'Plan ID: %d', 'lifterlms' ), $data->get( 'plan_id' ) ) ) . '</small>';
+				}
+				break;
+
+			case 'remaining_payments':
+				$remaining = $this->get_remaining_payments( $data );
+				if ( false !== $remaining ) {
+					$value = sprintf(
+						/* translators: %1$s: number of payments remaining, %2$d: total number of payments */
+						__( '%1$s of %2$d', 'lifterlms' ),
+						'<strong>' . max( 0, (int) $remaining ) . '</strong>',
+						$data->get( 'billing_length' )
+					);
+				} elseif ( in_array( $data->get( 'status' ), array( 'llms-active', 'llms-on-hold', 'llms-failed', 'llms-pending' ), true ) ) {
+					$value = esc_html__( 'Until cancelled', 'lifterlms' );
+				} else {
+					$value = '&ndash;';
 				}
 				break;
 
@@ -271,7 +328,14 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 				return $data->get( 'product_title' );
 
 			case 'plan':
-				return html_entity_decode( wp_strip_all_tags( $this->get_data( 'plan', $data ) ), ENT_QUOTES, get_bloginfo( 'charset' ) );
+				return html_entity_decode( wp_strip_all_tags( $this->get_data( 'plan', $data, 'export' ) ), ENT_QUOTES, get_bloginfo( 'charset' ) );
+
+			case 'plan_id':
+				return $data->get( 'plan_id' );
+
+			case 'remaining_payments':
+				$remaining = $this->get_remaining_payments( $data );
+				return false === $remaining ? '' : $remaining;
 
 			case 'status':
 				return llms_get_order_status_name( $data->get( 'status' ) );
@@ -326,7 +390,7 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 	 */
 	public function output_table_filters_html() {
 		$statuses = llms_get_order_statuses( 'recurring' );
-		$current  = $this->get_filter();
+		$this->output_status_links_html( $statuses );
 		$this->output_bulk_actions_html();
 		?>
 		<div class="llms-table-filters">
@@ -337,14 +401,247 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 				<select autocomplete="off" class="llms-table-filter" id="<?php echo esc_attr( $this->id ); ?>-status-filter" name="status">
 					<option value=""><?php esc_html_e( 'All Statuses', 'lifterlms' ); ?></option>
 					<?php foreach ( $statuses as $slug => $label ) : ?>
-						<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $current, $slug ); ?>>
+						<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $this->status_filter, $slug ); ?>>
 							<?php echo esc_html( $label ); ?>
+						</option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<?php $this->output_product_filter_html(); ?>
+			<div class="llms-table-filter-wrap">
+				<label class="screen-reader-text" for="<?php echo esc_attr( $this->id ); ?>-date-filter">
+					<?php esc_html_e( 'Filter by Date', 'lifterlms' ); ?>
+				</label>
+				<select autocomplete="off" class="llms-table-filter" id="<?php echo esc_attr( $this->id ); ?>-date-filter" name="date">
+					<option value=""><?php esc_html_e( 'All Dates', 'lifterlms' ); ?></option>
+					<?php
+					foreach ( $this->get_available_months() as $month ) :
+						$value = sprintf( '%04d%02d', $month->year, $month->month );
+						?>
+						<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $this->date_filter, $value ); ?>>
+							<?php echo esc_html( date_i18n( 'F Y', mktime( 0, 0, 0, $month->month, 1, $month->year ) ) ); ?>
 						</option>
 					<?php endforeach; ?>
 				</select>
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Output links to each status with the number of subscriptions in it.
+	 *
+	 * Each link selects its status in the status filter, so it combines with the other filters.
+	 * Counts cover all subscriptions, like the status links of a WordPress list table.
+	 *
+	 * @since [version]
+	 *
+	 * @param string[] $statuses Status labels, keyed by status.
+	 * @return void
+	 */
+	protected function output_status_links_html( $statuses ) {
+
+		$counts = $this->get_status_counts();
+		$links  = array(
+			'' => array( __( 'All', 'lifterlms' ), array_sum( $counts ) ),
+		);
+		foreach ( $statuses as $slug => $label ) {
+			if ( ! empty( $counts[ $slug ] ) ) {
+				$links[ $slug ] = array( $label, $counts[ $slug ] );
+			}
+		}
+
+		$base_url = admin_url( 'edit.php?post_type=llms_order&page=llms-subscriptions' );
+		?>
+		<ul class="subsubsub llms-table-status-links">
+			<?php foreach ( $links as $slug => $link ) : ?>
+				<li>
+					<a class="<?php echo $slug === $this->status_filter ? 'current' : ''; ?>" data-status="<?php echo esc_attr( $slug ); ?>" href="<?php echo esc_url( $slug ? add_query_arg( 'status', $slug, $base_url ) : $base_url ); ?>"<?php echo $slug === $this->status_filter ? ' aria-current="page"' : ''; ?>>
+						<?php echo esc_html( $link[0] ); ?> <span class="count">(<?php echo esc_html( number_format_i18n( $link[1] ) ); ?>)</span>
+					</a>
+				</li>
+			<?php endforeach; ?>
+		</ul>
+		<?php
+	}
+
+	/**
+	 * Count subscriptions by status.
+	 *
+	 * One grouped query over recurring orders, cached until an order or transaction changes.
+	 *
+	 * @since [version]
+	 *
+	 * @return int[] Number of subscriptions, keyed by status.
+	 */
+	protected function get_status_counts() {
+
+		global $wpdb;
+
+		$counts = wp_cache_get( 'status_counts', self::CACHE_GROUP );
+
+		if ( false === $counts ) {
+			$rows   = $wpdb->get_results(
+				"SELECT p.post_status, COUNT(*) AS total
+				 FROM {$wpdb->posts} AS p
+				 INNER JOIN {$wpdb->postmeta} AS type ON ( type.post_id = p.ID AND type.meta_key = '_llms_order_type' )
+				 WHERE p.post_type = 'llms_order'
+				   AND p.post_status NOT IN ( 'trash', 'auto-draft' )
+				   AND type.meta_value = 'recurring'
+				 GROUP BY p.post_status"
+			); // db call ok.
+			$counts = array_map( 'absint', wp_list_pluck( $rows, 'total', 'post_status' ) );
+			wp_cache_set( 'status_counts', $counts, self::CACHE_GROUP, HOUR_IN_SECONDS );
+		}
+
+		return $counts;
+	}
+
+	/**
+	 * Retrieve the distinct year/month combinations that have subscriptions.
+	 *
+	 * @since [version]
+	 *
+	 * @return object[] Array of objects with `year` and `month` properties.
+	 */
+	private function get_available_months() {
+
+		global $wpdb;
+
+		$months = wp_cache_get( 'months', self::CACHE_GROUP );
+
+		if ( false === $months ) {
+			$months = $wpdb->get_results(
+				"SELECT DISTINCT YEAR( p.post_date ) AS year, MONTH( p.post_date ) AS month
+				 FROM {$wpdb->posts} AS p
+				 INNER JOIN {$wpdb->postmeta} AS type ON ( type.post_id = p.ID AND type.meta_key = '_llms_order_type' )
+				 WHERE p.post_type = 'llms_order'
+				   AND p.post_status NOT IN ( 'trash', 'auto-draft' )
+				   AND type.meta_value = 'recurring'
+				 ORDER BY year DESC, month DESC"
+			); // db call ok.
+			wp_cache_set( 'months', $months, self::CACHE_GROUP, HOUR_IN_SECONDS );
+		}
+
+		return $months;
+	}
+
+	/**
+	 * Flush the table's cached aggregate queries.
+	 *
+	 * Called when an order or transaction is created, updated, or deleted.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public static function clear_cache() {
+		wp_cache_delete( 'status_counts', self::CACHE_GROUP );
+		wp_cache_delete( 'months', self::CACHE_GROUP );
+		wp_cache_delete( 'payments_made', self::CACHE_GROUP );
+	}
+
+	/**
+	 * Get the number of payments remaining on a subscription with a limited number of payments.
+	 *
+	 * Matches {@see LLMS_Order::get_remaining_payments()}, but counts the payments of every order
+	 * on the page with one query instead of one query per order.
+	 *
+	 * @since [version]
+	 *
+	 * @param LLMS_Order $order Order object.
+	 * @return int|false Number of remaining payments, or `false` when the plan has no limited number of payments.
+	 */
+	protected function get_remaining_payments( $order ) {
+
+		$remaining = false;
+
+		if ( $order->has_plan_expiration() ) {
+
+			$order_id = $order->get( 'id' );
+			if ( ! isset( $this->payments_made[ $order_id ] ) ) {
+				$ids = array_map(
+					function ( $row ) {
+						return $row->get( 'id' );
+					},
+					(array) $this->tbody_data
+				);
+				$ids = array_unique( array_merge( $ids, array( $order_id ) ) );
+
+				// Use the count of all orders when sorting cached it, else count the page's orders at once.
+				$made = wp_cache_get( 'payments_made', self::CACHE_GROUP );
+				if ( false === $made ) {
+					$made = $this->get_payments_made( $ids );
+				}
+
+				// Orders without payments are missing from the count, so record them as 0 to count only once.
+				$this->payments_made = array_intersect_key( $made, array_flip( $ids ) ) + array_fill_keys( $ids, 0 );
+			}
+
+			$remaining = $order->get( 'billing_length' ) - $this->payments_made[ $order_id ];
+		}
+
+		/** This filter is documented in includes/models/model.llms.order.php */
+		return apply_filters( 'llms_order_remaining_payments', $remaining, $order );
+	}
+
+	/**
+	 * Count the payments made on orders: succeeded and refunded transactions that aren't trial payments.
+	 *
+	 * Transactions reference their order with the unindexed `_llms_order_id` meta value, so counting
+	 * a few orders scans the same rows as counting all of them. The count of all orders, used for
+	 * sorting, is cached until an order or transaction changes.
+	 *
+	 * @since [version]
+	 *
+	 * @param int[] $order_ids Optional. Order IDs to count. Default empty, all orders.
+	 * @return int[] Number of payments made, keyed by order ID. Orders without payments are omitted.
+	 */
+	protected function get_payments_made( $order_ids = array() ) {
+
+		global $wpdb;
+
+		if ( ! $order_ids ) {
+			$made = wp_cache_get( 'payments_made', self::CACHE_GROUP );
+			if ( false !== $made ) {
+				return $made;
+			}
+		}
+
+		$where = '';
+		if ( $order_ids ) {
+			$where = $wpdb->prepare(
+				' AND oid.meta_value IN ( ' . implode( ',', array_fill( 0, count( $order_ids ), '%s' ) ) . ' )',
+				array_map( 'strval', array_map( 'absint', $order_ids ) )
+			);
+		}
+
+		// Excluding trial payments with a subquery is several times faster than joining each transaction's type.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- `$where` is prepared above.
+		$rows = $wpdb->get_results(
+			"SELECT oid.meta_value AS order_id, COUNT(*) AS total
+			 FROM {$wpdb->postmeta} AS oid
+			 INNER JOIN {$wpdb->posts} AS txn ON txn.ID = oid.post_id
+			 WHERE oid.meta_key = '_llms_order_id'
+			   AND txn.post_status IN ( 'llms-txn-succeeded', 'llms-txn-refunded' )
+			   AND oid.post_id NOT IN (
+				SELECT trial.post_id FROM {$wpdb->postmeta} AS trial
+				WHERE trial.meta_key = '_llms_payment_type' AND trial.meta_value = 'trial'
+			   ){$where}
+			 GROUP BY oid.meta_value"
+		); // db call ok; no-cache ok.
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$made = array();
+		foreach ( $rows as $row ) {
+			$made[ absint( $row->order_id ) ] = absint( $row->total );
+		}
+
+		if ( ! $order_ids ) {
+			wp_cache_set( 'payments_made', $made, self::CACHE_GROUP, HOUR_IN_SECONDS );
+		}
+
+		return $made;
 	}
 
 	/**
@@ -406,9 +703,25 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 				break;
 		}
 
-		// Filter by order status.
-		if ( 'status' === $this->get_filterby() && '' !== $this->get_filter() ) {
-			$query_args['post_status'] = $this->get_filter();
+		// The status, course, month, and search filters all apply together.
+		if ( '' !== $this->status_filter ) {
+			$query_args['post_status'] = $this->status_filter;
+		}
+
+		if ( $this->product_filter ) {
+			$query_args['meta_query'][] = array(
+				'key'   => '_llms_product_id',
+				'value' => $this->product_filter,
+			);
+		}
+
+		if ( $this->date_filter && preg_match( '/^(\d{4})(\d{2})$/', $this->date_filter, $matches ) ) {
+			$query_args['date_query'] = array(
+				array(
+					'year'  => absint( $matches[1] ),
+					'month' => absint( $matches[2] ),
+				),
+			);
 		}
 
 		// Search handling.
@@ -431,6 +744,10 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 			}
 		}
 
+		if ( 'remaining_payments' === $this->get_orderby() ) {
+			$query_args = $this->sort_by_remaining_payments( $query_args );
+		}
+
 		if ( $this->sort_meta_key ) {
 			add_filter( 'posts_clauses', array( $this, 'meta_orderby_clauses' ), 10, 2 );
 		}
@@ -439,6 +756,10 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 
 		if ( $this->sort_meta_key ) {
 			remove_filter( 'posts_clauses', array( $this, 'meta_orderby_clauses' ), 10 );
+		}
+
+		if ( isset( $query_args['llms_max_pages'] ) ) {
+			$query->max_num_pages = $query_args['llms_max_pages'];
 		}
 
 		$this->max_pages    = $query->max_num_pages;
@@ -452,7 +773,87 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 			}
 		}
 
-		$this->tbody_data = $orders;
+		$this->tbody_data    = $orders;
+		$this->payments_made = array();
+	}
+
+	/**
+	 * Order the matching subscriptions by the number of payments they have remaining.
+	 *
+	 * The remaining payments aren't stored, so they can't be sorted in SQL without joining a
+	 * per-order count of every transaction, which takes minutes on large stores. Instead, the IDs
+	 * of the matching subscriptions and the payments made on every order are each read with one
+	 * query, sorted here, and the query is narrowed to the current page's IDs in that order.
+	 *
+	 * Subscriptions with a limited number of payments come first. Those that bill until cancelled
+	 * or have ended follow, newest first, in either direction.
+	 *
+	 * @since [version]
+	 *
+	 * @param array $query_args WP_Query arguments for the current filters.
+	 * @return array WP_Query arguments for the current page.
+	 */
+	private function sort_by_remaining_payments( $query_args ) {
+
+		global $wpdb;
+
+		$ids = get_posts(
+			array_merge(
+				$query_args,
+				array(
+					'fields'         => 'ids',
+					'posts_per_page' => -1,
+					'paged'          => 1,
+					'orderby'        => 'ID',
+					'order'          => 'DESC',
+					'no_found_rows'  => true,
+				)
+			)
+		);
+
+		$lengths = array_map(
+			'absint',
+			wp_list_pluck(
+				$wpdb->get_results( "SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = '_llms_billing_length' AND meta_value > 0" ), // db call ok; no-cache ok.
+				'meta_value',
+				'post_id'
+			)
+		);
+		$made    = $this->get_payments_made();
+
+		$limited   = array();
+		$unlimited = array();
+		foreach ( $ids as $id ) {
+			if ( empty( $lengths[ $id ] ) ) {
+				$unlimited[] = $id;
+			} else {
+				$limited[ $id ] = $lengths[ $id ] - ( isset( $made[ $id ] ) ? $made[ $id ] : 0 );
+			}
+		}
+
+		// Stable sort keeps the newest first among equal counts.
+		$desc = ( 'ASC' !== strtoupper( $this->get_order() ) );
+		uksort(
+			$limited,
+			function ( $a, $b ) use ( $limited, $desc ) {
+				$cmp = $desc ? $limited[ $b ] <=> $limited[ $a ] : $limited[ $a ] <=> $limited[ $b ];
+				return $cmp ? $cmp : $b <=> $a;
+			}
+		);
+
+		$sorted   = array_merge( array_keys( $limited ), $unlimited );
+		$per_page = max( 1, (int) $this->get_per_page() );
+		$page_ids = array_slice( $sorted, ( $this->get_current_page() - 1 ) * $per_page, $per_page );
+
+		return array(
+			'post_type'      => 'llms_order',
+			'post_status'    => 'any',
+			'post__in'       => $page_ids ? $page_ids : array( 0 ),
+			'orderby'        => 'post__in',
+			'posts_per_page' => $per_page,
+			'no_found_rows'  => true,
+			'llms_max_pages' => (int) ceil( count( $sorted ) / $per_page ),
+		);
 	}
 
 	/**
@@ -557,6 +958,21 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 			$this->filter   = isset( $args['filter'] ) ? $args['filter'] : $this->get_filter();
 		}
 
+		if ( isset( $args['status'] ) ) {
+			$this->status_filter = sanitize_text_field( $args['status'] );
+		} elseif ( 'status' === $this->filterby ) {
+			// Arguments saved before the filters had their own names.
+			$this->status_filter = sanitize_text_field( $this->filter );
+		}
+
+		if ( isset( $args['product'] ) ) {
+			$this->product_filter = absint( $args['product'] );
+		}
+
+		if ( isset( $args['date'] ) ) {
+			$this->date_filter = preg_replace( '/[^0-9]/', '', $args['date'] );
+		}
+
 		if ( isset( $args['search'] ) ) {
 			$this->search = $args['search'];
 		}
@@ -572,6 +988,9 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 	public function set_args() {
 		return array(
 			'per_page' => apply_filters( 'llms_table_' . $this->id . '_per_page', $this->per_page ),
+			'status'   => $this->status_filter,
+			'product'  => $this->product_filter,
+			'date'     => $this->date_filter,
 		);
 	}
 
@@ -623,6 +1042,16 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 				'exportable' => true,
 				'sortable'   => false,
 				'title'      => __( 'Plan', 'lifterlms' ),
+			),
+			'plan_id'             => array(
+				'exportable'  => true,
+				'export_only' => true,
+				'title'       => __( 'Plan ID', 'lifterlms' ),
+			),
+			'remaining_payments'  => array(
+				'exportable' => true,
+				'sortable'   => true,
+				'title'      => __( 'Remaining Payments', 'lifterlms' ),
 			),
 			'revenue'             => array(
 				'exportable' => true,

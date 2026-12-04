@@ -12,6 +12,11 @@
 .llms-orders-transactions-wrap,
 .llms-subscriptions-wrap {
 
+	// Start below the floated Screen Options tab: the positioned table wrap would cover it.
+	.llms-table-wrap {
+		clear: both;
+	}
+
 	.llms-table-header {
 		align-items: center;
 		display: flex;
@@ -50,13 +55,25 @@
 		order: 2;
 	}
 
+	// Status links with counts get their own row below the title, like the post type list table.
+	.llms-table-status-links {
+		flex-basis: 100%;
+		float: none;
+		margin: 0;
+		order: 3;
+	}
+
 	// Bulk actions get their own row directly above the table, aligned left like the post type list table.
 	.llms-table-bulk-actions {
 		align-items: center;
 		display: flex;
 		flex-basis: 100%;
 		gap: 8px;
-		order: 3;
+		order: 4;
+	}
+
+	.llms-plan-id {
+		color: #50575e;
 	}
 
 	.llms-table-trash-link {

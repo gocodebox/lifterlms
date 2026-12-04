@@ -21,6 +21,14 @@ defined( 'ABSPATH' ) || exit;
 class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 
 	use LLMS_Trait_Order_Bulk_Trash_Table;
+	use LLMS_Trait_Order_Admin_Table;
+
+	/**
+	 * ID of the admin screen the table is displayed on.
+	 *
+	 * @var string
+	 */
+	protected $screen_id = 'llms_order_page_llms-orders-transactions';
 
 	/**
 	 * Object cache group for this table's cached aggregate queries.
@@ -656,6 +664,7 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 					<?php endforeach; ?>
 				</select>
 			</div>
+			<?php $this->output_product_filter_html(); ?>
 			<div class="llms-table-filter-wrap">
 				<label class="screen-reader-text" for="<?php echo esc_attr( $this->id ); ?>-coupon-filter">
 					<?php esc_html_e( 'Filter by Coupon', 'lifterlms' ); ?>
@@ -768,7 +777,7 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 
 		$search = $this->get_search();
 
-		if ( $search || $this->coupon_filter ) {
+		if ( $search || $this->coupon_filter || $this->product_filter ) {
 
 			// Resolve the search term to the post IDs (transactions and/or
 			// transaction-less orders) that should appear.
@@ -795,14 +804,25 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 				);
 			}
 
-			// Intersect when both constraints are present so they narrow the results.
-			if ( ! is_null( $search_post_ids ) && ! is_null( $coupon_post_ids ) ) {
-				$post_in = array_intersect( $search_post_ids, $coupon_post_ids );
-			} else {
-				$post_in = is_null( $search_post_ids ) ? $coupon_post_ids : $search_post_ids;
+			// Resolve the course filter the same way, with one query for its transactions.
+			$product_post_ids = null;
+			if ( $this->product_filter ) {
+				$product_post_ids = $this->get_post_ids_for_product( $this->product_filter );
+				if ( empty( $product_post_ids ) ) {
+					$this->tbody_data = array();
+					return;
+				}
 			}
 
-			$post_in = array_map( 'absint', (array) $post_in );
+			// Intersect the constraints that are present so they narrow the results.
+			$post_in = null;
+			foreach ( array( $search_post_ids, $coupon_post_ids, $product_post_ids ) as $ids ) {
+				if ( ! is_null( $ids ) ) {
+					$post_in = is_null( $post_in ) ? $ids : array_intersect( $post_in, $ids );
+				}
+			}
+
+			$post_in = array_values( array_map( 'absint', (array) $post_in ) );
 
 			if ( empty( $post_in ) ) {
 				$this->tbody_data = array();
@@ -1221,6 +1241,60 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 	}
 
 	/**
+	 * Resolve a course or membership to the rows of its orders: their transactions, and the orders that have none.
+	 *
+	 * A course can have tens of thousands of orders, so the transactions of all of them are
+	 * read with a single query, which also tells which orders have no transaction.
+	 *
+	 * @since [version]
+	 *
+	 * @param int $product_id WP_Post ID of the course or membership.
+	 * @return int[] Transaction IDs and transaction-less order IDs.
+	 */
+	private function get_post_ids_for_product( $product_id ) {
+
+		global $wpdb;
+
+		$order_ids = array_map(
+			'absint',
+			$wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT o.ID FROM {$wpdb->posts} AS o
+					 INNER JOIN {$wpdb->postmeta} AS product ON ( product.post_id = o.ID AND product.meta_key = '_llms_product_id' )
+					 WHERE o.post_type = 'llms_order'
+					   AND o.post_status NOT IN ( 'trash', 'auto-draft' )
+					   AND product.meta_value = %s",
+					(string) absint( $product_id )
+				)
+			)
+		); // db call ok; no-cache ok.
+
+		if ( ! $order_ids ) {
+			return array();
+		}
+
+		// Visible transactions of those orders, with the order each belongs to, matching `post_status => any`.
+		$txns = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT oid.post_id AS txn_id, oid.meta_value AS order_id FROM {$wpdb->postmeta} AS oid
+				 INNER JOIN {$wpdb->posts} AS txn ON txn.ID = oid.post_id
+				 WHERE oid.meta_key = '_llms_order_id'
+				   AND txn.post_type = 'llms_transaction'
+				   AND txn.post_status NOT IN ( 'trash', 'auto-draft' )
+				   AND oid.meta_value IN ( " . implode( ',', array_fill( 0, count( $order_ids ), '%s' ) ) . ' )',
+				array_map( 'strval', $order_ids )
+			)
+		); // db call ok; no-cache ok.
+
+		$with_txns = array_map( 'absint', wp_list_pluck( $txns, 'order_id' ) );
+
+		return array_merge(
+			array_map( 'absint', wp_list_pluck( $txns, 'txn_id' ) ),
+			array_values( array_diff( $order_ids, $with_txns ) )
+		);
+	}
+
+	/**
 	 * Retrieve order IDs associated with a given coupon.
 	 *
 	 * @since 11.0.0
@@ -1339,6 +1413,10 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 			$this->coupon_filter = absint( $args['coupon'] );
 		}
 
+		if ( isset( $args['product'] ) ) {
+			$this->product_filter = absint( $args['product'] );
+		}
+
 		if ( isset( $args['search'] ) ) {
 			$this->search = $args['search'];
 		}
@@ -1357,6 +1435,7 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 			'status'   => $this->status_filter,
 			'date'     => $this->date_filter,
 			'coupon'   => $this->coupon_filter,
+			'product'  => $this->product_filter,
 		);
 	}
 
@@ -1466,6 +1545,17 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 				'title'       => __( 'Billing Country', 'lifterlms' ),
 			),
 		);
+	}
+
+	/**
+	 * Get the ID of the column that identifies each row and can't be hidden.
+	 *
+	 * @since [version]
+	 *
+	 * @return string
+	 */
+	protected function get_primary_column() {
+		return 'transaction_id';
 	}
 
 	/**

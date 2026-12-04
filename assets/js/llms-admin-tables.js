@@ -78,6 +78,19 @@
 					self.change_filter( $table, $( this ) );
 				} );
 
+				// Status links select their status in the status filter, so they combine with the other filters.
+				$table.parent().find( '.llms-table-status-links' ).on( 'click', 'a[data-status]', function( e ) {
+					e.preventDefault();
+					$table.parent().find( '.llms-table-filters select[name="status"]' ).val( $( this ).attr( 'data-status' ) ).trigger( 'change' );
+				} );
+
+				// Hidden columns are output without their data, so reload once Screen Options saved a column change.
+				$( document ).ajaxSuccess( function( event, xhr, settings ) {
+					if ( 'string' === typeof settings.data && -1 !== settings.data.indexOf( 'action=hidden-columns' ) ) {
+						self.reload( $table, {} );
+					}
+				} );
+
 				$table.parent().find( '.llms-table-search' ).on( 'keyup', 'input', debounce( function( e ) {
 
 					switch ( e.keyCode ) {
@@ -157,6 +170,13 @@
 		};
 
 		this.change_filter = function( $table, $select ) {
+
+			if ( 'status' === $select.attr( 'name' ) ) {
+				$table.parent().find( '.llms-table-status-links a' ).each( function() {
+					var current = $( this ).attr( 'data-status' ) === $select.val();
+					$( this ).toggleClass( 'current', current ).attr( 'aria-current', current ? 'page' : null );
+				} );
+			}
 
 			var args = {
 				filter: $select.val(),
