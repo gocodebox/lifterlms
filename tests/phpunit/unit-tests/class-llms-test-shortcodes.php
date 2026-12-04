@@ -350,6 +350,52 @@ class LLMS_Test_Shortcodes extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test that the course info shortcode outputs the course content only to users who can access the course.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_course_info_content_checks_enrollment() {
+
+		$course_id = $this->factory->course->create( array( 'sections' => 0 ) );
+		wp_update_post(
+			array(
+				'ID'           => $course_id,
+				'post_content' => 'ENROLLED-ONLY-BODY',
+				'post_excerpt' => 'SALES-PITCH',
+			)
+		);
+		update_post_meta( $course_id, '_llms_sales_page_content_type', 'content' );
+
+		$info = function () use ( $course_id ) {
+			return do_shortcode( sprintf( '[lifterlms_course_info id=%d key=content]', $course_id ) );
+		};
+
+		// Visitors and students who are not enrolled get the sales page.
+		wp_set_current_user( 0 );
+		$this->assertStringContains( 'SALES-PITCH', $info() );
+		$this->assertStringNotContains( 'ENROLLED-ONLY-BODY', $info() );
+
+		$student = $this->factory->student->create_and_get();
+		wp_set_current_user( $student->get_id() );
+		$this->assertStringNotContains( 'ENROLLED-ONLY-BODY', $info() );
+
+		// Nothing when the sales page redirects.
+		update_post_meta( $course_id, '_llms_sales_page_content_type', 'url' );
+		update_post_meta( $course_id, '_llms_sales_page_content_url', 'https://example.com/' );
+		$this->assertSame( '', $info() );
+
+		// Enrolled students and administrators get the content.
+		$student->enroll( $course_id );
+		$this->assertStringContains( 'ENROLLED-ONLY-BODY', $info() );
+
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertStringContains( 'ENROLLED-ONLY-BODY', $info() );
+
+	}
+
+	/**
 	 * Test that the course info shortcode escapes date output.
 	 *
 	 * @since 11.1.0

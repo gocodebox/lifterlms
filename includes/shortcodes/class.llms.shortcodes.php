@@ -477,6 +477,10 @@ class LLMS_Shortcodes {
 				default:
 					$ret = $course->get( $key );
 
+					// Users who are not enrolled get what the course page shows them.
+					if ( 'content' === $key && ! llms_is_user_enrolled( get_current_user_id(), $course->get( 'id' ) ) && ! current_user_can( 'edit_post', $course->get( 'id' ) ) ) {
+						$ret = $course->has_sales_page_redirect() ? '' : llms_get_post_sales_page_content( $course->post, $ret );
+					}
 			}
 		}
 
