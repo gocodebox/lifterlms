@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Catalog tile titles use the color set on the title again, so theme and custom CSS that colored `.llms-loop-title` before 11.0.0 reach the linked title text, including its hover color."
