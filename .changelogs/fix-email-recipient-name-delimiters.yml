@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed emails not sending with some mail providers when the recipient's name contains a comma."

@@ -202,6 +202,12 @@ class LLMS_Email {
 			return false;
 		}
 
+		/*
+		 * Remove characters that delimit addresses in an address list, such as the comma in "Jane, Doe",
+		 * because mailers that join recipients into a string split on them and reject the whole email.
+		 */
+		$name = trim( preg_replace( '/\s+/', ' ', str_replace( array( ',', ';', '<', '>', '"' ), ' ', (string) $name ) ) );
+
 		// If a name is supplied format the name & address.
 		if ( $name ) {
 			$address = sprintf( '%1$s <%2$s>', $name, $address );
