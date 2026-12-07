@@ -8,6 +8,8 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 test.describe( 'AwardCertificateModal', () => {
+	const userIds = [];
+
 	test.beforeAll( async ( { requestUtils } ) => {
 		const suffix = Date.now();
 		await requestUtils.rest( {
@@ -23,7 +25,7 @@ test.describe( 'AwardCertificateModal', () => {
 
 		// Enough users that the first page (10) fills the menu.
 		for ( let i = 1; i <= 10; i++ ) {
-			await requestUtils.rest( {
+			const user = await requestUtils.rest( {
 				method: 'POST',
 				path: '/wp/v2/users',
 				data: {
@@ -31,6 +33,18 @@ test.describe( 'AwardCertificateModal', () => {
 					email: `awardmodal${ suffix }${ i }@example.com`,
 					password: 'password',
 				},
+			} );
+			userIds.push( user.id );
+		}
+	} );
+
+	// Other specs list the first page of users, so remove these afterwards.
+	test.afterAll( async ( { requestUtils } ) => {
+		for ( const id of userIds ) {
+			await requestUtils.rest( {
+				method: 'DELETE',
+				path: `/wp/v2/users/${ id }`,
+				params: { force: true, reassign: 1 },
 			} );
 		}
 	} );
