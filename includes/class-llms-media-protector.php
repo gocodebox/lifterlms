@@ -384,6 +384,38 @@ class LLMS_Media_Protector {
 	}
 
 	/**
+	 * Returns the base names of the files that belong to a media attachment.
+	 *
+	 * These are the attached file, the image sizes generated from it, and the original image of a scaled image.
+	 * The legacy `thumb` metadata entry is left out because it can be edited to name any file.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param int $media_id The media post ID.
+	 * @return string[]
+	 */
+	protected function get_media_file_names( $media_id ) {
+
+		$names    = array( wp_basename( (string) get_post_meta( $media_id, '_wp_attached_file', true ) ) );
+		$metadata = wp_get_attachment_metadata( $media_id, true );
+
+		if ( is_array( $metadata ) ) {
+			if ( ! empty( $metadata['sizes'] ) && is_array( $metadata['sizes'] ) ) {
+				foreach ( $metadata['sizes'] as $size_data ) {
+					if ( ! empty( $size_data['file'] ) && is_string( $size_data['file'] ) ) {
+						$names[] = wp_basename( $size_data['file'] );
+					}
+				}
+			}
+			if ( ! empty( $metadata['original_image'] ) && is_string( $metadata['original_image'] ) ) {
+				$names[] = wp_basename( $metadata['original_image'] );
+			}
+		}
+
+		return array_values( array_unique( array_filter( $names ) ) );
+	}
+
+	/**
 	 * Gets the size from the URL query parameter.
 	 *
 	 * @see wp_create_image_subsizes()
@@ -803,6 +835,59 @@ class LLMS_Media_Protector {
 	}
 
 	/**
+	 * Hides the raw uploads URL stored in the GUID of a protected media file from users who cannot edit it.
+	 *
+	 * Hooked to the {@see 'get_the_guid'} filter by {@see LLMS_Media_Protector::register_callbacks()}.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param string $guid    The post GUID, which for a media file is its raw uploads URL.
+	 * @param int    $post_id The post ID.
+	 * @return string
+	 */
+	public function hide_protected_media_guid( $guid, $post_id ) {
+
+		if ( $post_id && $this->is_media_protected( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
+			return '';
+		}
+
+		return $guid;
+	}
+
+	/**
+	 * Removes the stored file paths of a protected media file from its REST API response for users who cannot edit it.
+	 *
+	 * Hooked to the {@see 'rest_prepare_attachment'} filter by {@see LLMS_Media_Protector::register_callbacks()}.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param WP_REST_Response $response The response object.
+	 * @param WP_Post          $post     The attachment post.
+	 * @return WP_REST_Response
+	 */
+	public function hide_protected_media_rest_paths( $response, $post ) {
+
+		if ( ! $this->is_media_protected( $post->ID ) || current_user_can( 'edit_post', $post->ID ) ) {
+			return $response;
+		}
+
+		$data = $response->get_data();
+		unset( $data['filename'] );
+		if ( isset( $data['media_details'] ) && is_array( $data['media_details'] ) ) {
+			unset( $data['media_details']['file'], $data['media_details']['original_image'] );
+			if ( ! empty( $data['media_details']['sizes'] ) && is_array( $data['media_details']['sizes'] ) ) {
+				foreach ( $data['media_details']['sizes'] as &$size_data ) {
+					unset( $size_data['file'] );
+				}
+				unset( $size_data );
+			}
+		}
+		$response->set_data( $data );
+
+		return $response;
+	}
+
+	/**
 	 * Reads and outputs the file.
 	 *
 	 * This method sends the entire file and does not handle
@@ -855,6 +940,8 @@ class LLMS_Media_Protector {
 			add_filter( 'wp_get_attachment_url', array( $this, 'authorize_media_url' ), 10, 2 );
 			add_filter( 'upload_dir', array( $this, 'change_media_upload_directory' ), 10, 1 );
 			add_action( 'add_attachment', array( $this, 'add_authorization_meta_after_attachment_added' ), 10, 1 );
+			add_filter( 'get_the_guid', array( $this, 'hide_protected_media_guid' ), 10, 2 );
+			add_filter( 'rest_prepare_attachment', array( $this, 'hide_protected_media_rest_paths' ), 10, 2 );
 		}
 
 		return $this;
@@ -1143,8 +1230,16 @@ class LLMS_Media_Protector {
 		}
 		$icon = ( isset( $_GET[ self::URL_PARAMETER_ICON ] ) ? sanitize_text_field( wp_unslash( $_GET[ self::URL_PARAMETER_ICON ] ) ) : null );
 		if ( ! is_null( $size ) || $icon ) {
-			$image     = wp_get_attachment_image_src( $media_id, $size, $icon );
-			$file_name = dirname( $file_name ) . '/' . basename( $image[0] );
+			$image      = wp_get_attachment_image_src( $media_id, $size, $icon );
+			$derivative = is_array( $image ) ? wp_basename( (string) wp_parse_url( (string) $image[0], PHP_URL_PATH ) ) : '';
+
+			// Only serve a derivative that is one of this attachment's own files.
+			if ( ! in_array( $derivative, $this->get_media_file_names( $media_id ), true ) ) {
+				header( 'HTTP/1.1 404 Not Found' );
+				llms_exit();
+			}
+
+			$file_name = dirname( $file_name ) . '/' . $derivative;
 		}
 
 		$file_name = $this->strip_query_params( $file_name );
@@ -1250,12 +1345,34 @@ class LLMS_Media_Protector {
 		return $this;
 	}
 
+	/**
+	 * Returns the random name of the folder that protected files uploaded or protected during this request are stored in.
+	 *
+	 * The folder name keeps the location of a protected file from being guessed, so the file is not downloaded directly
+	 * from a web server that does not apply the `.htaccess` file written by {@see LLMS_Media_Protector::save_mod_rewrite_rules()}.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return string
+	 */
+	public static function get_private_dir_name() {
+
+		static $name = null;
+		if ( is_null( $name ) ) {
+			$name = wp_generate_password( 24, false );
+		}
+
+		return $name;
+	}
+
 	public function get_upload_basedir() {
 		return trailingslashit( $this->base_upload_path . $this->additional_upload_path );
 	}
 
 	/**
 	 * Filters the 'uploads' directory data.
+	 *
+	 * Protected files are stored in a folder with a random name, see {@see LLMS_Media_Protector::get_private_dir_name()}.
 	 *
 	 * @since 7.7.0
 	 *
@@ -1272,7 +1389,7 @@ class LLMS_Media_Protector {
 	 * @return array
 	 */
 	public function upload_dir( $uploads ) {
-		$uploads['subdir'] = trailingslashit( $this->get_upload_basedir() ) . date( 'Y/m' );
+		$uploads['subdir'] = trailingslashit( $this->get_upload_basedir() ) . date( 'Y/m' ) . '/' . self::get_private_dir_name();
 		$uploads['path']   = $uploads['basedir'] . $uploads['subdir'];
 		$uploads['url']    = $uploads['baseurl'] . $uploads['subdir'];
 

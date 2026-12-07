@@ -379,7 +379,12 @@ class LLMS_Form_Field {
 
 		$attrs = '';
 		foreach ( $attributes as $attr => $val ) {
-			$attrs .= sprintf( ' %1$s="%2$s"', $attr, $val );
+			// Attribute names and values can come from block attributes, so only print well-formed names and escaped values.
+			$attr = preg_replace( '/[^A-Za-z0-9_:.\-]/', '', (string) $attr );
+			if ( '' === $attr ) {
+				continue;
+			}
+			$attrs .= sprintf( ' %1$s="%2$s"', $attr, esc_attr( $val ) );
 		}
 
 		$open  = $self_closing ? sprintf( '<%1$s%2$s', $tag, $attrs ) : sprintf( '<%1$s%2$s>', $tag, $attrs );
@@ -463,7 +468,7 @@ class LLMS_Form_Field {
 
 		if ( 'hidden' !== $this->settings['type'] ) {
 
-			$before .= sprintf( '<div class="%s">', implode( ' ', $this->settings['wrapper_classes'] ) );
+			$before .= sprintf( '<div class="%s">', esc_attr( implode( ' ', $this->settings['wrapper_classes'] ) ) );
 
 			$label_pos   = $this->get_label_position();
 			$$label_pos .= $this->get_label_html();
@@ -788,10 +793,12 @@ class LLMS_Form_Field {
 	 */
 	protected function prepare_password_strength_meter() {
 
+		$min_strength = ! empty( $this->settings['min_strength'] ) ? $this->settings['min_strength'] : 'weak';
+
 		$meter_settings = array(
 			'blocklist'    => array(),
-			'min_strength' => ! empty( $this->settings['min_strength'] ) ? $this->settings['min_strength'] : 'weak',
-			'min_length'   => ! empty( $this->settings['min_length'] ) ? max( 6, $this->settings['min_length'] ) : 6,
+			'min_strength' => in_array( $min_strength, array( 'strong', 'medium', 'weak', 'very-weak' ), true ) ? $min_strength : 'weak',
+			'min_length'   => ! empty( $this->settings['min_length'] ) ? max( 6, absint( $this->settings['min_length'] ) ) : 6,
 		);
 
 		// Backwards compat functionality ends up outputting a minlength attribute on the <div> and we don't want that.
@@ -845,7 +852,7 @@ class LLMS_Form_Field {
 		// Localize the script with meter data.
 		llms()->assets->enqueue_inline(
 			'llms-pw-strength-settings',
-			'window.LLMS.PasswordStrength = window.LLMS.PasswordStrength || {};window.LLMS.PasswordStrength.get_settings = function() { return JSON.parse( \'' . wp_json_encode( $meter_settings ) . '\' ); };',
+			'window.LLMS.PasswordStrength = window.LLMS.PasswordStrength || {};window.LLMS.PasswordStrength.get_settings = function() { return ' . wp_json_encode( $meter_settings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . '; };',
 			'footer',
 			15
 		);

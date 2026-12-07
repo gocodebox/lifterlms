@@ -1144,6 +1144,44 @@ class LLMS_Test_LLMS_Order extends LLMS_PostModelUnitTestCase {
 
 	// public function test_get_transaction_total() {}
 
+	/**
+	 * Test prime_transaction_totals() loads the same revenue get_revenue() computes per order, with one query.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_prime_transaction_totals() {
+
+		$plan  = $this->get_plan();
+		$order = $this->get_order( $plan );
+		$empty = $this->get_order( $plan );
+
+		$order->record_transaction( array( 'amount' => 100, 'status' => 'llms-txn-succeeded' ) );
+		// A partial refund on a transaction that stays succeeded is not subtracted from net revenue.
+		$order->record_transaction( array( 'amount' => 50, 'status' => 'llms-txn-succeeded' ) )->set( 'refund_amount', 20 );
+		$order->record_transaction( array( 'amount' => 30, 'status' => 'llms-txn-refunded' ) )->set( 'refund_amount', 30 );
+		$order->record_transaction( array( 'amount' => 40, 'status' => 'llms-txn-failed' ) );
+
+		$sums = 0;
+		$count = function( $query ) use ( &$sums ) {
+			$sums += false !== strpos( $query, 'SUM(' ) ? 1 : 0;
+			return $query;
+		};
+		add_filter( 'query', $count );
+
+		LLMS_Order::prime_transaction_totals( array( $order->get( 'id' ), $empty->get( 'id' ) ) );
+
+		$this->assertSame( 180.0, $order->get_revenue( 'grosse' ) );
+		$this->assertSame( 150.0, $order->get_revenue( 'net' ) );
+		$this->assertSame( 0.0, $empty->get_revenue( 'grosse' ) );
+		$this->assertSame( 0.0, $empty->get_revenue( 'net' ) );
+		$this->assertSame( 1, $sums );
+
+		remove_filter( 'query', $count );
+
+	}
+
 /**
 	 * Test get_start_date() mathod.
 	 *

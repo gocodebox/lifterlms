@@ -24,6 +24,24 @@ defined( 'ABSPATH' ) || exit;
 class LLMS_Template_Loader {
 
 	/**
+	 * WP_Post ID and restriction message of the restricted queried post of a singular request.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @var array|null
+	 */
+	private $restricted_queried_post = null;
+
+	/**
+	 * Restriction messages of the restricted posts set up during a REST request, keyed by WP_Post ID.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @var string[]
+	 */
+	private $restricted_rest_items = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.0.0
@@ -580,6 +598,10 @@ class LLMS_Template_Loader {
 			}
 		}
 
+		if ( $page_restricted['is_restricted'] ) {
+			$this->maybe_restrict_queried_post_summary();
+		}
+
 		$forced_template = $this->maybe_force_php_template( $template );
 
 		/**
@@ -604,6 +626,61 @@ class LLMS_Template_Loader {
 		}
 
 		return $template;
+	}
+
+	/**
+	 * Replace the content and excerpt of a restricted queried post with its restriction message.
+	 *
+	 * The template shows the restriction notice instead of the post, but themes and SEO plugins print a
+	 * description of the queried post in the page head, built from its excerpt or content (such as the
+	 * `og:description` meta tag of Yoast SEO and Avada), and page builders may render its content in the
+	 * template's layout (such as an Avada Builder layout's Content element). Those read the queried post
+	 * object or `get_the_excerpt()`, so both are replaced. Posts are checked as when they're listed (see
+	 * `get_listed_post_restriction()`), so the public content of courses and memberships is kept.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	private function maybe_restrict_queried_post_summary() {
+
+		$post = get_queried_object();
+		if ( ! is_singular() || ! $post instanceof WP_Post ) {
+			return;
+		}
+
+		$restriction = $this->get_listed_post_restriction( $post->ID );
+		if ( ! $restriction ) {
+			return;
+		}
+
+		$message                       = $this->get_content_restriction_message( $restriction );
+		$this->restricted_queried_post = array( $post->ID, $message );
+
+		$post->post_content = $message;
+		$post->post_excerpt = $message;
+
+		add_filter( 'get_the_excerpt', array( $this, 'maybe_restrict_queried_post_excerpt' ), 9999, 2 );
+	}
+
+	/**
+	 * Replace the excerpt of a restricted queried post with its restriction message.
+	 *
+	 * See `maybe_restrict_queried_post_summary()`.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param string  $excerpt Post excerpt.
+	 * @param WP_Post $post    Post object.
+	 * @return string
+	 */
+	public function maybe_restrict_queried_post_excerpt( $excerpt, $post ) {
+
+		if ( $this->restricted_queried_post && $post instanceof WP_Post && $post->ID === $this->restricted_queried_post[0] ) {
+			return $this->restricted_queried_post[1];
+		}
+
+		return $excerpt;
 	}
 
 	/**
@@ -735,6 +812,8 @@ class LLMS_Template_Loader {
 	 */
 	public function maybe_restrict_post_content( $post, $query ) {
 
+		unset( $this->restricted_rest_items[ $post->ID ] );
+
 		// LifterLMS post types are restricted by the LifterLMS REST API on its own routes.
 		if ( in_array( get_post_type( $post ), $this->get_content_restriction_skip_post_types(), true ) && $this->is_llms_rest_request() ) {
 			return;
@@ -755,9 +834,41 @@ class LLMS_Template_Loader {
 			$msg                = $this->get_content_restriction_message( $page_restricted );
 			$post->post_content = $msg;
 			$post->post_excerpt = $msg;
+
+			$this->restricted_rest_items[ $post->ID ] = $msg;
+			add_filter( "rest_prepare_{$post->post_type}", array( $this, 'maybe_restrict_rest_item_response' ), 9999, 2 );
 		}
 
 		$query->is_singular = $is_singular;
+	}
+
+	/**
+	 * Replace the rendered content of a restricted post's REST response with its restriction message.
+	 *
+	 * `maybe_restrict_post_content()` replaces the post's content with the message, but `the_content` filters
+	 * that render a post from elsewhere than its content, such as a page builder rendering its saved layout
+	 * (Elementor), would output the post's real content in `content.rendered`. The message is formatted as
+	 * `the_content` formats text (texturized, with paragraphs and shortcodes rendered) without running its
+	 * filters. Only posts restricted for the current user by `maybe_restrict_post_content()` are changed.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param WP_REST_Response $response Response object.
+	 * @param WP_Post          $post     Post object.
+	 * @return WP_REST_Response
+	 */
+	public function maybe_restrict_rest_item_response( $response, $post ) {
+
+		$data = $response->get_data();
+
+		if ( ! isset( $this->restricted_rest_items[ $post->ID ], $data['content']['rendered'] ) ) {
+			return $response;
+		}
+
+		$data['content']['rendered'] = do_shortcode( shortcode_unautop( wpautop( wptexturize( $this->restricted_rest_items[ $post->ID ] ) ) ) );
+		$response->set_data( $data );
+
+		return $response;
 	}
 
 	/**
@@ -861,8 +972,73 @@ class LLMS_Template_Loader {
 	 */
 	public function maybe_prepare_listed_content_restriction() {
 
+		add_filter( 'content_pagination', array( $this, 'maybe_restrict_listed_post_pages' ), 9999, 2 );
 		add_filter( 'the_content', array( $this, 'maybe_restrict_listed_content' ), 9999 );
 		add_filter( 'get_the_excerpt', array( $this, 'maybe_restrict_listed_content' ), 9999, 2 );
+		add_filter( 'the_excerpt', array( $this, 'maybe_render_listed_excerpt_shortcodes' ), 9999 );
+	}
+
+	/**
+	 * Render shortcodes in the restriction message shown as a restricted listed post's excerpt.
+	 *
+	 * `get_the_excerpt()` returns the message with its shortcodes as-is, since callers such as the Post Excerpt
+	 * block trim it and strip tags before their output's shortcodes are rendered. Themes that display it with
+	 * `the_excerpt()` don't render shortcodes, so they are rendered here.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param string $excerpt Excerpt, passed by `the_excerpt`.
+	 * @return string
+	 */
+	public function maybe_render_listed_excerpt_shortcodes( $excerpt ) {
+
+		$post_id = get_the_ID();
+		if ( ! $post_id || ! $this->is_front_end_listing() || ( is_singular() && get_queried_object_id() === $post_id ) || ! $this->get_listed_post_restriction( $post_id ) ) {
+			return $excerpt;
+		}
+
+		return do_shortcode( $excerpt );
+	}
+
+	/**
+	 * Replace the pages of a membership-restricted listed post with the restriction message.
+	 *
+	 * Runs on `content_pagination`, which `generate_postdata()` applies both when a post is set up and when
+	 * `get_the_content()` is called for a given post. `get_the_content()` reads these pages, so this restricts a
+	 * listed post's content wherever it is read that way on the front end, including by page builders that
+	 * excerpt it without the `the_content` filter (such as Avada post cards), and whatever its more and
+	 * page break tags. The message then runs through the `the_content` filters like the post's own content,
+	 * so shortcodes in a membership's restriction notice are rendered.
+	 *
+	 * Feeds and REST requests are left to `maybe_restrict_listed_content()`.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param string[] $pages Pages of the post content.
+	 * @param WP_Post  $post  Post object.
+	 * @return string[]
+	 */
+	public function maybe_restrict_listed_post_pages( $pages, $post ) {
+
+		if ( ! $post instanceof WP_Post || ! $this->is_front_end_listing() || ( is_singular() && get_queried_object_id() === $post->ID ) ) {
+			return $pages;
+		}
+
+		$restriction = $this->get_listed_post_restriction( $post->ID );
+
+		return $restriction ? array( $this->get_content_restriction_message( $restriction ) ) : $pages;
+	}
+
+	/**
+	 * Determine whether front end listings are restricted by `maybe_restrict_listed_post_pages()`.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return bool
+	 */
+	private function is_front_end_listing() {
+
+		return ! is_feed() && ! llms_is_rest();
 	}
 
 	/**
@@ -924,28 +1100,48 @@ class LLMS_Template_Loader {
 			return $content;
 		}
 
-		$post_type = get_post_type( $post_id );
-
 		// Feeds never output these post types, so don't list them inside a feed item either, whoever is viewing.
-		if ( is_feed() && in_array( $post_type, LLMS_Query::get_feed_excluded_post_types(), true ) ) {
+		if ( is_feed() && in_array( get_post_type( $post_id ), LLMS_Query::get_feed_excluded_post_types(), true ) ) {
 			return '';
 		}
+
+		$restriction = $this->get_listed_post_restriction( $post_id );
+		if ( ! $restriction ) {
+			return $content;
+		}
+
+		$message = $this->get_content_restriction_message( $restriction );
+
+		return $this->get_listed_content_restriction_message( $message );
+	}
+
+	/**
+	 * Retrieve the restriction of a listed post for the current user.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param int $post_id WP_Post ID.
+	 * @return array|false Array of restriction info, as from `llms_page_restricted()`, or `false` when the post is not restricted.
+	 */
+	private function get_listed_post_restriction( $post_id ) {
+
+		$post_type = get_post_type( $post_id );
 
 		if ( in_array( $post_type, array( 'lesson', 'llms_quiz' ), true ) ) {
 			$restore         = $this->force_feed_restriction_query();
 			$page_restricted = llms_page_restricted( $post_id );
 			$this->restore_feed_restriction_query( $restore );
 
-			return $page_restricted['is_restricted'] ? $this->get_listed_content_restriction_message( $page_restricted ) : $content;
+			return $page_restricted['is_restricted'] ? $page_restricted : false;
 		}
 
 		if ( in_array( $post_type, $this->get_content_restriction_skip_post_types(), true ) ) {
-			return $content;
+			return false;
 		}
 
 		if ( is_feed() ) {
 			$restriction = $this->get_feed_restriction( $post_id );
-			return empty( $restriction['is_restricted'] ) ? $content : $this->get_listed_content_restriction_message( $restriction );
+			return empty( $restriction['is_restricted'] ) ? false : $restriction;
 		}
 
 		$user_id        = get_current_user_id();
@@ -959,37 +1155,33 @@ class LLMS_Template_Loader {
 
 		// The helpers return the membership ID for members too.
 		if ( ! $restriction_id || ( $user_id && llms_is_user_enrolled( $user_id, $restriction_id ) ) ) {
-			return $content;
+			return false;
 		}
 
-		return $this->get_listed_content_restriction_message(
-			array(
-				'content_id'     => $post_id,
-				'is_restricted'  => true,
-				'reason'         => $reason,
-				'restriction_id' => $restriction_id,
-			)
+		return array(
+			'content_id'     => $post_id,
+			'is_restricted'  => true,
+			'reason'         => $reason,
+			'restriction_id' => $restriction_id,
 		);
 	}
 
 	/**
-	 * Retrieve the message to display in place of a restricted listed post's content or excerpt.
+	 * Format the message to display in place of a restricted listed post's content or excerpt.
 	 *
-	 * `the_content` runs `wpautop()` before the listing filter, so the message is wrapped in a
-	 * paragraph there. Without it, block themes (such as Twenty Twenty-Five) output the message as a
-	 * bare text node outside the post content's layout. Excerpts are left as-is because the theme
-	 * or excerpt block adds its own paragraph.
+	 * The listing filter runs after `the_content` has run `wpautop()` and `do_shortcode()`, so they
+	 * are applied to the message here, as they are to the post's own content: without the paragraph,
+	 * block themes (such as Twenty Twenty-Five) output the message as a bare text node outside the post
+	 * content's layout. Excerpts are not wrapped because the theme or excerpt block adds its own paragraph.
 	 *
 	 * @since 11.0.0
 	 *
-	 * @param array $restriction Array of restriction info, as from `llms_page_restricted()`.
+	 * @param string $message Restriction message, from `get_content_restriction_message()`.
 	 * @return string
 	 */
-	private function get_listed_content_restriction_message( $restriction ) {
+	private function get_listed_content_restriction_message( $message ) {
 
-		$message = $this->get_content_restriction_message( $restriction );
-
-		return 'the_content' === current_filter() ? wpautop( $message ) : $message;
+		return 'the_content' === current_filter() ? do_shortcode( shortcode_unautop( wpautop( $message ) ) ) : $message;
 	}
 
 	/**
