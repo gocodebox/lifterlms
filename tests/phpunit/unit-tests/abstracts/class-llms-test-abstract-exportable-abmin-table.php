@@ -199,6 +199,33 @@ class LLMS_Test_Abstract_Exportable_Admin_Table extends LLMS_UnitTestCase {
 
 	}
 
+	/**
+	 * Tests {@see LLMS_Admin_Table::get_post_link} for a post the current user cannot edit,
+	 * like an instructor viewing an order linked from their course's Students table.
+	 *
+	 * @since [version]
+	 */
+	public function test_get_post_link_uneditable_post() {
+
+		$order_id = $this->factory->post->create( array( 'post_type' => 'llms_order' ) );
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'instructor' ) ) );
+
+		$deprecations = array();
+		set_error_handler(
+			function ( $errno, $errstr ) use ( &$deprecations ) {
+				$deprecations[] = $errstr;
+				return true;
+			},
+			E_DEPRECATED
+		);
+		$link = ( new LLMS_Test_Table_Formula_Export() )->get_post_link( $order_id, 'Order' );
+		restore_error_handler();
+
+		$this->assertSame( array(), $deprecations );
+		$this->assertSame( '<a href="">Order</a>', $link );
+
+	}
+
 }
 
 /**

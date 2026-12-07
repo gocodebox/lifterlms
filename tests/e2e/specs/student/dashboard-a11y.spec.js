@@ -49,6 +49,10 @@ test.describe( 'DashboardAccessibility', () => {
 			await expect( item ).toHaveCount( 1 );
 			await expect( item.locator( 'a' ) ).toHaveCount( 1 );
 			await expect( item.locator( 'h2.llms-loop-title a' ) ).toHaveText( title );
+
+			// A color set on the title heading, as themes did before 11.0.0, reaches the title link.
+			await page.addStyleTag( { content: '.llms-loop-item .llms-loop-title { color: rgb(242, 242, 242); }' } );
+			await expect( item.locator( '.llms-loop-title a' ) ).toHaveCSS( 'color', 'rgb(242, 242, 242)' );
 		} finally {
 			try {
 				await requestUtils.rest( {
