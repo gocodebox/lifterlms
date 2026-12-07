@@ -452,6 +452,9 @@ class LLMS_Table_Subscriptions extends LLMS_Admin_Table {
 			}
 		}
 
+		// Load the Revenue column's totals for the whole page with one query.
+		LLMS_Order::prime_transaction_totals( wp_list_pluck( $query->posts, 'ID' ) );
+
 		$this->tbody_data = $orders;
 	}
 
