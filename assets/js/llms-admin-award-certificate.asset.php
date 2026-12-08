@@ -1,0 +1,1 @@
+<?php return array('dependencies' => array('llms-components', 'llms-utils', 'react-jsx-runtime', 'wp-components', 'wp-core-data', 'wp-data', 'wp-editor', 'wp-element', 'wp-i18n', 'wp-polyfill', 'wp-url'), 'version' => '408588be8797c24f8b7a');

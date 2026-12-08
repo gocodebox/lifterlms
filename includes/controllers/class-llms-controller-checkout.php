@@ -625,8 +625,11 @@ class LLMS_Controller_Checkout {
 			return new WP_Error( 'switch-source-order-missing', __( 'Missing order information.', 'lifterlms' ), 'error' );
 		}
 
-		$order = llms_get_post( $order_id );
-		if ( ! is_a( $order, 'LLMS_Order' ) || get_current_user_id() !== $order->get( 'user_id' ) ) {
+		$order   = llms_get_post( $order_id );
+		$user_id = get_current_user_id();
+
+		// A logged-out request never owns an order, including orders that have no user.
+		if ( ! $user_id || ! is_a( $order, 'LLMS_Order' ) || $user_id !== $order->get( 'user_id' ) ) {
 			return new WP_Error( 'switch-source-order-invalid', __( 'Invalid order.', 'lifterlms' ), 'error' );
 		}
 

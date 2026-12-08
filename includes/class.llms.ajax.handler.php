@@ -299,6 +299,7 @@ class LLMS_AJAX_Handler {
 
 			case 'save':
 				$instructors = array();
+				$existing    = array_map( 'absint', wp_list_pluck( $post->get_instructors(), 'id' ) );
 
 				foreach ( $request['rows'] as $instructor ) {
 
@@ -309,6 +310,12 @@ class LLMS_AJAX_Handler {
 						$instructor[ $new_key ] = $val;
 						unset( $instructor[ $key ] );
 
+					}
+
+					// Only keep existing instructors and users the current user is allowed to view.
+					$user_id = isset( $instructor['id'] ) ? absint( $instructor['id'] ) : 0;
+					if ( ! in_array( $user_id, $existing, true ) && ! self::can_view_instructor( $user_id ) ) {
+						continue;
 					}
 
 					$instructors[] = $instructor;
@@ -328,7 +335,9 @@ class LLMS_AJAX_Handler {
 			$new_instructor = array();
 			foreach ( $instructor as $key => $val ) {
 				if ( 'id' === $key ) {
-					$val = llms_make_select2_student_array( array( $instructor['id'] ) );
+					// Only include the email address of users the current user is allowed to view.
+					$template = self::can_view_instructor( absint( $val ) ) ? '' : '%1$s';
+					$val      = llms_make_select2_student_array( array( $val ), $template );
 				}
 				$new_instructor[ '_llms_' . $key ] = $val;
 			}
@@ -342,6 +351,27 @@ class LLMS_AJAX_Handler {
 				'success' => true,
 			)
 		);
+	}
+
+	/**
+	 * Determines whether the current user is allowed to view a user's identity in the instructors metabox.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param int $user_id WP_User ID of the instructor.
+	 * @return bool
+	 */
+	private static function can_view_instructor( $user_id ) {
+
+		if ( ! $user_id || ! get_userdata( $user_id ) ) {
+			return false;
+		}
+
+		if ( get_current_user_id() === $user_id ) {
+			return true;
+		}
+
+		return current_user_can( 'view_others_students' ) || current_user_can( 'view_students', $user_id ) || current_user_can( 'edit_user', $user_id );
 	}
 
 	/**
@@ -459,8 +489,20 @@ class LLMS_AJAX_Handler {
 			return new WP_Error( 403, __( 'This quiz is not associated with a valid course.', 'lifterlms' ) );
 		}
 
-		if ( ! $student->is_enrolled( $course->get( 'id' ) ) ) {
+		// As on the quiz page, a quiz can't be taken while its course can't be viewed (draft, private, trashed...).
+		$course_id = $course->get( 'id' );
+		if ( ! is_post_publicly_viewable( $course_id ) && ! current_user_can( 'read_post', $course_id ) ) {
+			return new WP_Error( 403, __( 'This quiz is not available.', 'lifterlms' ) );
+		}
+
+		if ( ! $student->is_enrolled( $course_id ) ) {
 			return new WP_Error( 403, __( 'You must be enrolled in this course to take this quiz.', 'lifterlms' ) );
+		}
+
+		// As on the quiz page, when the site is restricted to a membership the student must be enrolled in it.
+		$sitewide_membership_id = llms_is_post_restricted_by_sitewide_membership( $lesson_quiz_id ? $lesson_quiz_id : $lesson->get( 'id' ), $student->get( 'id' ) );
+		if ( $sitewide_membership_id && ! $student->is_enrolled( $sitewide_membership_id ) ) {
+			return new WP_Error( 403, __( 'You must be a member of this site to take this quiz.', 'lifterlms' ) );
 		}
 
 		// Apply the same course time period, drip, and prerequisite restrictions as the quiz page.
@@ -1413,15 +1455,23 @@ class LLMS_AJAX_Handler {
 		$post_id       = absint( $request['post_id'] );
 		$metabox->post = get_post( $post_id );
 
+		// Access plans can only be saved for a product (course or membership).
+		if ( ! $metabox->post || ! in_array( $metabox->post->post_type, $metabox->screens, true ) ) {
+			wp_die();
+		}
+
+		// WordPress post fields that are not access plan settings and must never come from the request.
+		$disallowed_keys = array_flip( array( 'author', 'comment_status', 'date', 'date_gmt', 'edit_date', 'excerpt', 'modified', 'modified_gmt', 'name', 'parent', 'password', 'ping_status', 'status', 'type' ) );
+
 		$errors = array();
 
 		foreach ( $request['plans'] as $raw_plan_data ) {
 
-			if ( empty( $raw_plan_data ) ) {
+			if ( empty( $raw_plan_data ) || ! is_array( $raw_plan_data ) ) {
 				continue;
 			}
 
-			$raw_plan_data = wp_unslash( $raw_plan_data );
+			$raw_plan_data = array_diff_key( wp_unslash( $raw_plan_data ), $disallowed_keys );
 
 			if ( ! empty( $raw_plan_data['id'] ) ) {
 				$existing_plan = llms_get_post( absint( $raw_plan_data['id'] ) );

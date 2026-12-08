@@ -15,14 +15,19 @@ defined( 'ABSPATH' ) || exit;
  *
  * @since 3.29.0
  * @since 7.0.0 Updated to utilize llms_can_gateway_be_used_for_plan_or_order().
+ * @since 11.1.3 Added the `$coupon_id` parameter. The disabled manual gateway can only be used when no payment is required.
  *
  * @param string           $gateway_id LLMS_Payment_Gateway ID.
  * @param LLMS_Access_Plan $plan       The access plan.
+ * @param int|null         $coupon_id  Optional. WP_Post ID of the coupon applied to the order, used to determine whether the order requires payment.
  * @return WP_Error|bool WP_Error on error, true on success.
  */
-function llms_can_gateway_be_used_for_plan( $gateway_id, $plan ) {
+function llms_can_gateway_be_used_for_plan( $gateway_id, $plan, $coupon_id = null ) {
 
-	$can_be_used = llms_can_gateway_be_used_for_plan_or_order( $gateway_id, $plan, true, ( 'manual' !== $gateway_id ) );
+	// The manual gateway can be used while disabled only to record orders that do not require payment.
+	$enabled_only = ( 'manual' !== $gateway_id ) || ! is_a( $plan, 'LLMS_Access_Plan' ) || $plan->requires_payment( $coupon_id );
+
+	$can_be_used = llms_can_gateway_be_used_for_plan_or_order( $gateway_id, $plan, true, $enabled_only );
 
 	/**
 	 * Filters whether or not a gateway can be used for a given access plan.
@@ -451,7 +456,7 @@ function llms_setup_pending_order( $data = array() ) {
 	}
 
 	$gateway_id    = empty( $data['payment_gateway'] ) ? 'manual' : $data['payment_gateway'];
-	$gateway_error = llms_can_gateway_be_used_for_plan( $gateway_id, $plan );
+	$gateway_error = llms_can_gateway_be_used_for_plan( $gateway_id, $plan, $coupon_id );
 	if ( is_wp_error( $gateway_error ) ) {
 		return $gateway_error;
 	}
