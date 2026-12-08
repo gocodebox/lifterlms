@@ -321,7 +321,7 @@ class LLMS_Admin_Notices {
 			 *
 			 * Returning `false` skips the notice for the current request only, the notice stays saved.
 			 *
-			 * @since [version]
+			 * @since 11.1.3
 			 *
 			 * @param bool   $visible   Whether the notice is output. Default `true`.
 			 * @param string $notice_id ID of the notice.

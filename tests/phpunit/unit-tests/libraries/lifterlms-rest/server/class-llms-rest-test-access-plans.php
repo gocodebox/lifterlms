@@ -1524,7 +1524,7 @@ class LLMS_REST_Test_Access_Plans extends LLMS_REST_Unit_Test_Case_Posts {
 	/**
 	 * Users who cannot edit an access plan's course cannot read its hidden plans, update or delete its plans.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -1569,7 +1569,7 @@ class LLMS_REST_Test_Access_Plans extends LLMS_REST_Unit_Test_Case_Posts {
 	/**
 	 * Instructors can still read, update and delete the plans of their own course, but not those of another instructor's course.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

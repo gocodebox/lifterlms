@@ -215,7 +215,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 	 * post capabilities do not tell who may manage a plan: only users who can edit the
 	 * plan's course or membership can edit the plan.
 	 *
-	 * @since [version]
+	 * @since 1.1.7
 	 *
 	 * @param LLMS_Access_Plan $object Optional. The access plan. Default null.
 	 * @return bool Whether the access plan can be edited.
@@ -239,7 +239,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 	/**
 	 * Checks if an access plan can be deleted.
 	 *
-	 * @since [version]
+	 * @since 1.1.7
 	 *
 	 * @param LLMS_Access_Plan $object The access plan.
 	 * @return bool Whether the access plan can be deleted.
@@ -251,7 +251,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 	/**
 	 * Determine if the current user's role grants editing every access plan.
 	 *
-	 * @since [version]
+	 * @since 1.1.7
 	 *
 	 * @return bool
 	 */

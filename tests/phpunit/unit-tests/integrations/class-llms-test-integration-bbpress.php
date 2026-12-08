@@ -682,7 +682,7 @@ class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 	/**
 	 * Mock a submission of the course options metabox by the current user.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param array $vars Submitted fields.
 	 * @return void
@@ -694,7 +694,7 @@ class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 	/**
 	 * Test that saves of a course without an authorized course options form keep its forum list.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

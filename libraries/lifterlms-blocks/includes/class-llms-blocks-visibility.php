@@ -24,7 +24,7 @@ class LLMS_Blocks_Visibility {
 	 *
 	 * A `null` entry marks an excerpt that must not be rebuilt.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @var array<WP_Post|null>
 	 */
@@ -35,7 +35,7 @@ class LLMS_Blocks_Visibility {
 	 *
 	 * @since 1.0.0
 	 * @since 1.6.0 Adjusted priority of `render_block` filter to 20.
-	 * @since [version] Apply block visibility to automatically generated excerpts.
+	 * @since 11.1.3 Apply block visibility to automatically generated excerpts.
 	 *
 	 * @return void
 	 */
@@ -49,7 +49,7 @@ class LLMS_Blocks_Visibility {
 	/**
 	 * Remember the post whose excerpt is being retrieved.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string           $excerpt The post excerpt.
 	 * @param WP_Post|int|null $post    The post object.
@@ -64,7 +64,7 @@ class LLMS_Blocks_Visibility {
 	/**
 	 * Forget the post whose excerpt was retrieved.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $excerpt The post excerpt.
 	 * @return string The unmodified excerpt.
@@ -80,7 +80,7 @@ class LLMS_Blocks_Visibility {
 	 * When WordPress generates an excerpt it renders the inner blocks of group and columns blocks
 	 * on their own, so the `render_block` filter never sees visibility settings on those wrappers.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $text        The trimmed excerpt.
 	 * @param string $raw_excerpt The excerpt before it was trimmed, empty when it was generated from the content.
@@ -108,7 +108,7 @@ class LLMS_Blocks_Visibility {
 	/**
 	 * Remove blocks hidden from the current user, at any depth.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param array[] $blocks Parsed blocks.
 	 * @return array[]

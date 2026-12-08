@@ -356,7 +356,7 @@ class LLMS_AJAX_Handler {
 	/**
 	 * Determines whether the current user is allowed to view a user's identity in the instructors metabox.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param int $user_id WP_User ID of the instructor.
 	 * @return bool

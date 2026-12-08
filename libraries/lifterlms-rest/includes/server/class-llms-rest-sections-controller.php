@@ -650,7 +650,7 @@ class LLMS_REST_Sections_Controller extends LLMS_REST_Posts_Controller {
 	 * capabilities alone do not tell who may manage a section: the user must also
 	 * be able to edit the section's course.
 	 *
-	 * @since [version]
+	 * @since 1.1.7
 	 *
 	 * @param LLMS_Section $object Optional. The section. Default null.
 	 * @return bool Whether the section can be edited.
@@ -665,7 +665,7 @@ class LLMS_REST_Sections_Controller extends LLMS_REST_Posts_Controller {
 	/**
 	 * Checks if a section can be deleted.
 	 *
-	 * @since [version]
+	 * @since 1.1.7
 	 *
 	 * @param LLMS_Section $object The section.
 	 * @return bool Whether the section can be deleted.
@@ -677,7 +677,7 @@ class LLMS_REST_Sections_Controller extends LLMS_REST_Posts_Controller {
 	/**
 	 * Determine if the current user's role grants editing every section.
 	 *
-	 * @since [version]
+	 * @since 1.1.7
 	 *
 	 * @return bool
 	 */
@@ -688,7 +688,7 @@ class LLMS_REST_Sections_Controller extends LLMS_REST_Posts_Controller {
 	/**
 	 * Determine if the current user can edit the course a section belongs to.
 	 *
-	 * @since [version]
+	 * @since 1.1.7
 	 *
 	 * @param LLMS_Section $section The section.
 	 * @return bool

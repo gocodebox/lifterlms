@@ -717,7 +717,7 @@ class LLMS_Blocks_Test_Visibility extends LLMS_Blocks_Unit_Test_Case {
 	/**
 	 * Test that the "any" enrollment settings ignore enrollments that were cancelled or expired.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -764,7 +764,7 @@ class LLMS_Blocks_Test_Visibility extends LLMS_Blocks_Unit_Test_Case {
 	/**
 	 * Test that automatically generated excerpts apply visibility settings of group and columns blocks.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -813,7 +813,7 @@ class LLMS_Blocks_Test_Visibility extends LLMS_Blocks_Unit_Test_Case {
 	/**
 	 * Test that hidden blocks stay hidden in post content returned by REST routes other than the block renderer.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled

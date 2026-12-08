@@ -10,8 +10,8 @@
  * @since 7.0.0 Use {@see LLMS_Order::get_switch_source_action()} to determine the switch source action input value.
  * @since 7.5.0 Pass the `LLMS_Order` instance to the form-gateways template.
  * @since 11.1.0 Display the form when the order's access plan has been deleted.
- * @since [version] Show a pending order's initial price as the amount due now.
- * @version [version]
+ * @since 11.1.3 Show a pending order's initial price as the amount due now.
+ * @version 11.1.3
  *
  * @var string     $confirm The ID of the payment gateway when confirming a switch.
  * @var LLMS_Order $order   The order object.

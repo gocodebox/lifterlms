@@ -1281,7 +1281,7 @@ class LLMS_Test_Controller_Checkout extends LLMS_UnitTestCase {
 	/**
 	 * Test switch_payment_source() refuses a logged-out request for an order with no user.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

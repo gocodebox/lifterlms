@@ -337,7 +337,7 @@ class LLMS_Test_View_Manager extends LLMS_UnitTestCase {
 	/**
 	 * Test enable_open_reg() only previews the registration form for a verified visitor view.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

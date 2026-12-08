@@ -218,7 +218,7 @@ class LLMS_Blocks_Assets {
 	 * WordPress 7.2 reads the template from the block type settings and deprecates the prop.
 	 * Earlier versions only read the prop.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return bool
 	 */

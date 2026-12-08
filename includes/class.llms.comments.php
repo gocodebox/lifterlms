@@ -147,7 +147,7 @@ class LLMS_Comments {
 	/**
 	 * Exclude comments on post types that are never output in feeds, such as lessons, from comment feeds.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $where SQL where clause.
 	 * @return string
@@ -172,7 +172,7 @@ class LLMS_Comments {
 	 * loaded comment. Feeds are commonly cached for everyone, so the restriction is evaluated as it applies to a
 	 * logged out visitor, whoever is logged in.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -198,7 +198,7 @@ class LLMS_Comments {
 	/**
 	 * Hide the content and author of a comment in REST responses when the current user cannot access the commented post.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param WP_REST_Response $response The response object.
 	 * @param WP_Comment       $comment  The comment object.
@@ -228,7 +228,7 @@ class LLMS_Comments {
 	/**
 	 * Determines whether a post is restricted by a membership, or by the sitewide membership, for a user.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param int $post_id WP_Post ID.
 	 * @param int $user_id WP_User ID, or `0` for a logged out visitor.

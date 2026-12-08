@@ -183,7 +183,7 @@ class LLMS_REST_Students_Controller extends LLMS_REST_Users_Controller {
 	 *
 	 * @since 1.0.0-beta.1
 	 * @since 1.0.0-beta.26 Don't autoload current user if a falsy user id is supplied.
-	 * @since [version] On multisite, only return members of the current site.
+	 * @since 1.1.7 On multisite, only return members of the current site.
 	 *
 	 * @param int $id Object ID.
 	 * @return LLMS_Student|WP_Error

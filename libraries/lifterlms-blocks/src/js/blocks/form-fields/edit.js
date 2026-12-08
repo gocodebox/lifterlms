@@ -35,7 +35,7 @@ import { store as fieldsStore } from '../../data/fields';
  * WordPress 7.2+ reads the template from there; a template computed from the block
  * (confirm group) only applies to an empty group, so its empty-group result is used.
  *
- * @since [version]
+ * @since 11.1.3
  */
 addFilter(
 	'blocks.registerBlockType',

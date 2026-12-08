@@ -639,7 +639,7 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	/**
 	 * Create a membership-restricted post and an unrestricted post for listing tests.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return int[] Array with the membership ID, the restricted post ID, and the public post ID.
 	 */
@@ -675,7 +675,7 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	/**
 	 * Test the enclosures of membership-restricted posts are not output in feeds, whoever is viewing.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -716,7 +716,7 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	/**
 	 * Test membership-restricted posts are left out of a Latest Posts block showing post content.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -767,7 +767,7 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	/**
 	 * Test a Latest Posts block nested in the content shown by another one, and a Latest Posts block in excerpt mode.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

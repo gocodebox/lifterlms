@@ -7,14 +7,14 @@
  * @group templates
  * @group checkout
  *
- * @since [version]
+ * @since 11.1.3
  */
 class LLMS_Test_Template_Checkout_Form_Switch_Source extends LLMS_UnitTestCase {
 
 	/**
 	 * Renders the template for a recurring order with a paid trial and returns the "Due Now" amount it shows.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $status Order status.
 	 * @return string
@@ -52,7 +52,7 @@ class LLMS_Test_Template_Checkout_Form_Switch_Source extends LLMS_UnitTestCase {
 	/**
 	 * A pending order shows its initial (trial) price as due now; an on-hold order shows its recurring total.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

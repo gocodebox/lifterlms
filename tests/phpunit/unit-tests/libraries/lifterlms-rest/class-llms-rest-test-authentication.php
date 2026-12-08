@@ -403,7 +403,7 @@ class LLMS_REST_Test_Authentication extends LLMS_REST_Unit_Test_Case_Base {
 	/**
 	 * Test check_permissions() keeps keys created or updated with a key within that key's permissions.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

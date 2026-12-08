@@ -441,7 +441,7 @@ class LLMS_Test_LLMS_Question extends LLMS_PostModelUnitTestCase {
 	/**
 	 * Test grade() ignores letter case in non-Latin scripts when grading isn't case-sensitive.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

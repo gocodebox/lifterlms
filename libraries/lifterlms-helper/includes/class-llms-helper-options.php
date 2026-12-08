@@ -136,7 +136,7 @@ class LLMS_Helper_Options {
 	/**
 	 * Retrieve records of license keys that were removed because LifterLMS.com reported them as no longer valid.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return array[] {
 	 *     Array of lapsed license records, keyed by the obfuscated license key.
@@ -154,7 +154,7 @@ class LLMS_Helper_Options {
 	/**
 	 * Update the records of lapsed license keys.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param array[] $keys Lapsed license records, see {@see LLMS_Helper_Options::get_lapsed_license_keys()}.
 	 * @return boolean True if option value has changed, false if not or if update failed.

@@ -1,7 +1,7 @@
 /**
  * Notices for paid add-ons that are not covered by a license key.
  *
- * @since [version]
+ * @since 11.1.3
  */
 
 import { execFileSync } from 'child_process';

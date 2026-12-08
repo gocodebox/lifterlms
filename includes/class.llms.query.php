@@ -273,7 +273,7 @@ class LLMS_Query {
 	 * posts only find membership-restricted posts of the memberships they are enrolled in, or
 	 * whose title matches the search.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string   $search Search SQL for the WHERE clause.
 	 * @param WP_Query $query  Query object.
@@ -357,7 +357,7 @@ class LLMS_Query {
 	 * while its content and excerpt may not. Searches with excluded terms (such as `-word`)
 	 * return an empty string, since the search clause of the query also excludes on the content.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param WP_Query $query Query object.
 	 * @return string

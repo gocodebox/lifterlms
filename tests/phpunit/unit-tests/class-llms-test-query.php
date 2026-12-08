@@ -588,7 +588,7 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 	/**
 	 * Test that searches do not match restricted content for users who cannot read it.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

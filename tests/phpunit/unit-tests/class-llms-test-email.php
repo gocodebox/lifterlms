@@ -6,14 +6,14 @@
  *
  * @group emails
  *
- * @since [version]
+ * @since 11.1.3
  */
 class LLMS_Test_Email extends LLMS_UnitTestCase {
 
 	/**
 	 * Register a shortcode that marks where it ran.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -32,7 +32,7 @@ class LLMS_Test_Email extends LLMS_UnitTestCase {
 	/**
 	 * Remove the probe shortcode.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -46,7 +46,7 @@ class LLMS_Test_Email extends LLMS_UnitTestCase {
 	/**
 	 * Shortcodes in a student's name are not run when the name is merged into a notification email.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -86,7 +86,7 @@ class LLMS_Test_Email extends LLMS_UnitTestCase {
 	/**
 	 * Shortcodes in merge data are not run, while shortcodes written in the template still are.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

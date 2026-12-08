@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * @since 3.29.0
  * @since 7.0.0 Updated to utilize llms_can_gateway_be_used_for_plan_or_order().
- * @since [version] Added the `$coupon_id` parameter. The disabled manual gateway can only be used when no payment is required.
+ * @since 11.1.3 Added the `$coupon_id` parameter. The disabled manual gateway can only be used when no payment is required.
  *
  * @param string           $gateway_id LLMS_Payment_Gateway ID.
  * @param LLMS_Access_Plan $plan       The access plan.

@@ -1,3 +1,0 @@
-significance: patch
-type: performance
-entry: Improved the loading speed of the Revenue column on the Subscriptions screen on sites with many orders.

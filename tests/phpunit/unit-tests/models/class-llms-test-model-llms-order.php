@@ -1147,7 +1147,7 @@ class LLMS_Test_LLMS_Order extends LLMS_PostModelUnitTestCase {
 	/**
 	 * Test prime_transaction_totals() loads the same revenue get_revenue() computes per order, with one query.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

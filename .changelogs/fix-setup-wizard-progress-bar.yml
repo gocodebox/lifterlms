@@ -1,3 +1,0 @@
-significance: patch
-type: fixed
-entry: "The setup wizard progress bar no longer extends past the current step."

@@ -157,7 +157,7 @@ class LLMS_Test_DB_Upgrader extends LLMS_UnitTestCase {
 	/**
 	 * Test enqueue_updates() doesn't queue updates that are already waiting in the queue.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

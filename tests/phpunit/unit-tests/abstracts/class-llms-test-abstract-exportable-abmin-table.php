@@ -203,7 +203,7 @@ class LLMS_Test_Abstract_Exportable_Admin_Table extends LLMS_UnitTestCase {
 	 * Tests {@see LLMS_Admin_Table::get_post_link} for a post the current user cannot edit,
 	 * like an instructor viewing an order linked from their course's Students table.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 */
 	public function test_get_post_link_uneditable_post() {
 

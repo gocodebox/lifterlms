@@ -221,7 +221,7 @@ class LLMS_REST_Authentication {
 	 * A `read_write` key may set any permissions on a key it creates or updates. Any other key
 	 * may only set the permissions it has itself.
 	 *
-	 * @since [version]
+	 * @since 1.1.7
 	 *
 	 * @param WP_REST_Request $request Request used to generate the response.
 	 * @return bool

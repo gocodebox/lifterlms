@@ -246,7 +246,7 @@ class LLMS_Helper_Keys {
 	 * The record holds the obfuscated key. It also holds the key itself and its update key when the
 	 * key is to be checked again, so that it can be restored once LifterLMS.com reports it as valid.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $key     License key.
 	 * @param bool   $recheck Whether {@see LLMS_Helper_Keys::check_keys()} keeps checking the key and restores it when it is valid again.
@@ -294,7 +294,7 @@ class LLMS_Helper_Keys {
 	/**
 	 * Add the admin notice telling that a license key is no longer valid and was deactivated.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $key     License key.
 	 * @param bool   $recheck Whether the key is checked again and restored when it is valid again.
@@ -323,7 +323,7 @@ class LLMS_Helper_Keys {
 	/**
 	 * Delete the admin notice telling that a license key is no longer valid and was deactivated.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $key License key.
 	 * @return void
@@ -346,7 +346,7 @@ class LLMS_Helper_Keys {
 	 * day. After that it is checked every week, so that sites whose license is not renewed do not
 	 * keep sending a request a day.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param array[] $lapsed Lapsed license keys to check, see {@see LLMS_Helper_Keys::get_lapsed_keys_to_check()}.
 	 * @return int Interval in seconds.
@@ -358,7 +358,7 @@ class LLMS_Helper_Keys {
 		 *
 		 * After that, the key is checked every week, like the saved license keys.
 		 *
-		 * @since [version]
+		 * @since 11.1.3
 		 *
 		 * @param int $period Period in seconds.
 		 */
@@ -382,7 +382,7 @@ class LLMS_Helper_Keys {
 	/**
 	 * Retrieve the lapsed license keys that can become valid again.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return array[] Lapsed license records, see {@see LLMS_Helper_Options::get_lapsed_license_keys()}, keyed by the license key.
 	 */
@@ -401,7 +401,7 @@ class LLMS_Helper_Keys {
 	/**
 	 * Save a lapsed license key that LifterLMS.com reports as valid again and forget that it lapsed.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $key      License key.
 	 * @param array  $key_data Details of the key's activation from the api call.
@@ -428,7 +428,7 @@ class LLMS_Helper_Keys {
 	/**
 	 * Save a single license key.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param array $activation_data Array of activation details from an api call.
 	 * @return boolean True if option value has changed, false if not or if update failed.
@@ -452,7 +452,7 @@ class LLMS_Helper_Keys {
 	 *
 	 * The record that the key lapsed is kept, without the key.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $key License key.
 	 * @return void

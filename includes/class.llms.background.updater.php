@@ -199,7 +199,7 @@ class LLMS_Background_Updater extends WP_Background_Process {
 	/**
 	 * Retrieve the callbacks waiting in all saved batches of the queue, in the order they will run.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return array
 	 */

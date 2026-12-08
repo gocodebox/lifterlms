@@ -1,3 +1,0 @@
-significance: patch
-type: fixed
-entry: "Fixed a PHP deprecation notice on PHP 8.1+ when an instructor views a course's Students table that links an order they cannot edit."

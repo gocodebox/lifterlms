@@ -1,7 +1,7 @@
 /**
  * Access plan fields when the Access Plans meta box is moved to the sidebar.
  *
- * @since [version]
+ * @since 11.1.3
  */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';

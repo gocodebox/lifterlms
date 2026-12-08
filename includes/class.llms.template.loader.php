@@ -26,7 +26,7 @@ class LLMS_Template_Loader {
 	/**
 	 * Whether each Latest Posts block being rendered leaves restricted posts out, innermost last.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @var bool[]
 	 */
@@ -1187,7 +1187,7 @@ class LLMS_Template_Loader {
 	 * renderer used by the editor) its excerpts are not filtered either, see `is_rest_item_content()`.
 	 * In both cases the posts the current user cannot access are removed from the block's query.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param array $parsed_block The block being rendered, as from `parse_blocks()`.
 	 * @return array
@@ -1214,7 +1214,7 @@ class LLMS_Template_Loader {
 	/**
 	 * Stop leaving restricted posts out once a Latest Posts block has rendered.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $block_content The rendered block.
 	 * @return string
@@ -1233,7 +1233,7 @@ class LLMS_Template_Loader {
 	/**
 	 * Remove the posts that are restricted for the current user from a list of queried posts.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param WP_Post[] $posts Array of post objects.
 	 * @return WP_Post[]
@@ -1305,7 +1305,7 @@ class LLMS_Template_Loader {
 	 * and outputs them with each feed item, so they are restricted like the content itself: as an
 	 * anonymous visitor would see it, whoever is logged in.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $html_link_tag The enclosure tag of the current feed item.
 	 * @return string

@@ -6,7 +6,7 @@
  * InnerBlocks `template` prop, so the editor must not log that deprecation while new
  * groups still get their fields and saved groups keep theirs.
  *
- * @since [version]
+ * @since 11.1.3
  */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';

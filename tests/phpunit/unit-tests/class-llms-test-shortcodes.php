@@ -231,7 +231,7 @@ class LLMS_Test_Shortcodes extends LLMS_UnitTestCase {
 	/**
 	 * Test that post ID shortcodes output nothing for posts of another type or posts the current user cannot view.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -352,7 +352,7 @@ class LLMS_Test_Shortcodes extends LLMS_UnitTestCase {
 	/**
 	 * Test that the course info shortcode outputs the course content only to users who can access the course.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

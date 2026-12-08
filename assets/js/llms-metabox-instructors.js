@@ -66,7 +66,7 @@
 		/**
 		 * Show changes made in the editor's Author control in the Instructors tab
 		 *
-		 * @since [version]
+		 * @since 11.1.3
 		 *
 		 * @return {void}
 		 */
@@ -111,7 +111,7 @@
 		 *
 		 * Rows are only changed on screen: like the Author control, they are saved with the post.
 		 *
-		 * @since [version]
+		 * @since 11.1.3
 		 *
 		 * @param {number|string} author_id WP_User ID of the new author.
 		 * @param {string}        [name]    Display name of the new author, if known.
@@ -157,7 +157,7 @@
 		/**
 		 * Show a name for an instructor added from the Author control
 		 *
-		 * @since [version]
+		 * @since 11.1.3
 		 *
 		 * @param {number|string} author_id WP_User ID of the instructor.
 		 * @param {string}        name      Display name of the instructor.

@@ -6,7 +6,7 @@
  *
  * @group license_notices
  *
- * @since [version]
+ * @since 11.1.3
  */
 class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 
@@ -27,7 +27,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * Set up the test.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -48,7 +48,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * Tear down the test.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -66,7 +66,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * Make WordPress report plugins as installed and active.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string[] $active    Plugin files, relative to the plugins directory, to report as installed and active.
 	 * @param string[] $installed Plugin files to report as installed and inactive.
@@ -83,7 +83,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * Save a license key covering the Stripe add-on.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -103,7 +103,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * Run the license check with a mocked response from the LifterLMS.com license status endpoint.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param array $data  The `data` of the response: `keys`, an array of activation details keyed by license key, and `errors`.
 	 * @param bool  $force Whether to check regardless of when the keys were last checked.
@@ -147,7 +147,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * Run the license check with LifterLMS.com reporting the saved key as inactive.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -160,7 +160,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * Retrieve what LifterLMS.com reports for the key once it is active again.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return array
 	 */
@@ -179,7 +179,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * Move the recorded lapse of the license keys into the past.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param int $seconds Number of seconds.
 	 * @return void
@@ -197,7 +197,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * A key reported as inactive by LifterLMS.com is removed and remembered, a manually removed key is not.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -243,7 +243,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * A lapsed key is checked again and restored once LifterLMS.com reports it as active.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -287,7 +287,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * One key becoming active again does not end the checks of another lapsed key.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -343,7 +343,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * A key that LifterLMS.com cannot locate for the site cannot become active again and is not checked again.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -377,7 +377,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * Keys are checked once a week, and once a day during the week after a key lapsed.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -431,7 +431,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * A site without a saved license key and without a lapsed key to check sends no license check request.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -456,7 +456,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * Only active add-ons that require a license and are not covered by a saved key are unlicensed.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -495,7 +495,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * A theme add-on is in use when a child theme of it is the active theme.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -519,7 +519,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * No notice is added on a site without paid add-ons, whatever its license status.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -546,7 +546,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	 *
 	 * The notice is removed once the add-on is licensed.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -572,7 +572,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * A site whose license lapsed sees the lapsed license notice once the license has been lapsed for 8 days.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -616,7 +616,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * License notices are output on LifterLMS screens and the screens where plugins are managed only.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -656,7 +656,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * The license status, notices, Plugins screen rows, and feed tests never send a request to LifterLMS.com.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -709,7 +709,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	 *
 	 * The message replaces the one the upgrader adds to the "update available" row of the add-on.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -778,7 +778,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * The banner notifications feed can keep a banner for free sites away from sites that run unlicensed paid add-ons.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -809,7 +809,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * The banner notifications feed can target sites by license status.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

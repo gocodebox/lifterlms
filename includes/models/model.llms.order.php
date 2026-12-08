@@ -110,7 +110,7 @@ class LLMS_Order extends LLMS_Post_Model {
 	/**
 	 * Transaction totals cached for the current request, keyed by order ID, then total type.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @var array
 	 */
@@ -1128,7 +1128,7 @@ class LLMS_Order extends LLMS_Post_Model {
 	 * it would compute order by order, so a list of orders can show revenue without two
 	 * queries per order. Orders already in the cache are skipped.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param int[] $order_ids WP_Post IDs of the orders.
 	 * @return void

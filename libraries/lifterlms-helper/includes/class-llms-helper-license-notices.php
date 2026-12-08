@@ -4,7 +4,7 @@
  *
  * @package LifterLMS_Helper/Classes
  *
- * @since [version]
+ * @since 11.1.3
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * Shows one dismissible notice while the site runs add-ons that require a license and are not covered
  * by a license key. The notice removes itself as soon as every active add-on is licensed.
  *
- * @since [version]
+ * @since 11.1.3
  */
 class LLMS_Helper_License_Notices {
 
@@ -43,7 +43,7 @@ class LLMS_Helper_License_Notices {
 	/**
 	 * Constructor
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -67,7 +67,7 @@ class LLMS_Helper_License_Notices {
 	 * The message takes the place of the one the upgrader adds to the row of an unlicensed add-on
 	 * that has an update available, see {@see LLMS_Helper_Upgrader::in_plugin_update_message()}.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */
@@ -97,7 +97,7 @@ class LLMS_Helper_License_Notices {
 	/**
 	 * Output the message shown under an add-on without a license on the Plugins screen.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $plugin_file Path to the plugin file, relative to the plugins directory.
 	 * @return void
@@ -142,7 +142,7 @@ class LLMS_Helper_License_Notices {
 	/**
 	 * Banner notifications feed test: whether the site's license status is one of the requested statuses.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param bool            $value    The current test value.
 	 * @param string|string[] $statuses License status or statuses to match, see {@see llms_helper_get_license_status()}.
@@ -157,7 +157,7 @@ class LLMS_Helper_License_Notices {
 	 *
 	 * These sites see a license notice, so the feed can keep upgrade banners away from them.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param bool $value    The current test value.
 	 * @param bool $expected Whether the site is expected to run unlicensed add-ons.
@@ -170,7 +170,7 @@ class LLMS_Helper_License_Notices {
 	/**
 	 * Retrieve the URL of the LifterLMS.com pricing page.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string $content Value of the `utm_content` query arg.
 	 * @param string $medium  Value of the `utm_medium` query arg.
@@ -192,7 +192,7 @@ class LLMS_Helper_License_Notices {
 	/**
 	 * Retrieve the HTML of a notice.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param string               $notice_id ID of the notice, either `self::NOTICE_LAPSED` or `self::NOTICE_MISSING`.
 	 * @param LLMS_Helper_Add_On[] $add_ons   The unlicensed add-ons.
@@ -247,7 +247,7 @@ class LLMS_Helper_License_Notices {
 	/**
 	 * Determine which notice applies to the site.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param LLMS_Helper_Add_On[] $add_ons The unlicensed add-ons.
 	 * @return string ID of the notice or an empty string when no notice applies.
@@ -269,7 +269,7 @@ class LLMS_Helper_License_Notices {
 				 * time for a failed renewal payment to be retried, and for the daily checks of the week after
 				 * the lapse to restore the key, see {@see LLMS_Helper_Keys::check_keys()}.
 				 *
-				 * @since [version]
+				 * @since 11.1.3
 				 *
 				 * @param int $delay Delay in seconds.
 				 */
@@ -283,7 +283,7 @@ class LLMS_Helper_License_Notices {
 		/**
 		 * Filters which license notice is shown on the site.
 		 *
-		 * @since [version]
+		 * @since 11.1.3
 		 *
 		 * @param string               $notice_id ID of the notice: `license-lapsed`, `license-missing`, or an empty string to show no notice.
 		 * @param LLMS_Helper_Add_On[] $add_ons   The active add-ons that require a license and are not covered by a license key.
@@ -294,7 +294,7 @@ class LLMS_Helper_License_Notices {
 	/**
 	 * Show the license notices on the screens where licenses and updates are managed and on LifterLMS screens only.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @param bool   $visible   Whether the notice is output on the current screen.
 	 * @param string $notice_id ID of the notice.
@@ -327,7 +327,7 @@ class LLMS_Helper_License_Notices {
 	/**
 	 * Add the notice that applies to the site and remove the ones that do not.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

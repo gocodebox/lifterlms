@@ -202,7 +202,7 @@ class LLMS_Test_Comments extends LLMS_Unit_Test_Case {
 	/**
 	 * Comments on lessons and membership restricted posts are hidden from comment feeds and REST responses.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

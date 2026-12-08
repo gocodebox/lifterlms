@@ -150,7 +150,7 @@ class LLMS_Test_User_Permissions extends LLMS_UnitTestCase {
 	/**
 	 * An instructor does not manage an assistant because their user ID equals a key of the assistant's parent list.
 	 *
-	 * @since [version]
+	 * @since 11.1.3
 	 *
 	 * @return void
 	 */

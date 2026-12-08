@@ -58,7 +58,7 @@ function llms_helper_get_available_add_ons( $installable_only = true ) {
 /**
  * Retrieve the license status of the site.
  *
- * @since [version]
+ * @since 11.1.3
  *
  * @return string One of:
  *                `active`: at least one license key is saved on the site.
@@ -81,7 +81,7 @@ function llms_helper_get_license_status() {
  * page load, also on sites that have no license key. The list is requested and cached for a day by the
  * code that needs it, such as the upgrader on admin requests, see {@see llms_get_add_ons()}.
  *
- * @since [version]
+ * @since 11.1.3
  *
  * @param bool $active_only If `true`, only includes active add-ons. If `false`, also includes add-ons that are installed and inactive.
  * @return LLMS_Helper_Add_On[] Array of add-ons. An empty array when the list of add-ons is not cached.
