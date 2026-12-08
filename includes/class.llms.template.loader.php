@@ -24,6 +24,15 @@ defined( 'ABSPATH' ) || exit;
 class LLMS_Template_Loader {
 
 	/**
+	 * Whether each Latest Posts block being rendered leaves restricted posts out, innermost last.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @var bool[]
+	 */
+	private $latest_posts_stack = array();
+
+	/**
 	 * WP_Post ID and restriction message of the restricted queried post of a singular request.
 	 *
 	 * @since 11.1.2
@@ -84,6 +93,10 @@ class LLMS_Template_Loader {
 
 		// Posts listed on search results, archives, and in query loops are not covered by the single template.
 		add_action( 'template_redirect', array( $this, 'maybe_prepare_listed_content_restriction' ) );
+
+		// The Latest Posts block reads the stored content of each post without applying `the_content`.
+		add_filter( 'render_block_data', array( $this, 'maybe_start_latest_posts_restriction' ) );
+		add_filter( 'render_block_core/latest-posts', array( $this, 'end_latest_posts_restriction' ) );
 
 		// Restriction actions for each kind of restriction.
 		$reasons = apply_filters(
@@ -1167,6 +1180,81 @@ class LLMS_Template_Loader {
 	}
 
 	/**
+	 * Leave restricted posts out of a Latest Posts block that outputs post content.
+	 *
+	 * In its full post mode the block reads the stored content of each post without applying
+	 * `the_content`, so the listing filters cannot replace it. In a REST request (such as the block
+	 * renderer used by the editor) its excerpts are not filtered either, see `is_rest_item_content()`.
+	 * In both cases the posts the current user cannot access are removed from the block's query.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param array $parsed_block The block being rendered, as from `parse_blocks()`.
+	 * @return array
+	 */
+	public function maybe_start_latest_posts_restriction( $parsed_block ) {
+
+		if ( ! is_array( $parsed_block ) || 'core/latest-posts' !== ( $parsed_block['blockName'] ?? '' ) ) {
+			return $parsed_block;
+		}
+
+		$attrs  = isset( $parsed_block['attrs'] ) && is_array( $parsed_block['attrs'] ) ? $parsed_block['attrs'] : array();
+		$active = ! empty( $attrs['displayPostContent'] )
+			&& ( llms_is_rest() || 'full_post' === ( $attrs['displayPostContentRadio'] ?? '' ) );
+
+		$this->latest_posts_stack[] = $active;
+
+		if ( $active ) {
+			add_filter( 'the_posts', array( $this, 'exclude_restricted_listed_posts' ), 9999 );
+		}
+
+		return $parsed_block;
+	}
+
+	/**
+	 * Stop leaving restricted posts out once a Latest Posts block has rendered.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param string $block_content The rendered block.
+	 * @return string
+	 */
+	public function end_latest_posts_restriction( $block_content ) {
+
+		array_pop( $this->latest_posts_stack );
+
+		if ( ! in_array( true, $this->latest_posts_stack, true ) ) {
+			remove_filter( 'the_posts', array( $this, 'exclude_restricted_listed_posts' ), 9999 );
+		}
+
+		return $block_content;
+	}
+
+	/**
+	 * Remove the posts that are restricted for the current user from a list of queried posts.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param WP_Post[] $posts Array of post objects.
+	 * @return WP_Post[]
+	 */
+	public function exclude_restricted_listed_posts( $posts ) {
+
+		if ( ! is_array( $posts ) ) {
+			return $posts;
+		}
+
+		return array_values(
+			array_filter(
+				$posts,
+				function ( $post ) {
+					return ! ( $post instanceof WP_Post ) || ! $this->get_listed_post_restriction( $post->ID );
+				}
+			)
+		);
+	}
+
+	/**
 	 * Format the message to display in place of a restricted listed post's content or excerpt.
 	 *
 	 * The listing filter runs after `the_content` has run `wpautop()` and `do_shortcode()`, so they
@@ -1204,6 +1292,39 @@ class LLMS_Template_Loader {
 
 		add_filter( 'the_content_feed', array( $this, 'maybe_restrict_feed_content' ), 9999 );
 		add_filter( 'the_excerpt_rss', array( $this, 'maybe_restrict_feed_content' ), 9999 );
+
+		// Enclosures are taken from the media links in the post content.
+		add_filter( 'rss_enclosure', array( $this, 'maybe_restrict_feed_enclosure' ), 9999 );
+		add_filter( 'atom_enclosure', array( $this, 'maybe_restrict_feed_enclosure' ), 9999 );
+	}
+
+	/**
+	 * Remove the enclosure of a feed item whose content is restricted.
+	 *
+	 * WordPress stores the audio and video links found in a post's content as `enclosure` post meta
+	 * and outputs them with each feed item, so they are restricted like the content itself: as an
+	 * anonymous visitor would see it, whoever is logged in.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param string $html_link_tag The enclosure tag of the current feed item.
+	 * @return string
+	 */
+	public function maybe_restrict_feed_enclosure( $html_link_tag ) {
+
+		$post_id = get_the_ID();
+
+		if ( ! $post_id ) {
+			return $html_link_tag;
+		}
+
+		if ( in_array( get_post_type( $post_id ), LLMS_Query::get_feed_excluded_post_types(), true ) ) {
+			return '';
+		}
+
+		$page_restricted = $this->get_feed_restriction( $post_id );
+
+		return empty( $page_restricted['is_restricted'] ) ? $html_link_tag : '';
 	}
 
 	/**

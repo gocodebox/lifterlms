@@ -1520,4 +1520,98 @@ class LLMS_REST_Test_Access_Plans extends LLMS_REST_Unit_Test_Case_Posts {
 
 	}
 
+
+	/**
+	 * Users who cannot edit an access plan's course cannot read its hidden plans, update or delete its plans.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_editor_cannot_manage_plans_of_course_they_cannot_edit() {
+
+		$course = $this->factory->course->create_and_get( array( 'sections' => 0 ) );
+
+		$paid = new LLMS_Access_Plan( 'new', 'Paid plan' );
+		$paid->set( 'product_id', $course->get( 'id' ) );
+		$paid->set( 'price', 99 );
+
+		$hidden = new LLMS_Access_Plan( 'new', 'Hidden plan' );
+		$hidden->set( 'product_id', $course->get( 'id' ) );
+		$hidden->set_visibility( 'hidden' );
+
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertFalse( current_user_can( 'edit_course', $course->get( 'id' ) ) );
+
+		$res = $this->perform_mock_request( 'POST', $this->route . '/' . $paid->get( 'id' ), array( 'price' => 0 ) );
+		$this->assertResponseStatusEquals( 403, $res );
+		$this->assertEquals( 99, ( new LLMS_Access_Plan( $paid->get( 'id' ) ) )->get( 'price' ) );
+
+		$res = $this->perform_mock_request( 'GET', $this->route . '/' . $hidden->get( 'id' ) );
+		$this->assertResponseStatusEquals( 403, $res );
+
+		$res = $this->perform_mock_request( 'GET', $this->route, array(), array( 'post_id' => $course->get( 'id' ) ) );
+		$this->assertEquals( array( $paid->get( 'id' ) ), wp_list_pluck( $res->get_data(), 'id' ) );
+
+		$res = $this->perform_mock_request( 'DELETE', $this->route . '/' . $hidden->get( 'id' ) );
+		$this->assertResponseStatusEquals( 403, $res );
+		$this->assertEquals( 'llms_access_plan', get_post_type( $hidden->get( 'id' ) ) );
+
+		// An LMS manager still can.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'lms_manager' ) ) );
+		$res = $this->perform_mock_request( 'POST', $this->route . '/' . $paid->get( 'id' ), array( 'price' => 50 ) );
+		$this->assertResponseStatusEquals( 200, $res );
+		$res = $this->perform_mock_request( 'DELETE', $this->route . '/' . $hidden->get( 'id' ) );
+		$this->assertResponseStatusEquals( 204, $res );
+
+	}
+
+	/**
+	 * Instructors can still read, update and delete the plans of their own course, but not those of another instructor's course.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_instructor_can_manage_plans_of_own_course() {
+
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$other      = $this->factory->user->create( array( 'role' => 'instructor' ) );
+
+		$plans = array();
+		foreach ( array( $instructor, $other ) as $user_id ) {
+			$course = $this->factory->course->create_and_get( array( 'sections' => 0 ) );
+			$course->instructors()->set_instructors( array( array( 'id' => $user_id ) ) );
+
+			$plan = new LLMS_Access_Plan( 'new', 'Plan' );
+			$plan->set( 'product_id', $course->get( 'id' ) );
+			$plan->set( 'price', 99 );
+			$plan->set_visibility( 'hidden' );
+			$plans[ $user_id ] = $plan->get( 'id' );
+		}
+
+		wp_set_current_user( $instructor );
+
+		// Own course.
+		$res = $this->perform_mock_request( 'POST', $this->route . '/' . $plans[ $instructor ], array( 'price' => 49 ) );
+		$this->assertResponseStatusEquals( 200, $res );
+		$this->assertEquals( 49, ( new LLMS_Access_Plan( $plans[ $instructor ] ) )->get( 'price' ) );
+
+		$res = $this->perform_mock_request( 'GET', $this->route . '/' . $plans[ $instructor ], array(), array( 'context' => 'edit' ) );
+		$this->assertResponseStatusEquals( 200, $res );
+
+		$res = $this->perform_mock_request( 'DELETE', $this->route . '/' . $plans[ $instructor ] );
+		$this->assertResponseStatusEquals( 204, $res );
+
+		// Another instructor's course.
+		$res = $this->perform_mock_request( 'POST', $this->route . '/' . $plans[ $other ], array( 'price' => 0 ) );
+		$this->assertResponseStatusEquals( 403, $res );
+		$this->assertEquals( 99, ( new LLMS_Access_Plan( $plans[ $other ] ) )->get( 'price' ) );
+
+		$res = $this->perform_mock_request( 'DELETE', $this->route . '/' . $plans[ $other ] );
+		$this->assertResponseStatusEquals( 403, $res );
+		$this->assertEquals( 'llms_access_plan', get_post_type( $plans[ $other ] ) );
+
+	}
+
 }

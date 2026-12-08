@@ -44,8 +44,13 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 		$this->assertFalse( llms_can_gateway_be_used_for_plan_or_order( 'fake', $plan_id ) );
 
 		// Manual not available.
+		$this->setManualGatewayStatus( 'no' );
+		$this->assertWPErrorCodeEquals( 'gateway-disabled', llms_can_gateway_be_used_for_plan( 'manual', $plan ) );
 		$this->assertWPErrorCodeEquals( 'gateway-disabled', llms_can_gateway_be_used_for_plan_or_order( 'manual', $plan, true ) );
 		$this->assertFalse( llms_can_gateway_be_used_for_plan_or_order( 'manual', $plan_id ) );
+
+		// The plan requires payment, so the manual gateway must be enabled.
+		$this->setManualGatewayStatus( 'yes' );
 
 		// Recurring plan without support.
 		$plan->set( 'frequency', 1 );
@@ -101,6 +106,67 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test that the disabled manual gateway can only be used for orders that don't require payment.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_llms_can_gateway_be_used_for_plan_disabled_manual_gateway() {
+
+		LLMS_Forms::instance()->install( true );
+		$this->setManualGatewayStatus( 'no' );
+
+		// A recurring plan with a free trial: nothing is charged at checkout but later payments are required.
+		$plan = $this->get_mock_plan( 25.99, 1, 'lifetime', false, true );
+		$plan->set( 'trial_price', 0 );
+		$this->assertTrue( $plan->requires_payment() );
+
+		$this->assertWPErrorCodeEquals( 'gateway-disabled', llms_can_gateway_be_used_for_plan( 'manual', $plan ) );
+
+		// Checkout is refused before an account is created.
+		$email = 'manual-trial@example.com';
+		$setup = llms_setup_pending_order(
+			array(
+				'plan_id'         => $plan->get( 'id' ),
+				'payment_gateway' => 'manual',
+				'customer'        => array(
+					'email_address'          => $email,
+					'email_address_confirm'  => $email,
+					'password'               => '12345678',
+					'password_confirm'       => '12345678',
+					'first_name'             => 'Test',
+					'last_name'              => 'Person',
+					'llms_billing_address_1' => '123',
+					'llms_billing_city'      => 'City',
+					'llms_billing_state'     => 'CA',
+					'llms_billing_zip'       => '91231',
+					'llms_billing_country'   => 'US',
+				),
+			)
+		);
+		$this->assertWPErrorCodeEquals( 'gateway-disabled', $setup );
+		$this->assertFalse( get_user_by( 'email', $email ) );
+
+		// A coupon that removes every payment lets the disabled manual gateway record the order.
+		$coupon = new LLMS_Coupon( 'new', 'free-everything' );
+		$coupon->set( 'discount_type', 'percent' );
+		$coupon->set( 'coupon_amount', 100 );
+		$coupon->set( 'enable_trial_discount', 'yes' );
+		$coupon->set( 'trial_amount', 100 );
+		$this->assertFalse( $plan->requires_payment( $coupon->get( 'id' ) ) );
+		$this->assertTrue( llms_can_gateway_be_used_for_plan( 'manual', $plan, $coupon->get( 'id' ) ) );
+
+		// Free plans can always use the disabled manual gateway.
+		$this->assertTrue( llms_can_gateway_be_used_for_plan( 'manual', $this->get_mock_plan( 0 ) ) );
+
+		// Once enabled, the manual gateway can be used for plans that require payment.
+		$this->setManualGatewayStatus( 'yes' );
+		$this->assertTrue( llms_can_gateway_be_used_for_plan( 'manual', $plan ) );
+
+	}
+
+	/**
 	 * Test llms_can_gateway_be_used_for_plan_or_order() for an order. 
 	 *
 	 * @since 7.0.0
@@ -109,8 +175,11 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 	 */
 	public function test_llms_can_gateway_be_used_for_plan_or_order() {
 
+		// The order's plan requires payment, so it can only be created while the manual gateway is enabled.
+		$this->setManualGatewayStatus( 'yes' );
 		$order    = $this->factory->order->create_and_get();
 		$order_id = $order->get( 'id' );
+		$this->setManualGatewayStatus( 'no' );
 
 		$gateway           = llms()->payment_gateways()->get_gateway_by_id( 'manual' );
 		$orig_supports     = $gateway->supports;
@@ -547,8 +616,13 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 		$order_data['payment_gateway'] = 'fakeway';
 		$this->setup_pending_order_fail( $order_data, 'gateway-invalid' );
 
-		// Real payment gateway.
+		// Real payment gateway, disabled.
 		$order_data['payment_gateway'] = 'manual';
+		$this->setManualGatewayStatus( 'no' );
+		$this->setup_pending_order_fail( $order_data, 'gateway-disabled' );
+
+		// Real payment gateway, enabled.
+		$this->setManualGatewayStatus( 'yes' );
 
 		// No customer data.
 		$this->setup_pending_order_fail( $order_data, 'missing-customer' );

@@ -1137,6 +1137,158 @@ class LLMS_Test_AJAX_Handler extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Saving access plans requires a course or membership and only saves access plan settings.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_llms_update_access_plans_post_fields() {
+
+		$admin = $this->factory->user->create( array( 'role' => 'administrator' ) );
+
+		// A contributor's own draft post is not a product.
+		$contributor = $this->factory->user->create( array( 'role' => 'contributor' ) );
+		$draft       = $this->factory->post->create( array( 'post_author' => $contributor, 'post_status' => 'draft' ) );
+		wp_set_current_user( $contributor );
+		$this->assertTrue( llms_current_user_can_edit_product( $draft ) );
+
+		$died = false;
+		ob_start();
+		try {
+			LLMS_AJAX_Handler::llms_update_access_plans(
+				array(
+					'post_id' => $draft,
+					'plans'   => array( array( 'title' => 'Forged page', 'type' => 'page', 'author' => $admin ) ),
+				)
+			);
+		} catch ( WPAjaxDieContinueException $e ) {
+			$died = true;
+		}
+		$this->assertTrue( $died );
+		$this->assertEmpty( get_posts( array( 'post_type' => array( 'post', 'page', 'course', 'llms_access_plan' ), 'post_status' => 'any', 'title' => 'Forged page' ) ) );
+
+		// An instructor's assistant on a course can save plans, but not choose the saved post's type, author, or status.
+		$assistant = $this->factory->user->create( array( 'role' => 'instructors_assistant' ) );
+		$course    = $this->factory->course->create( array( 'sections' => 0, 'post_author' => $admin ) );
+		llms_get_post( $course )->set_instructors( array( array( 'id' => $admin ), array( 'id' => $assistant ) ) );
+		$existing = llms_insert_access_plan( array( 'product_id' => $course, 'title' => 'Existing', 'price' => 10 ) );
+
+		wp_set_current_user( $assistant );
+		$res = LLMS_AJAX_Handler::llms_update_access_plans(
+			array(
+				'post_id' => $course,
+				'plans'   => array(
+					array( 'title' => 'New plan', 'price' => 25, 'type' => 'course', 'author' => $admin, 'status' => 'draft', 'menu_order' => 1 ),
+					array( 'id' => $existing->get( 'id' ), 'title' => 'Renamed', 'type' => 'post', 'menu_order' => 2 ),
+				),
+			)
+		);
+		$this->assertSame( array(), $res['errors'] );
+
+		$new = get_posts( array( 'post_type' => array( 'post', 'page', 'course', 'llms_access_plan' ), 'post_status' => 'any', 'title' => 'New plan' ) );
+		$this->assertCount( 1, $new );
+		$this->assertSame( 'llms_access_plan', $new[0]->post_type );
+		$this->assertSame( 'publish', $new[0]->post_status );
+		$this->assertNotEquals( $admin, $new[0]->post_author );
+		$this->assertEquals( 25, llms_get_post( $new[0] )->get( 'price' ) );
+		$this->assertEquals( $course, llms_get_post( $new[0] )->get( 'product_id' ) );
+
+		$existing = get_post( $existing->get( 'id' ) );
+		$this->assertSame( 'llms_access_plan', $existing->post_type );
+		$this->assertSame( 'Renamed', $existing->post_title );
+	}
+
+	/**
+	 * The instructors metabox store only discloses and accepts users the current user can view.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_instructors_mb_store_user_scope() {
+
+		// wp_send_json() only calls wp_die() during AJAX requests.
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', array( $this, '_wp_die_handler' ), 1 );
+
+		$admin       = $this->factory->user->create( array( 'role' => 'administrator', 'user_email' => 'admin-165@example.com' ) );
+		$instructor  = $this->factory->user->create( array( 'role' => 'instructor', 'user_email' => 'instructor-165@example.com' ) );
+		$other       = $this->factory->user->create( array( 'role' => 'instructor', 'user_email' => 'other-165@example.com' ) );
+		$foreign     = $this->factory->student->create( array( 'user_email' => 'foreign-165@example.com' ) );
+		$own_student = $this->factory->student->create( array( 'user_email' => 'own-165@example.com' ) );
+
+		$course = $this->factory->course->create( array( 'sections' => 0, 'post_author' => $instructor ) );
+		llms_get_post( $course )->set_instructors( array( array( 'id' => $instructor ) ) );
+
+		$other_course = $this->factory->course->create( array( 'sections' => 0, 'post_author' => $other ) );
+		llms_get_post( $other_course )->set_instructors( array( array( 'id' => $other ) ) );
+
+		llms_enroll_student( $foreign, $other_course );
+		llms_enroll_student( $own_student, $course );
+
+		$save = function ( $ids ) use ( $course ) {
+			return $this->do_ajax(
+				'instructors_mb_store',
+				array(
+					'store_action' => 'save',
+					'post_id'      => $course,
+					'rows'         => array_map(
+						function ( $id ) {
+							return array( '_llms_id' => $id );
+						},
+						$ids
+					),
+				)
+			);
+		};
+		$stored = function () use ( $course ) {
+			return array_map( 'absint', wp_list_pluck( llms_get_post( $course )->get_instructors(), 'id' ) );
+		};
+
+		wp_set_current_user( $instructor );
+
+		// Users the instructor can't view are neither returned nor saved, and look the same as a user that doesn't exist.
+		$res = $save( array( $instructor, $admin, $foreign, $other, 999999 ) );
+		$this->assertTrue( $res['success'] );
+		$this->assertCount( 1, $res['data'] );
+		$this->assertEquals( $instructor, $res['data'][0]['_llms_id'][0]['key'] );
+		$this->assertStringContainsString( 'instructor-165@example.com', $res['data'][0]['_llms_id'][0]['title'] );
+		foreach ( array( 'admin-165@', 'foreign-165@', 'other-165@' ) as $email ) {
+			$this->assertStringNotContainsString( $email, wp_json_encode( $res ) );
+		}
+		$this->assertEquals( array( $instructor ), $stored() );
+
+		// The instructor can still add their own student.
+		$res = $save( array( $instructor, $own_student ) );
+		$this->assertEquals( array( $instructor, $own_student ), $stored() );
+		$this->assertStringContainsString( 'own-165@example.com', $res['data'][1]['_llms_id'][0]['title'] );
+
+		// Instructors stored by someone else are kept and listed by name, without the email address of users the instructor can't view.
+		wp_set_current_user( $admin );
+		$save( array( $instructor, $other ) );
+		$this->assertEquals( array( $instructor, $other ), $stored() );
+
+		wp_set_current_user( $instructor );
+		foreach ( array( 'load', 'save' ) as $action ) {
+			$res = $this->do_ajax(
+				'instructors_mb_store',
+				array(
+					'store_action' => $action,
+					'post_id'      => $course,
+					'rows'         => array( array( '_llms_id' => $instructor ), array( '_llms_id' => $other ) ),
+				)
+			);
+			$this->assertEquals( get_userdata( $other )->display_name, $res['data'][1]['_llms_id'][0]['title'], $action );
+			$this->assertStringNotContainsString( 'other-165@', wp_json_encode( $res ), $action );
+		}
+		$this->assertEquals( array( $instructor, $other ), $stored() );
+
+		remove_filter( 'wp_doing_ajax', '__return_true' );
+		remove_filter( 'wp_die_ajax_handler', array( $this, '_wp_die_handler' ), 1 );
+	}
+
+	/**
 	 * Catch wp_die() called by ajax methods & store the output buffer contents for use later.
 	 *
 	 * @since 3.32.0

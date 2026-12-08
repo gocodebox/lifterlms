@@ -112,6 +112,11 @@ class LLMS_View_Manager {
 	 */
 	public function enable_open_reg( $status ) {
 
+		// Only a verified "visitor" view by a user who can use the view manager previews the form.
+		if ( 'visitor' !== $this->get_view() ) {
+			return $status;
+		}
+
 		if ( ! llms_parse_bool( $status ) ) {
 			add_action( 'lifterlms_register_form_start', array( $this, 'open_reg_notice' ) );
 		}

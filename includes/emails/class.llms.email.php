@@ -263,7 +263,16 @@ class LLMS_Email {
 	 * @return string
 	 */
 	public function format_string( $string ) {
-		return do_shortcode( str_replace( $this->find, $this->replace, $string ) );
+
+		// Merged data is not template content, it must never be parsed as a shortcode.
+		$replace = array_map(
+			function ( $value ) {
+				return is_string( $value ) ? str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $value ) : $value;
+			},
+			$this->replace
+		);
+
+		return do_shortcode( str_replace( $this->find, $replace, $string ) );
 	}
 
 	/**
@@ -416,7 +425,8 @@ class LLMS_Email {
 	 * @version  3.8.0
 	 */
 	public function get_subject() {
-		return apply_filters( 'lifterlms_email_subject', $this->format_string( $this->subject ), $this );
+		// Decode entities only after shortcodes are parsed, so encoded brackets are never parsed as a shortcode.
+		return apply_filters( 'lifterlms_email_subject', html_entity_decode( $this->format_string( $this->subject ), ENT_QUOTES ), $this );
 	}
 
 	/**
@@ -480,7 +490,7 @@ class LLMS_Email {
 	 * @version  3.24.0
 	 */
 	public function set_subject( $subject = '' ) {
-		$this->subject = html_entity_decode( $subject, ENT_QUOTES );
+		$this->subject = $subject;
 		return $this;
 	}
 

@@ -148,6 +148,35 @@ class LLMS_Test_User_Permissions extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * An instructor does not manage an assistant because their user ID equals a key of the assistant's parent list.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_instructor_cannot_manage_assistant_matched_by_parent_list_key() {
+
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$parent     = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$assistant  = $this->factory->user->create( array( 'role' => 'instructors_assistant' ) );
+
+		// The serialized list has a key equal to the first instructor's ID, but that instructor is not a parent.
+		update_user_meta( $assistant, 'llms_parent_instructors', array( $instructor => $parent ) );
+
+		$this->assertSame( array(), llms_get_instructor( $instructor )->get_assistants() );
+		$this->assertEquals( array( $assistant ), llms_get_instructor( $parent )->get_assistants() );
+
+		wp_set_current_user( $instructor );
+		$this->assertFalse( current_user_can( 'edit_user', $assistant ) );
+		$this->assertFalse( current_user_can( 'promote_user', $assistant ) );
+
+		wp_set_current_user( $parent );
+		$this->assertTrue( current_user_can( 'edit_user', $assistant ) );
+		$this->assertTrue( current_user_can( 'promote_user', $assistant ) );
+
+	}
+
+	/**
 	 * Test the `promote_user` capability follows the same rules as `edit_user`.
 	 *
 	 * @since 11.1.0

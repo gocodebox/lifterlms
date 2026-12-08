@@ -400,4 +400,48 @@ class LLMS_REST_Test_Authentication extends LLMS_REST_Unit_Test_Case_Base {
 
 	}
 
+	/**
+	 * Test check_permissions() keeps keys created or updated with a key within that key's permissions.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_check_permissions_key_scope() {
+
+		$server = rest_get_server();
+		$GLOBALS['wp']->query_vars['rest_route'] = '/llms/v1/api-keys';
+
+		$request = function( $route, $permissions ) {
+			$req = new WP_REST_Request( 'POST', $route );
+			$req->set_body_params( array( 'description' => 'test', 'permissions' => $permissions ) );
+			return $req;
+		};
+
+		// A write key can't mint or widen to read_write, or to read.
+		$write = LLMS_REST_API()->keys()->get( $this->get_mock_api_key( 'write', null, false )->get( 'id' ) );
+		LLMS_Unit_Test_Util::set_private_property( $this->auth, 'api_key', $write );
+		$this->assertIsWPError( $this->auth->check_permissions( null, $server, $request( '/llms/v1/api-keys', 'read_write' ) ) );
+		$this->assertIsWPError( $this->auth->check_permissions( null, $server, $request( '/llms/v1/api-keys', 'read' ) ) );
+		$this->assertIsWPError( $this->auth->check_permissions( null, $server, $request( '/llms/v1/api-keys/' . $write->get( 'id' ), 'read_write' ) ) );
+		$this->assertIsWPError( $this->auth->check_permissions( null, $server, $request( '/LLMS/v1/API-Keys/' . $write->get( 'id' ), 'read_write' ) ) );
+
+		// Same scope, other fields, and other routes are unchanged.
+		$this->assertNull( $this->auth->check_permissions( null, $server, $request( '/llms/v1/api-keys', 'write' ) ) );
+		$no_perm = new WP_REST_Request( 'POST', '/llms/v1/api-keys/' . $write->get( 'id' ) );
+		$no_perm->set_body_params( array( 'description' => 'renamed' ) );
+		$this->assertNull( $this->auth->check_permissions( null, $server, $no_perm ) );
+		$GLOBALS['wp']->query_vars['rest_route'] = '/llms/v1/courses';
+		$this->assertNull( $this->auth->check_permissions( null, $server, $request( '/llms/v1/courses', 'read_write' ) ) );
+
+		// A read_write key may set any permissions.
+		$GLOBALS['wp']->query_vars['rest_route'] = '/llms/v1/api-keys';
+		$read_write = LLMS_REST_API()->keys()->get( $this->get_mock_api_key( 'read_write', null, false )->get( 'id' ) );
+		LLMS_Unit_Test_Util::set_private_property( $this->auth, 'api_key', $read_write );
+		$this->assertNull( $this->auth->check_permissions( null, $server, $request( '/llms/v1/api-keys', 'read_write' ) ) );
+
+		LLMS_Unit_Test_Util::set_private_property( $this->auth, 'api_key', null );
+
+	}
+
 }

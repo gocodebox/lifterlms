@@ -62,6 +62,27 @@ body {
 		margin-top: 0 !important;
 		margin-bottom: 0 !important;
 	}
+
+	// Top-level aligned blocks, matching the editor. With a block theme, WordPress outputs the alignment
+	// class on the block itself and positions it only inside a layout container, which certificates lack.
+	> .aligncenter {
+		margin-left: auto;
+		margin-right: auto;
+	}
+
+	> .alignleft {
+		/*rtl:ignore*/
+		float: left;
+		margin-inline-start: 0;
+		margin-inline-end: 2em;
+	}
+
+	> .alignright {
+		/*rtl:ignore*/
+		float: right;
+		margin-inline-start: 2em;
+		margin-inline-end: 0;
+	}
 }
 
 /**

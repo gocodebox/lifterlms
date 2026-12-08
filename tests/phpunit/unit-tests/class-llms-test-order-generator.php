@@ -13,6 +13,22 @@
 class LLMS_Test_Order_Generator extends LLMS_UnitTestCase {
 
 	/**
+	 * Setup the test case.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function set_up() {
+
+		parent::set_up();
+
+		// Orders for plans that require payment can only use the manual gateway while it's enabled.
+		$this->setManualGatewayStatus( 'yes' );
+
+	}
+
+	/**
 	 * Test confirm() when validation errors are encountered.
 	 *
 	 * @since 7.0.0

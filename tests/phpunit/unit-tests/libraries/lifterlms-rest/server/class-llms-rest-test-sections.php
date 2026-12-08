@@ -711,4 +711,36 @@ class LLMS_REST_Test_Sections extends LLMS_REST_Unit_Test_Case_Posts {
 
 	}
 
+
+	/**
+	 * Users who cannot edit a section's course cannot update or delete the section.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_editor_cannot_manage_sections_of_course_they_cannot_edit() {
+
+		$course  = $this->factory->course->create_and_get( array( 'sections' => 1, 'lessons' => 0 ) );
+		$section = $course->get_sections()[0];
+
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'editor' ) ) );
+
+		$res = $this->perform_mock_request( 'POST', $this->route . '/' . $section->get( 'id' ), array( 'title' => 'Renamed by editor' ) );
+		$this->assertResponseStatusEquals( 403, $res );
+		$this->assertNotEquals( 'Renamed by editor', get_the_title( $section->get( 'id' ) ) );
+
+		$res = $this->perform_mock_request( 'DELETE', $this->route . '/' . $section->get( 'id' ) );
+		$this->assertResponseStatusEquals( 403, $res );
+		$this->assertEquals( 'section', get_post_type( $section->get( 'id' ) ) );
+
+		// An LMS manager still can.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'lms_manager' ) ) );
+		$res = $this->perform_mock_request( 'POST', $this->route . '/' . $section->get( 'id' ), array( 'title' => 'Renamed by manager' ) );
+		$this->assertResponseStatusEquals( 200, $res );
+		$res = $this->perform_mock_request( 'DELETE', $this->route . '/' . $section->get( 'id' ) );
+		$this->assertResponseStatusEquals( 204, $res );
+
+	}
+
 }

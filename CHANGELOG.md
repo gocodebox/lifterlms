@@ -1,6 +1,48 @@
 LifterLMS Changelog
 ===================
 
+v11.1.3 - 2026-12-07
+--------------------
+
+##### Updates and Enhancements
+
++ Search dropdowns, like the student and template selects in the award certificate modal, now show the first results when opened instead of "No options". [#2216](https://github.com/gocodebox/lifterlms/issues/2216)
++ Renamed the "Updated" column to "Enrollment Updated" in the student courses reporting table, so it is clear the date is when the enrollment was last updated.
++ Improved license key handling.
+
+##### Bug Fixes
+
++ Fixed access plan fields, including Price, being too narrow to see or edit when the Access Plans box is moved to the editor sidebar.
++ Fixed the dismiss button of LifterLMS admin notices overlapping the notice text.
++ Fixed centered images showing at the left of awarded certificates, and left and right aligned images not floating, when using a block theme.
++ Fixed database updates staying queued and never running when another plugin stops the page request before it finishes, and later upgrades queuing the same updates again.
++ Fixed a PHP deprecation notice on PHP 8.1+ when an instructor views a course's Students table that links an order they cannot edit.
++ Fixed answers in non-Latin scripts, such as Cyrillic or Greek, being marked wrong when only their letter case differs from the correct answer, on questions that aren't case-sensitive.
++ Fixed a WordPress 7.2 deprecation warning about the InnerBlocks template prop in the form editor.
++ Matched the height of course, membership, and group dropdowns in admin list table toolbars, such as on the Users screen, to the other toolbar controls in WordPress 7.0+. [#3562](https://github.com/gocodebox/lifterlms/issues/3562)
++ The setup wizard progress bar no longer extends past the current step.
++ Changing the Author in the block or classic editor now updates the course's Instructors tab without reloading the page. [#3532](https://github.com/gocodebox/lifterlms/issues/3532)
++ Catalog tile titles use the color set on the title again, so theme and custom CSS that colored `.llms-loop-title` before 11.0.0 reach the linked title text, including its hover color.
+
+##### Performance Improvements
+
++ Improved the loading speed of the Revenue column on the Subscriptions screen on sites with many orders.
+
+##### Security Fixes
+
++ Additional checks on REST API key requests.
++ Additional checks when editing items with the WP-CLI edit command.
++ Additional checks on the course info shortcode.
++ Additional checks on quiz requests.
++ Additional checks on search queries.
++ Additional checks when previewing forms as another user type.
++ Additional security enhancements.
+
+##### Updated Templates
+
++ [templates/checkout/form-switch-source.php](https://github.com/gocodebox/lifterlms/blob/11.1.3/templates/checkout/form-switch-source.php)
+
+
 v11.1.2 - 2026-12-03
 --------------------
 

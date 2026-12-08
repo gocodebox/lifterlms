@@ -418,9 +418,18 @@ class LLMS_Integration_BBPress extends LLMS_Abstract_Integration {
 	 */
 	public function save_course_settings( $post_id ) {
 
-		// Return early on quick edits.
+		// Only an authorized submission of the course options metabox may change the forum list.
+		if (
+			! isset( $_REQUEST['lifterlms_meta_nonce'] ) ||
+			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['lifterlms_meta_nonce'] ) ), 'lifterlms_save_data' ) ||
+			! current_user_can( 'edit_post', $post_id )
+		) {
+			return null;
+		}
+
+		// The metabox form isn't submitted during quick edits and AJAX requests.
 		$action = llms_filter_input( INPUT_POST, 'action' );
-		if ( 'inline-save' === $action ) {
+		if ( 'inline-save' === $action || llms_is_ajax() ) {
 			return null;
 		}
 

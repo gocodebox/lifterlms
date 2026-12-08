@@ -637,6 +637,189 @@ class LLMS_Test_Template_Loader extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Create a membership-restricted post and an unrestricted post for listing tests.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return int[] Array with the membership ID, the restricted post ID, and the public post ID.
+	 */
+	private function create_restricted_and_public_posts() {
+
+		$membership = $this->factory->post->create( array( 'post_type' => 'llms_membership' ) );
+
+		$restricted = $this->factory->post->create(
+			array(
+				'post_content' => 'SECRET_BODY',
+				'post_excerpt' => '',
+				'post_date'    => '2026-11-02 00:00:00',
+			)
+		);
+		update_post_meta( $restricted, '_llms_restricted_levels', array( $membership ) );
+		update_post_meta( $restricted, '_llms_is_restricted', 'yes' );
+
+		$public = $this->factory->post->create(
+			array(
+				'post_content' => 'PUBLIC_BODY',
+				'post_excerpt' => '',
+				'post_date'    => '2026-11-01 00:00:00',
+			)
+		);
+
+		foreach ( array( $restricted, $public ) as $post_id ) {
+			add_post_meta( $post_id, 'enclosure', "https://example.org/media-{$post_id}.mp3\n4510\naudio/mpeg\n" );
+		}
+
+		return array( $membership, $restricted, $public );
+	}
+
+	/**
+	 * Test the enclosures of membership-restricted posts are not output in feeds, whoever is viewing.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_maybe_restrict_feed_enclosure() {
+
+		global $post;
+
+		list( $membership, $restricted, $public ) = $this->create_restricted_and_public_posts();
+
+		$this->go_to( add_query_arg( 'feed', 'rss2', home_url( '/' ) ) );
+		$this->main->maybe_prepare_feed_content_restriction();
+
+		$render = function( $post_id ) use ( &$post ) {
+			$post = get_post( $post_id );
+			setup_postdata( $post );
+			ob_start();
+			rss_enclosure();
+			atom_enclosure();
+			return ob_get_clean();
+		};
+
+		$student = $this->get_mock_student();
+		$student->enroll( $membership );
+		foreach ( array( 0, $student->get( 'id' ) ) as $user_id ) {
+			wp_set_current_user( $user_id );
+			$this->assertSame( '', $render( $restricted ) );
+			$this->assertSame( 2, substr_count( $render( $public ), "media-{$public}.mp3" ) );
+		}
+
+		remove_filter( 'the_content_feed', array( $this->main, 'maybe_restrict_feed_content' ), 9999 );
+		remove_filter( 'the_excerpt_rss', array( $this->main, 'maybe_restrict_feed_content' ), 9999 );
+		remove_filter( 'rss_enclosure', array( $this->main, 'maybe_restrict_feed_enclosure' ), 9999 );
+		remove_filter( 'atom_enclosure', array( $this->main, 'maybe_restrict_feed_enclosure' ), 9999 );
+		wp_reset_postdata();
+
+	}
+
+	/**
+	 * Test membership-restricted posts are left out of a Latest Posts block showing post content.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_latest_posts_block_restricted_posts() {
+
+		global $wp_rest_server;
+
+		list( $membership, $restricted, $public ) = $this->create_restricted_and_public_posts();
+
+		$block = '<!-- wp:latest-posts {"displayPostContent":true,"displayPostContentRadio":"full_post"} /-->';
+
+		// Front end, full post mode.
+		wp_set_current_user( 0 );
+		$html = do_blocks( $block );
+		$this->assertStringNotContainsString( 'SECRET_BODY', $html );
+		$this->assertStringContainsString( 'PUBLIC_BODY', $html );
+
+		// The restriction ends with the block.
+		$this->assertCount( 2, get_posts( array( 'post__in' => array( $restricted, $public ), 'suppress_filters' => false ) ) );
+
+		// Members see it.
+		$student = $this->get_mock_student();
+		$student->enroll( $membership );
+		wp_set_current_user( $student->get( 'id' ) );
+		$this->assertStringContainsString( 'SECRET_BODY', do_blocks( $block ) );
+
+		// The block renderer used by the editor, in both content modes, for a contributor who is not a member.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'contributor' ) ) );
+		add_filter( 'llms_is_rest', '__return_true' );
+		$wp_rest_server = null;
+
+		foreach ( array( 'full_post', 'excerpt' ) as $mode ) {
+			$request = new WP_REST_Request( 'GET', '/wp/v2/block-renderer/core/latest-posts' );
+			$request->set_param( 'context', 'edit' );
+			$request->set_param( 'attributes', array( 'displayPostContent' => true, 'displayPostContentRadio' => $mode ) );
+			$response = rest_get_server()->dispatch( $request );
+
+			$this->assertSame( 200, $response->get_status(), $mode );
+			$this->assertStringNotContainsString( 'SECRET_BODY', $response->get_data()['rendered'], $mode );
+			$this->assertStringContainsString( 'PUBLIC_BODY', $response->get_data()['rendered'], $mode );
+		}
+
+		remove_filter( 'llms_is_rest', '__return_true' );
+		$wp_rest_server = null;
+
+	}
+
+	/**
+	 * Test a Latest Posts block nested in the content shown by another one, and a Latest Posts block in excerpt mode.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_latest_posts_block_nested_and_excerpt_mode() {
+
+		list( $membership, $restricted, $public ) = $this->create_restricted_and_public_posts();
+
+		$category = $this->factory->category->create();
+		wp_set_post_categories( $restricted, array( $category ) );
+		wp_set_post_categories( $public, array( $category ) );
+
+		// A public post, by its own author, whose content lists the category in full post mode.
+		$author = $this->factory->user->create( array( 'role' => 'author' ) );
+		$inner  = '<!-- wp:latest-posts {"displayPostContent":true,"displayPostContentRadio":"full_post","categories":[{"id":' . $category . '}]} /-->';
+		$this->factory->post->create(
+			array(
+				'post_author'  => $author,
+				'post_content' => 'HOST_BODY' . $inner,
+				'post_date'    => '2026-11-03 00:00:00',
+			)
+		);
+
+		wp_set_current_user( 0 );
+
+		// Inner block inside an outer block in full post mode, then inside one in excerpt mode.
+		foreach ( array( 'full_post', 'excerpt' ) as $outer_mode ) {
+			$html = do_blocks( '<!-- wp:latest-posts {"displayPostContent":true,"displayPostContentRadio":"' . $outer_mode . '","selectedAuthor":' . $author . '} /-->' );
+			if ( 'full_post' === $outer_mode ) {
+				$this->assertStringContainsString( 'HOST_BODY', $html );
+				$this->assertStringContainsString( 'PUBLIC_BODY', $html, $outer_mode );
+			}
+			$this->assertStringNotContainsString( 'SECRET_BODY', $html, $outer_mode );
+			$this->assertFalse( has_filter( 'the_posts', array( $this->main, 'exclude_restricted_listed_posts' ) ), $outer_mode );
+		}
+
+		// Excerpt mode on the front end lists every post and doesn't attach the restriction while it renders.
+		$attached = null;
+		$check    = function ( $posts ) use ( &$attached ) {
+			$attached = (bool) has_filter( 'the_posts', array( $this->main, 'exclude_restricted_listed_posts' ) );
+			return $posts;
+		};
+		add_filter( 'the_posts', $check, 1 );
+		$html = do_blocks( '<!-- wp:latest-posts {"displayPostContent":true,"displayPostContentRadio":"excerpt","categories":[{"id":' . $category . '}]} /-->' );
+		remove_filter( 'the_posts', $check, 1 );
+
+		$this->assertFalse( $attached );
+		$this->assertStringContainsString( get_the_title( $restricted ), $html );
+		$this->assertStringContainsString( get_the_title( $public ), $html );
+
+	}
+
+	/**
 	 * Test maybe_prepare_feed_content_restriction(): filters are only attached on feed requests.
 	 *
 	 * @since 10.1.0

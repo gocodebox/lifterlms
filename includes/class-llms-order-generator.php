@@ -595,7 +595,7 @@ class LLMS_Order_Generator {
 		}
 
 		$gateway_id = $this->data['llms_payment_gateway'] ?? 'manual';
-		$is_valid   = llms_can_gateway_be_used_for_plan( $gateway_id, $this->plan );
+		$is_valid   = llms_can_gateway_be_used_for_plan( $gateway_id, $this->plan, $coupon_id );
 		if ( is_wp_error( $is_valid ) ) {
 			return $is_valid;
 		}

@@ -229,6 +229,67 @@ class LLMS_Test_Shortcodes extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test that post ID shortcodes output nothing for posts of another type or posts the current user cannot view.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_post_id_shortcodes_check_type_and_access() {
+
+		$admin_id = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'contributor' ) ) );
+
+		$coupon_id  = $this->factory->post->create(
+			array(
+				'post_type'   => 'llms_coupon',
+				'post_title'  => 'SECRETCODE100',
+				'post_author' => $admin_id,
+			)
+		);
+		$private_id = $this->factory->post->create(
+			array(
+				'post_status' => 'private',
+				'post_title'  => 'Secret Private Memo',
+				'post_author' => $admin_id,
+			)
+		);
+
+		$draft_plan = $this->get_mock_plan( 0 );
+		$draft_plan->set( 'title', 'Secret Draft Plan' );
+		$draft_id = $draft_plan->get( 'product_id' );
+		wp_update_post(
+			array(
+				'ID'          => $draft_id,
+				'post_status' => 'draft',
+				'post_author' => $admin_id,
+			)
+		);
+
+		$link = LLMS_Shortcode_Membership_Link::instance();
+
+		foreach ( array( $coupon_id, $private_id ) as $id ) {
+			$this->assertSame( '', LLMS_Shortcodes::access_plan_button( array( 'id' => $id ) ), $id );
+			$this->assertSame( '', $link->output( array( 'id' => $id ) ), $id );
+		}
+		$this->assertSame( '', LLMS_Shortcodes::access_plan_button( array( 'id' => $draft_plan->get( 'id' ) ) ) );
+		$this->assertSame( '', LLMS_Shortcodes::pricing_table( array( 'product' => $draft_id ) ) );
+		$this->assertSame( '', LLMS_Shortcodes::pricing_table( array( 'product' => $coupon_id ) ) );
+
+		// Published plans and products still render.
+		$plan = $this->get_mock_plan( 0 );
+		$this->assertStringContains( 'llms-button-primary', LLMS_Shortcodes::access_plan_button( array( 'id' => $plan->get( 'id' ) ) ) );
+		$this->assertStringContains( 'llms-access-plans', LLMS_Shortcodes::pricing_table( array( 'product' => $plan->get( 'product_id' ) ) ) );
+
+		// Users who can read the draft product still see it.
+		wp_set_current_user( $admin_id );
+		$this->assertStringContains( 'Secret Draft Plan', LLMS_Shortcodes::pricing_table( array( 'product' => $draft_id ) ) );
+
+		wp_set_current_user( 0 );
+
+	}
+
+	/**
 	 * Test that the course info shortcode only outputs info the current user can view.
 	 *
 	 * @since 11.1.0
@@ -285,6 +346,52 @@ class LLMS_Test_Shortcodes extends LLMS_UnitTestCase {
 		$this->assertSame( 'coursepass123', $info( $protected_id, 'password' ) );
 		$this->assertStringContains( 'Draft course content', $info( $draft_id, 'content' ) );
 		$this->assertSame( '', $info( $order->get( 'id' ), 'billing_email' ) );
+
+	}
+
+	/**
+	 * Test that the course info shortcode outputs the course content only to users who can access the course.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_course_info_content_checks_enrollment() {
+
+		$course_id = $this->factory->course->create( array( 'sections' => 0 ) );
+		wp_update_post(
+			array(
+				'ID'           => $course_id,
+				'post_content' => 'ENROLLED-ONLY-BODY',
+				'post_excerpt' => 'SALES-PITCH',
+			)
+		);
+		update_post_meta( $course_id, '_llms_sales_page_content_type', 'content' );
+
+		$info = function () use ( $course_id ) {
+			return do_shortcode( sprintf( '[lifterlms_course_info id=%d key=content]', $course_id ) );
+		};
+
+		// Visitors and students who are not enrolled get the sales page.
+		wp_set_current_user( 0 );
+		$this->assertStringContains( 'SALES-PITCH', $info() );
+		$this->assertStringNotContains( 'ENROLLED-ONLY-BODY', $info() );
+
+		$student = $this->factory->student->create_and_get();
+		wp_set_current_user( $student->get_id() );
+		$this->assertStringNotContains( 'ENROLLED-ONLY-BODY', $info() );
+
+		// Nothing when the sales page redirects.
+		update_post_meta( $course_id, '_llms_sales_page_content_type', 'url' );
+		update_post_meta( $course_id, '_llms_sales_page_content_url', 'https://example.com/' );
+		$this->assertSame( '', $info() );
+
+		// Enrolled students and administrators get the content.
+		$student->enroll( $course_id );
+		$this->assertStringContains( 'ENROLLED-ONLY-BODY', $info() );
+
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertStringContains( 'ENROLLED-ONLY-BODY', $info() );
 
 	}
 

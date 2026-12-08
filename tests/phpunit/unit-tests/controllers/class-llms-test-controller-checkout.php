@@ -18,6 +18,9 @@ class LLMS_Test_Controller_Checkout extends LLMS_UnitTestCase {
 		parent::set_up();
 		$this->main = LLMS_Controller_Checkout::instance();
 
+		// Orders for plans that require payment can only use the manual gateway while it's enabled.
+		$this->setManualGatewayStatus( 'yes' );
+
 	}
 
 	/**
@@ -1272,6 +1275,53 @@ class LLMS_Test_Controller_Checkout extends LLMS_UnitTestCase {
 		) );
 		$this->assertNull( $this->main->switch_payment_source() );
 		$this->assertHasNotice( 'Invalid order.', 'error' );
+
+	}
+
+	/**
+	 * Test switch_payment_source() refuses a logged-out request for an order with no user.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_switch_payment_source_logged_out_order_without_user() {
+
+		$gateway = llms()->payment_gateways()->get_gateway_by_id( 'manual' );
+		$gateway->set_option( 'enabled', 'yes' );
+
+		$actions = did_action( 'llms_order_payment_source_switched' );
+
+		$plan  = llms_insert_access_plan( array(
+			'product_id' => $this->factory->course->create( array( 'sections' => 0 ) ),
+			'price'      => 25.00,
+			'frequency'  => 1,
+		) );
+		$order = $this->factory->order->create_and_get( array( 'plan_id' => $plan->get( 'id' ) ) );
+		$order->set( array(
+			'user_id'             => '',
+			'payment_gateway'     => 'not-manual',
+			'gateway_customer_id' => 'CUS-123',
+		) );
+		$order->set_status( 'pending' );
+		wp_set_current_user( 0 );
+
+		$this->mockPostRequest( array(
+			'_switch_source_nonce' => wp_create_nonce( $this->main::ACTION_SWITCH_PAYMENT_SOURCE ),
+			'order_id'             => $order->get( 'id' ),
+			'llms_payment_gateway' => 'manual',
+			'llms_switch_action'   => 'pay',
+		) );
+
+		$this->assertNull( $this->main->switch_payment_source() );
+		$this->assertHasNotice( 'Invalid order.', 'error' );
+
+		$order = llms_get_post( $order->get( 'id' ) );
+		$this->assertEquals( $actions, did_action( 'llms_order_payment_source_switched' ) );
+		$this->assertEquals( 'not-manual', $order->get( 'payment_gateway' ) );
+		$this->assertEquals( 'CUS-123', $order->get( 'gateway_customer_id' ) );
+
+		$gateway->set_option( 'enabled', 'no' );
 
 	}
 
