@@ -9,19 +9,16 @@ import editCertificate from '../edit-certificate';
  *
  * @since 6.0.0
  *
- * @param {Object} args              Component arguments.
- * @param {string} args.sequentialId Current sequential ID.
+ * @param {Object} args                 Component arguments.
+ * @param {string} args.sequentialId    Current sequential ID.
+ * @param {string} args.minSequentialId Lowest allowed sequential ID, the last saved value.
  * @return {TextControl} Control component.
  */
-export default function SequentialIdControl( { sequentialId } ) {
+export default function SequentialIdControl( {
+	sequentialId,
+	minSequentialId,
+} ) {
 	const [ currId, setId ] = useState( sequentialId );
-
-	let { minSequentialId } = window.llms.certificates;
-
-	if ( ! minSequentialId ) {
-		minSequentialId = sequentialId;
-		window.llms.certificates.minSequentialId = minSequentialId;
-	}
 
 	return (
 		<div className="llms-certificate-sequential-id-control">

@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed the certificate \"Next Sequential ID\" minimum not updating after the template is saved, which allowed a lower value and caused an \"Invalid parameter(s)\" error."

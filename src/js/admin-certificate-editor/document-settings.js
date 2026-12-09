@@ -20,6 +20,7 @@ import TitleControl, { Check as TitleControlCheck } from './plugin/title-control
  * @param {string}   args.type         Current post type.
  * @param {string}   args.title        Current certificate title.
  * @param {string}   args.sequentialId Next certificate sequential ID.
+ * @param {string}   args.minSequentialId Saved sequential ID, used as the lowest allowed value.
  * @param {string}   args.background   Current background color setting.
  * @param {number}   args.height       Current height setting.
  * @param {number[]} args.margins      Current margins setting.
@@ -29,7 +30,7 @@ import TitleControl, { Check as TitleControlCheck } from './plugin/title-control
  * @param {number}   args.width        Current wfidth setting.
  * @return {PluginDocumentSettingPanel} The component.
  */
-function CertificateDocumentSettings( { type, title, sequentialId, background, height, margins, orientation, size, unit, width } ) {
+function CertificateDocumentSettings( { type, title, sequentialId, minSequentialId, background, height, margins, orientation, size, unit, width } ) {
 	return (
 
 		<PluginDocumentSettingPanel
@@ -53,7 +54,7 @@ function CertificateDocumentSettings( { type, title, sequentialId, background, h
 			{ 'llms_certificate' === type && (
 				<>
 					<br />
-					<SequentialIdControl { ...{ sequentialId } } />
+					<SequentialIdControl { ...{ sequentialId, minSequentialId } } />
 				</>
 			) }
 
@@ -63,12 +64,15 @@ function CertificateDocumentSettings( { type, title, sequentialId, background, h
 }
 
 const applyWithSelect = withSelect( ( select ) => {
-	const { getEditedPostAttribute } = select( editorStore );
+	const { getCurrentPostAttribute, getEditedPostAttribute } =
+		select( editorStore );
 
 	return {
 		type: getEditedPostAttribute( 'type' ),
 		title: getEditedPostAttribute( 'certificate_title' ),
 		sequentialId: getEditedPostAttribute( 'certificate_sequential_id' ),
+		// Saved value, it changes after each update so the min stays in sync with the server check.
+		minSequentialId: getCurrentPostAttribute( 'certificate_sequential_id' ),
 		background: getEditedPostAttribute( 'certificate_background' ),
 		height: getEditedPostAttribute( 'certificate_height' ),
 		margins: getEditedPostAttribute( 'certificate_margins' ),
