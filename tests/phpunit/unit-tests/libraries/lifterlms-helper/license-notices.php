@@ -341,6 +341,59 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	}
 
 	/**
+	 * A valid bundle key covers the add-ons LifterLMS.com reports for it now, not only those it covered when it was activated.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_valid_key_add_ons_are_refreshed() {
+
+		$this->mock_plugins( array( 'lifterlms-stripe/lifterlms-stripe.php', 'lifterlms-pdfs/lifterlms-pdfs.php' ) );
+		$notices = new LLMS_Helper_License_Notices();
+
+		// Activated before PDFs was added to the bundle.
+		$activation = array(
+			'id'          => 'lifterlms-com-infinity-bundle',
+			'license_key' => $this->key,
+			'status'      => 1,
+			'update_key'  => 'mock-update-key',
+			'addons'      => array( 'lifterlms-com-stripe-extension' ),
+		);
+		LLMS_Helper_Keys::add_license_key( $activation );
+		$notices->sync_notices();
+		$this->assertTrue( LLMS_Admin_Notices::has_notice( 'license-missing' ) );
+
+		// The check reports the bundle's add-ons as they are now.
+		$status = array_merge( $activation, array( 'addons' => array( 'lifterlms-com-stripe-extension', 'lifterlms-com-lifterlms-pdfs' ) ) );
+		$this->check_keys( array( 'keys' => array( $this->key => $status ) ) );
+
+		$this->assertSame( $status['addons'], LLMS_Helper_Keys::get( $this->key )['addons'] );
+		$this->assertSame( array(), llms_helper_get_unlicensed_add_ons() );
+		$notices->sync_notices();
+		$this->assertFalse( LLMS_Admin_Notices::has_notice( 'license-missing' ) );
+
+		// A valid key reported without a list of add-ons keeps the stored one.
+		$this->check_keys( array( 'keys' => array( $this->key => array( 'status' => 1 ) ) ) );
+		$this->assertSame( $status['addons'], LLMS_Helper_Keys::get( $this->key )['addons'] );
+
+		// A valid key covering no add-ons stays saved, and keys that are not saved on the site are not added.
+		$other = 'bbbbbbb-mock-license-key-yyyyyyy';
+		$this->check_keys(
+			array(
+				'keys' => array(
+					$this->key => array_merge( $activation, array( 'addons' => array() ) ),
+					$other     => array_merge( $activation, array( 'license_key' => $other ) ),
+				),
+			)
+		);
+		$this->assertSame( array( $this->key ), array_keys( llms_helper_options()->get_license_keys() ) );
+		$this->assertSame( array(), LLMS_Helper_Keys::get( $this->key )['addons'] );
+		$this->assertSame( 'active', llms_helper_get_license_status() );
+
+	}
+
+	/**
 	 * A key that LifterLMS.com cannot locate for the site cannot become active again and is not checked again.
 	 *
 	 * @since 11.1.3
