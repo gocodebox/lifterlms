@@ -65,7 +65,10 @@ export const settings = getSettingsFromBase(
 				'llms/form-field-user-address-city',
 				'llms/form-field-user-address-country',
 				'llms/form-field-user-address-region',
+				'llms/form-field-user-address-state',
+				'llms/form-field-user-address-postal-code',
 			],
+			lock: false,
 			template: [
 				[ 'llms/form-field-user-address-street' ],
 				[ 'llms/form-field-user-address-city' ],

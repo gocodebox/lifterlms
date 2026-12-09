@@ -76,7 +76,10 @@ export const settings = getSettingsFromBase(
 				__default: 'llms_billing_zip',
 			},
 		},
-		parent: [ 'llms/form-field-user-address-region' ],
+		parent: [
+			'llms/form-field-user-address-region',
+			'llms/form-field-user-address',
+		],
 		usesContext: [ 'llms/fieldGroup/fieldLayout' ],
 	},
 	[ 'transforms', 'variations' ]

@@ -40,9 +40,9 @@ export const composed = true;
 export const settings = getSettingsFromBase(
 	baseSettings,
 	{
-		title: __( 'User Country', 'lifterlms' ),
+		title: __( 'User State', 'lifterlms' ),
 		description: __(
-			"A special field used to collect a user's billing country.",
+			"A special field used to collect a user's billing state or region.",
 			'lifterlms'
 		),
 		icon: icon,
@@ -82,7 +82,10 @@ export const settings = getSettingsFromBase(
 				__default: __( 'Select a State / Region', 'lifterlms' ),
 			},
 		},
-		parent: [ 'llms/form-field-user-address-region' ],
+		parent: [
+			'llms/form-field-user-address-region',
+			'llms/form-field-user-address',
+		],
 		usesContext: [ 'llms/fieldGroup/fieldLayout' ],
 	},
 	[ 'transforms' ]
