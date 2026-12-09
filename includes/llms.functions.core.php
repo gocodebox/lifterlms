@@ -501,6 +501,36 @@ function llms_current_user_can_edit_product( $product_id ) {
 }
 
 /**
+ * Verify if the current user can create, edit, and delete the access plans of the given product (course or membership).
+ *
+ * The user must be able to edit the product and must have the `manage_access_plans` capability.
+ * Instructors and their assistants can also manage access plans when the
+ * "Instructors Can Manage Access Plans" setting is enabled.
+ *
+ * @since [version]
+ *
+ * @param int $product_id WP_Post ID of the course or membership.
+ * @return bool
+ */
+function llms_current_user_can_manage_access_plans( $product_id ) {
+
+	$can_manage = llms_current_user_can_edit_product( $product_id ) && (
+		current_user_can( 'manage_access_plans' ) ||
+		( current_user_can( 'lifterlms_instructor' ) && llms_parse_bool( get_option( 'lifterlms_instructors_manage_access_plans', 'yes' ) ) )
+	);
+
+	/**
+	 * Filters whether the current user can manage the access plans of a product.
+	 *
+	 * @since [version]
+	 *
+	 * @param bool $can_manage Whether the current user can manage the access plans.
+	 * @param int  $product_id WP_Post ID of the course or membership.
+	 */
+	return (bool) apply_filters( 'llms_current_user_can_manage_access_plans', $can_manage, $product_id );
+}
+
+/**
  * Get a list of registered engagement types
  *
  * @return array

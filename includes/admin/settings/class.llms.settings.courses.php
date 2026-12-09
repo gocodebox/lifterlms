@@ -121,6 +121,14 @@ class LLMS_Settings_Courses extends LLMS_Settings_Page {
 				),
 
 				array(
+					'title'   => __( 'Instructors Can Manage Access Plans', 'lifterlms' ),
+					'desc'    => __( 'Allow instructors and instructor\'s assistants to create, edit, and delete the access plans of the courses and memberships they can edit.', 'lifterlms' ),
+					'id'      => 'lifterlms_instructors_manage_access_plans',
+					'default' => 'no',
+					'type'    => 'checkbox',
+				),
+
+				array(
 					'class'             => 'llms-select2-post',
 					'custom_attributes' => array(
 						'data-allow-clear' => true,

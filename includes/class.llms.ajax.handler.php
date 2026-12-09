@@ -160,7 +160,7 @@ class LLMS_AJAX_Handler {
 		if ( ! $access_plan instanceof LLMS_Access_Plan || ! $access_plan->get( 'product_id' ) ) {
 			wp_die();
 		}
-		if ( ! llms_current_user_can_edit_product( $access_plan->get( 'product_id' ) ) ) {
+		if ( ! llms_current_user_can_manage_access_plans( $access_plan->get( 'product_id' ) ) ) {
 			wp_die();
 		}
 
@@ -1447,7 +1447,7 @@ class LLMS_AJAX_Handler {
 			wp_die();
 		}
 
-		if ( ! llms_current_user_can_edit_product( $request['post_id'] ) ) {
+		if ( ! llms_current_user_can_manage_access_plans( $request['post_id'] ) ) {
 			wp_die();
 		}
 

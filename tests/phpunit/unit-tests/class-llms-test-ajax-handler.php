@@ -243,6 +243,7 @@ class LLMS_Test_AJAX_Handler extends LLMS_UnitTestCase {
 		llms_get_post( $product )->set_instructors( array( array( 'id' => $instructor ) ) );
 		wp_update_post( array( 'ID' => $product, 'post_author' => $instructor ) );
 		wp_set_current_user( $instructor );
+		update_option( 'lifterlms_instructors_manage_access_plans', 'yes' );
 
 		// An order of the instructor's course is not trashed.
 		try {
@@ -1175,6 +1176,7 @@ class LLMS_Test_AJAX_Handler extends LLMS_UnitTestCase {
 		$existing = llms_insert_access_plan( array( 'product_id' => $course, 'title' => 'Existing', 'price' => 10 ) );
 
 		wp_set_current_user( $assistant );
+		update_option( 'lifterlms_instructors_manage_access_plans', 'yes' );
 		$res = LLMS_AJAX_Handler::llms_update_access_plans(
 			array(
 				'post_id' => $course,
@@ -1197,6 +1199,51 @@ class LLMS_Test_AJAX_Handler extends LLMS_UnitTestCase {
 		$existing = get_post( $existing->get( 'id' ) );
 		$this->assertSame( 'llms_access_plan', $existing->post_type );
 		$this->assertSame( 'Renamed', $existing->post_title );
+	}
+
+	/**
+	 * Instructors can save and delete the access plans of their course only when the setting allows it.
+	 *
+	 * @return void
+	 */
+	public function test_access_plans_instructor_setting() {
+
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$course     = $this->factory->course->create( array( 'sections' => 0, 'post_author' => $instructor ) );
+		llms_get_post( $course )->set_instructors( array( array( 'id' => $instructor ) ) );
+		$plan = llms_insert_access_plan( array( 'product_id' => $course, 'title' => 'Plan', 'price' => 10 ) );
+
+		wp_set_current_user( $instructor );
+		update_option( 'lifterlms_instructors_manage_access_plans', 'no' );
+
+		$save = function() use ( $course, $plan ) {
+			return LLMS_AJAX_Handler::llms_update_access_plans(
+				array(
+					'post_id' => $course,
+					'plans'   => array( array( 'id' => $plan->get( 'id' ), 'title' => 'Plan', 'price' => 0, 'menu_order' => 1 ) ),
+				)
+			);
+		};
+
+		foreach ( array( $save, function() use ( $plan ) { return LLMS_AJAX_Handler::delete_access_plan( array( 'plan_id' => $plan->get( 'id' ) ) ); } ) as $request ) {
+			$died = false;
+			ob_start(); // Closed by _wp_die_handler().
+			try {
+				$request();
+				ob_end_clean();
+			} catch ( WPAjaxDieContinueException $e ) {
+				$died = true;
+			}
+			$this->assertTrue( $died );
+		}
+		$this->assertEquals( 10, llms_get_post( $plan->get( 'id' ) )->get( 'price' ) );
+		$this->assertEquals( 'publish', get_post_status( $plan->get( 'id' ) ) );
+
+		update_option( 'lifterlms_instructors_manage_access_plans', 'yes' );
+		$res = $save();
+		$this->assertSame( array(), $res['errors'] );
+		$this->assertEquals( 0, llms_get_post( $plan->get( 'id' ) )->get( 'price' ) );
+		$this->assertTrue( LLMS_AJAX_Handler::delete_access_plan( array( 'plan_id' => $plan->get( 'id' ) ) ) );
 	}
 
 	/**

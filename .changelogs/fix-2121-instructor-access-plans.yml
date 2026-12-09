@@ -1,0 +1,5 @@
+significance: patch
+type: fixed
+entry: "Added the `manage_access_plans` capability and an \"Instructors Can Manage Access Plans\" setting so only allowed users can create, edit, and delete access plans. Existing sites keep the setting enabled."
+links:
+  - "#2121"

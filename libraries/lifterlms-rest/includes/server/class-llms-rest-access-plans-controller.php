@@ -212,8 +212,9 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 	 * Checks if an access plan can be edited.
 	 *
 	 * The `llms_access_plan` post type has no capabilities of its own, so the generic
-	 * post capabilities do not tell who may manage a plan: only users who can edit the
-	 * plan's course or membership can edit the plan.
+	 * post capabilities do not tell who may manage a plan: only users who can manage the
+	 * access plans of the plan's course or membership can edit the plan.
+	 * See {@see llms_current_user_can_manage_access_plans()}.
 	 *
 	 * @since 1.1.7
 	 *
@@ -233,7 +234,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 			return current_user_can( 'manage_lifterlms' );
 		}
 
-		return llms_current_user_can_edit_product( $product_id );
+		return llms_current_user_can_manage_access_plans( $product_id );
 	}
 
 	/**
@@ -998,9 +999,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 
 			$product_id = isset( $request['id'] ) /* not creation */ ? $this->get_object( (int) $request['id'] )->get( 'product_id' ) : (int) $request['post_id'];
 
-			$product_post_type_object = get_post_type_object( get_post_type( $product_id ) );
-
-			if ( current_user_can( $product_post_type_object->cap->edit_post, $product_id ) ) {
+			if ( llms_current_user_can_manage_access_plans( $product_id ) ) {
 				$has_permissions = true;
 			}
 		}

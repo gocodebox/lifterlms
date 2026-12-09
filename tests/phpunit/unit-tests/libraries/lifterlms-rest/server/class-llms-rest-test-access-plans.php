@@ -113,6 +113,9 @@ class LLMS_REST_Test_Access_Plans extends LLMS_REST_Unit_Test_Case_Posts {
 		$this->user_allowed   = $this->factory->user->create( array( 'role' => 'administrator' ) );
 		$this->user_forbidden = $this->factory->user->create( array( 'role' => 'subscriber' ) );
 
+		// Instructor tests below cover the backwards compatible behavior.
+		update_option( 'lifterlms_instructors_manage_access_plans', 'yes' );
+
 		$this->set_defaults();
 	}
 
@@ -1612,6 +1615,41 @@ class LLMS_REST_Test_Access_Plans extends LLMS_REST_Unit_Test_Case_Posts {
 		$this->assertResponseStatusEquals( 403, $res );
 		$this->assertEquals( 'llms_access_plan', get_post_type( $plans[ $other ] ) );
 
+	}
+
+	/**
+	 * Instructors cannot create, update or delete access plans when the setting is disabled.
+	 *
+	 * @return void
+	 */
+	public function test_instructor_cannot_manage_plans_when_setting_disabled() {
+
+		update_option( 'lifterlms_instructors_manage_access_plans', 'no' );
+
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$course     = $this->factory->course->create_and_get( array( 'sections' => 0 ) );
+		$course->instructors()->set_instructors( array( array( 'id' => $instructor ) ) );
+
+		$plan = new LLMS_Access_Plan( 'new', 'Plan' );
+		$plan->set( 'product_id', $course->get( 'id' ) );
+		$plan->set( 'price', 99 );
+
+		wp_set_current_user( $instructor );
+
+		$res = $this->perform_mock_request( 'POST', $this->route, array_merge( $this->sample_access_plan_args, array( 'post_id' => $course->get( 'id' ) ) ) );
+		$this->assertResponseStatusEquals( 403, $res );
+
+		$res = $this->perform_mock_request( 'POST', $this->route . '/' . $plan->get( 'id' ), array( 'price' => 0 ) );
+		$this->assertResponseStatusEquals( 403, $res );
+		$this->assertEquals( 99, ( new LLMS_Access_Plan( $plan->get( 'id' ) ) )->get( 'price' ) );
+
+		$res = $this->perform_mock_request( 'DELETE', $this->route . '/' . $plan->get( 'id' ) );
+		$this->assertResponseStatusEquals( 403, $res );
+
+		// An LMS manager still can.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'lms_manager' ) ) );
+		$res = $this->perform_mock_request( 'POST', $this->route . '/' . $plan->get( 'id' ), array( 'price' => 50 ) );
+		$this->assertResponseStatusEquals( 200, $res );
 	}
 
 }
