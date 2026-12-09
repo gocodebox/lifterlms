@@ -38,6 +38,133 @@ class LLMS_Admin_Post_Table_Instructors {
 		}
 
 		add_action( 'pre_get_posts', array( $this, 'pre_get_posts' ) );
+
+		add_action( 'bulk_edit_custom_box', array( $this, 'bulk_edit_custom_box' ), 10, 2 );
+		add_action( 'save_post', array( $this, 'save_bulk_edit' ), 10, 1 );
+	}
+
+	/**
+	 * Output the instructor fields on the bulk edit screen.
+	 *
+	 * @since [version]
+	 *
+	 * @param string $column_name Column name.
+	 * @param string $post_type   Post type slug.
+	 * @return void
+	 */
+	public function bulk_edit_custom_box( $column_name, $post_type ) {
+
+		if ( 'llms-instructors' !== $column_name || ! in_array( $post_type, $this->post_types, true ) ) {
+			return;
+		}
+
+		$users = wp_dropdown_users(
+			array(
+				'echo'              => false,
+				'id'                => 'llms-bulk-instructor-id',
+				'name'              => 'llms_bulk_instructor_id',
+				'option_none_value' => 0,
+				'role__in'          => array( 'administrator', 'lms_manager', 'instructor', 'instructors_assistant' ),
+				'show_option_none'  => __( '&mdash; Select &mdash;', 'lifterlms' ),
+			)
+		);
+		?>
+		<fieldset class="inline-edit-col-right">
+			<div class="inline-edit-col">
+				<label class="inline-edit-group">
+					<span class="title"><?php esc_html_e( 'Instructors', 'lifterlms' ); ?></span>
+					<select name="llms_bulk_instructor_action">
+						<option value=""><?php esc_html_e( '&mdash; No Change &mdash;', 'lifterlms' ); ?></option>
+						<option value="add"><?php esc_html_e( 'Add instructor', 'lifterlms' ); ?></option>
+						<option value="remove"><?php esc_html_e( 'Remove instructor', 'lifterlms' ); ?></option>
+						<option value="set"><?php esc_html_e( 'Set as the only instructor', 'lifterlms' ); ?></option>
+					</select>
+				</label>
+				<label class="inline-edit-group">
+					<span class="title"><?php esc_html_e( 'Instructor', 'lifterlms' ); ?></span>
+					<?php echo $users; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by wp_dropdown_users(). ?>
+				</label>
+			</div>
+		</fieldset>
+		<?php
+	}
+
+	/**
+	 * Save instructor changes made from the bulk edit screen.
+	 *
+	 * @since [version]
+	 *
+	 * @param int $post_id WP_Post ID.
+	 * @return void
+	 */
+	public function save_bulk_edit( $post_id ) {
+
+		if ( ! isset( $_REQUEST['bulk_edit'], $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( $_REQUEST['_wpnonce'] ), 'bulk-posts' ) ) {
+			return;
+		}
+
+		$action  = isset( $_REQUEST['llms_bulk_instructor_action'] ) ? sanitize_key( $_REQUEST['llms_bulk_instructor_action'] ) : '';
+		$user_id = isset( $_REQUEST['llms_bulk_instructor_id'] ) ? absint( $_REQUEST['llms_bulk_instructor_id'] ) : 0;
+
+		$this->bulk_update_instructors( $post_id, $action, $user_id );
+	}
+
+	/**
+	 * Add, remove, or set an instructor on a course or membership.
+	 *
+	 * @since [version]
+	 *
+	 * @param int    $post_id WP_Post ID.
+	 * @param string $action  Action to run: "add", "remove", or "set".
+	 * @param int    $user_id WP_User ID of the instructor.
+	 * @return bool Returns `true` when the instructors were updated.
+	 */
+	public function bulk_update_instructors( $post_id, $action, $user_id ) {
+
+		if ( ! in_array( $action, array( 'add', 'remove', 'set' ), true ) || ! get_userdata( $user_id ) ) {
+			return false;
+		}
+
+		if ( ! in_array( get_post_type( $post_id ), $this->post_types, true ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return false;
+		}
+
+		$post        = llms_get_post( $post_id );
+		$instructors = $post->get_instructors();
+		$ids         = array_map( 'absint', wp_list_pluck( $instructors, 'id' ) );
+		$has_user    = in_array( $user_id, $ids, true );
+
+		if ( 'add' === $action ) {
+			if ( $has_user ) {
+				return false;
+			}
+			$instructors[] = array( 'id' => $user_id );
+		} elseif ( 'remove' === $action ) {
+			// Keep at least one instructor, otherwise the model falls back to the post author.
+			if ( ! $has_user || 1 === count( $instructors ) ) {
+				return false;
+			}
+			$instructors = array_values(
+				array_filter(
+					$instructors,
+					function ( $instructor ) use ( $user_id ) {
+						return absint( $instructor['id'] ) !== $user_id;
+					}
+				)
+			);
+		} else {
+			if ( array( $user_id ) === $ids ) {
+				return false;
+			}
+			$instructors = array( array( 'id' => $user_id ) );
+		}
+
+		// Setting the instructors updates the post author, which runs `save_post` again.
+		remove_action( 'save_post', array( $this, 'save_bulk_edit' ), 10 );
+		$post->set_instructors( $instructors );
+		add_action( 'save_post', array( $this, 'save_bulk_edit' ), 10, 1 );
+
+		return true;
 	}
 
 	/**
