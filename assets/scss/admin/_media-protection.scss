@@ -1,6 +1,12 @@
-.llms-media-protection-warning {
+.llms-media-protection-warning,
+.llms-media-protection-error {
 	border-left: 4px solid $color-orange;
 	padding-left: 10px;
 	max-width: 400px;
 	margin: 10px 0;
+}
+
+.llms-media-protection-error {
+	border-left-color: $color-red;
+	color: $color-red;
 }
