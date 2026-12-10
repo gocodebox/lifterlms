@@ -857,6 +857,40 @@ class LLMS_Order extends LLMS_Post_Model {
 	}
 
 	/**
+	 * Retrieve a short description of the payment method used for the order, e.g. "Visa 4242".
+	 *
+	 * The description comes from the most recent successful transaction. It is skipped when that
+	 * transaction used a different gateway or source than the order has now, for example after
+	 * the payment method was switched, so a stale method is never shown.
+	 *
+	 * @since [version]
+	 *
+	 * @return string Payment method description or an empty string when none is known.
+	 */
+	public function get_payment_method_description() {
+
+		$description = '';
+		$txn         = $this->get_last_transaction( 'llms-txn-succeeded' );
+
+		if ( $txn && $txn->get( 'payment_gateway' ) === $this->get( 'payment_gateway' ) ) {
+			$source_id = $this->get( 'gateway_source_id' );
+			if ( ! $source_id || $txn->get( 'gateway_source_id' ) === $source_id ) {
+				$description = (string) $txn->get( 'gateway_source_description' );
+			}
+		}
+
+		/**
+		 * Filters the payment method description of an order.
+		 *
+		 * @since [version]
+		 *
+		 * @param string     $description Payment method description, e.g. "Visa 4242". Empty when unknown.
+		 * @param LLMS_Order $order       Order object.
+		 */
+		return apply_filters( 'llms_order_payment_method_description', $description, $this );
+	}
+
+	/**
 	 * Retrieve an LLMS_Post_Model object for the associated product
 	 *
 	 * @since 3.8.0

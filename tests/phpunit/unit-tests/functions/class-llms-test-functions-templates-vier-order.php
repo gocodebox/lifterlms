@@ -198,6 +198,31 @@ class LLMS_Test_Functions_Templates_View_Order extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test llms_template_view_order_information() shows the payment method description.
+	 *
+	 * @return void
+	 */
+	public function test_llms_template_view_order_information_payment_method_description() {
+
+		$order = $this->get_mock_order();
+
+		$res = $this->get_output( 'llms_template_view_order_information', array( $order ) );
+		$this->assertStringNotContainsString( '(Visa 4242)', $res );
+
+		$order->record_transaction(
+			array(
+				'amount'             => 10,
+				'source_id'          => $order->get( 'gateway_source_id' ),
+				'source_description' => 'Visa 4242',
+			)
+		);
+
+		$res = $this->get_output( 'llms_template_view_order_information', array( $order ) );
+		$this->assertStringContainsString( '(Visa 4242)', $res );
+
+	}
+
+	/**
 	 * Test llms_template_view_order_transactions() for an order with no transactions.
 	 *
 	 * @since 6.0.0

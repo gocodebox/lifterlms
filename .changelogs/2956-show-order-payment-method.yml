@@ -1,0 +1,3 @@
+significance: minor
+type: added
+entry: "Show the payment method used for an order, e.g. \"Visa 4242\", next to the payment gateway on the student dashboard order view."

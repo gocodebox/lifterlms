@@ -2197,4 +2197,59 @@ class LLMS_Test_LLMS_Order extends LLMS_PostModelUnitTestCase {
 		$gateway->supports = $gw_original_supports;
 	}
 
+	/**
+	 * Test get_payment_method_description().
+	 *
+	 * @return void
+	 */
+	public function test_get_payment_method_description() {
+
+		$this->obj->set( 'payment_gateway', 'manual' );
+		$this->obj->set( 'gateway_source_id', 'card_1' );
+
+		// No transaction yet.
+		$this->assertSame( '', $this->obj->get_payment_method_description() );
+
+		// Failed transactions are ignored.
+		$this->obj->record_transaction(
+			array(
+				'amount'             => 10,
+				'status'             => 'llms-txn-failed',
+				'source_id'          => 'card_1',
+				'source_description' => 'Visa 4242',
+			)
+		);
+		$this->assertSame( '', $this->obj->get_payment_method_description() );
+
+		// Successful transaction with the same gateway and source.
+		$txn = $this->obj->record_transaction(
+			array(
+				'amount'             => 10,
+				'source_id'          => 'card_1',
+				'source_description' => 'Visa 4242',
+			)
+		);
+		$this->assertSame( 'Visa 4242', $this->obj->get_payment_method_description() );
+
+		// Source switched after the last payment: the old card must not show.
+		$this->obj->set( 'gateway_source_id', 'card_2' );
+		$this->assertSame( '', $this->obj->get_payment_method_description() );
+
+		// Order without a source ID falls back to the gateway match.
+		$this->obj->set( 'gateway_source_id', '' );
+		$this->assertSame( 'Visa 4242', $this->obj->get_payment_method_description() );
+
+		// Gateway switched after the last payment.
+		$this->obj->set( 'payment_gateway', 'another-gateway' );
+		$this->assertSame( '', $this->obj->get_payment_method_description() );
+
+		// Filter.
+		$filter = function( $description, $order ) {
+			return 'Filtered ' . $order->get( 'id' );
+		};
+		add_filter( 'llms_order_payment_method_description', $filter, 10, 2 );
+		$this->assertSame( 'Filtered ' . $this->obj->get( 'id' ), $this->obj->get_payment_method_description() );
+		remove_filter( 'llms_order_payment_method_description', $filter, 10 );
+	}
+
 }

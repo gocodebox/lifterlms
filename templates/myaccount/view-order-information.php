@@ -5,7 +5,8 @@
  * @package LifterLMS/Templates
  *
  * @since 6.0.0
- * @version 6.0.0
+ * @since [version] Show the payment method description next to the gateway title.
+ * @version [version]
  *
  * @var LLMS_Order                    $order   Current order object.
  * @var LLMS_Payment_Gateway|WP_Error $gateway Instance of the LLMS_Payment_Gateway extending class used for the payment.
@@ -129,6 +130,10 @@ defined( 'ABSPATH' ) || exit;
 						<?php echo esc_html( $order->get( 'payment_gateway' ) ); ?>
 					<?php else : ?>
 						<?php echo esc_html( $gateway->get_title() ); ?>
+					<?php endif; ?>
+					<?php $payment_method = $order->get_payment_method_description(); ?>
+					<?php if ( $payment_method ) : ?>
+						(<?php echo esc_html( $payment_method ); ?>)
 					<?php endif; ?>
 					<?php
 						/**
