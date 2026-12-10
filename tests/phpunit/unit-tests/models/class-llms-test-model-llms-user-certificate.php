@@ -693,6 +693,47 @@ class LLMS_Test_LLMS_User_Certificate extends LLMS_PostModelUnitTestCase {
 	}
 
 	/**
+	 * Shortcodes in merged data are not run, while shortcodes in the template still are.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_merge_content_does_not_run_shortcodes_in_merge_data() {
+
+		add_shortcode(
+			'llms_test_probe',
+			function () {
+				return 'PROBE-EXECUTED';
+			}
+		);
+		$filter = function ( $codes ) {
+			$codes['{custom_code}'] = 'Custom [llms_test_probe]';
+			return $codes;
+		};
+		add_filter( 'llms_certificate_merge_data', $filter );
+
+		$user = $this->factory->student->create_and_get(
+			array(
+				'first_name' => 'Eve [llms_test_probe]',
+				'last_name'  => 'Guest [llms_test_probe]x[/llms_test_probe]',
+			)
+		);
+
+		$template = $this->create_certificate_template( 'Title', '{first_name} {last_name} | {custom_code} | [llms_test_probe]' );
+		$earned   = $this->earn_certificate( $user->get( 'id' ), $template, $this->factory->post->create() );
+		$content  = ( new LLMS_User_Certificate( $earned[1] ) )->get( 'content', true );
+
+		remove_filter( 'llms_certificate_merge_data', $filter );
+		remove_shortcode( 'llms_test_probe' );
+
+		$this->assertSame(
+			'Eve [llms_test_probe] Guest [llms_test_probe]x[/llms_test_probe] | Custom [llms_test_probe] | PROBE-EXECUTED',
+			html_entity_decode( $content )
+		);
+	}
+
+	/**
 	 * Test merge_content()
 	 *
 	 * @since 6.0.0
