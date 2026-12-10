@@ -1169,13 +1169,13 @@ class LLMS_Test_AJAX_Handler extends LLMS_UnitTestCase {
 		$this->assertTrue( $died );
 		$this->assertEmpty( get_posts( array( 'post_type' => array( 'post', 'page', 'course', 'llms_access_plan' ), 'post_status' => 'any', 'title' => 'Forged page' ) ) );
 
-		// An instructor's assistant on a course can save plans, but not choose the saved post's type, author, or status.
-		$assistant = $this->factory->user->create( array( 'role' => 'instructors_assistant' ) );
-		$course    = $this->factory->course->create( array( 'sections' => 0, 'post_author' => $admin ) );
-		llms_get_post( $course )->set_instructors( array( array( 'id' => $admin ), array( 'id' => $assistant ) ) );
+		// An instructor on a course can save plans, but not choose the saved post's type, author, or status.
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$course     = $this->factory->course->create( array( 'sections' => 0, 'post_author' => $admin ) );
+		llms_get_post( $course )->set_instructors( array( array( 'id' => $admin ), array( 'id' => $instructor ) ) );
 		$existing = llms_insert_access_plan( array( 'product_id' => $course, 'title' => 'Existing', 'price' => 10 ) );
 
-		wp_set_current_user( $assistant );
+		wp_set_current_user( $instructor );
 		update_option( 'lifterlms_instructors_manage_access_plans', 'yes' );
 		$res = LLMS_AJAX_Handler::llms_update_access_plans(
 			array(
@@ -1244,6 +1244,68 @@ class LLMS_Test_AJAX_Handler extends LLMS_UnitTestCase {
 		$this->assertSame( array(), $res['errors'] );
 		$this->assertEquals( 0, llms_get_post( $plan->get( 'id' ) )->get( 'price' ) );
 		$this->assertTrue( LLMS_AJAX_Handler::delete_access_plan( array( 'plan_id' => $plan->get( 'id' ) ) ) );
+	}
+
+	/**
+	 * Instructor's assistants can edit the access plans of their course, but cannot create or delete them.
+	 *
+	 * @return void
+	 */
+	public function test_access_plans_assistant_can_only_edit() {
+
+		$assistant = $this->factory->user->create( array( 'role' => 'instructors_assistant' ) );
+		$course    = $this->factory->course->create( array( 'sections' => 0 ) );
+		llms_get_post( $course )->set_instructors( array( array( 'id' => $assistant ) ) );
+		$plan = llms_insert_access_plan( array( 'product_id' => $course, 'title' => 'Plan', 'price' => 10 ) );
+
+		wp_set_current_user( $assistant );
+		update_option( 'lifterlms_instructors_manage_access_plans', 'yes' );
+
+		// The existing plan is saved, the new one is not.
+		$res = LLMS_AJAX_Handler::llms_update_access_plans(
+			array(
+				'post_id' => $course,
+				'plans'   => array(
+					array( 'title' => 'New plan', 'price' => 25, 'menu_order' => 1 ),
+					array( 'id' => $plan->get( 'id' ), 'title' => 'Renamed', 'price' => 20, 'menu_order' => 2 ),
+				),
+			)
+		);
+		$this->assertCount( 1, $res['errors'] );
+		$this->assertWPErrorCodeEquals( 'unauthorized-plan', $res['errors'][0] );
+
+		$product = new LLMS_Product( $course );
+		$plans   = $product->get_access_plans( false, false );
+		$this->assertCount( 1, $plans );
+		$this->assertEquals( 'Renamed', $plans[0]->get( 'title' ) );
+		$this->assertEquals( 20, $plans[0]->get( 'price' ) );
+
+		// No buttons to add plans or to delete the saved one (the trash icon left is the one of the hidden new plan model).
+		$this->assertStringNotContainsString( 'id="llms-new-access-plan"', $res['html'] );
+		$this->assertStringNotContainsString( 'id="llms-access-plan-dialog"', $res['html'] );
+		$this->assertStringContainsString( 'id="llms-save-access-plans"', $res['html'] );
+		$this->assertSame( 1, substr_count( $res['html'], 'llms-plan-delete' ) );
+
+		$died = false;
+		ob_start(); // Closed by _wp_die_handler().
+		try {
+			LLMS_AJAX_Handler::delete_access_plan( array( 'plan_id' => $plan->get( 'id' ) ) );
+			ob_end_clean();
+		} catch ( WPAjaxDieContinueException $e ) {
+			$died = true;
+		}
+		$this->assertTrue( $died );
+		$this->assertEquals( 'publish', get_post_status( $plan->get( 'id' ) ) );
+
+		// An instructor gets the buttons.
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		llms_get_post( $course )->set_instructors( array( array( 'id' => $instructor ) ) );
+		wp_set_current_user( $instructor );
+		$metabox       = new LLMS_Meta_Box_Product();
+		$metabox->post = get_post( $course );
+		$html          = $metabox->get_html();
+		$this->assertStringContainsString( 'id="llms-new-access-plan"', $html );
+		$this->assertSame( 2, substr_count( $html, 'llms-plan-delete' ) );
 	}
 
 	/**

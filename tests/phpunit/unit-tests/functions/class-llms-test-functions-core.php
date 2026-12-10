@@ -1126,6 +1126,24 @@ class LLMS_Test_Functions_Core extends LLMS_UnitTestCase {
 			}
 		}
 
+		// With the setting on, assistants can edit plans but cannot create or delete them.
+		foreach ( array( 'create', 'delete' ) as $action ) {
+			foreach ( array_merge( $expected['yes'], array( 'assistant' => false ) ) as $user => $can ) {
+				wp_set_current_user( $users[ $user ] );
+				$this->assertSame( $can, llms_current_user_can_manage_access_plans( $course, $action ), "{$user} {$action}" );
+			}
+		}
+
+		// Same for memberships.
+		$membership = $this->factory->membership->create( array( 'post_author' => $instructor ) );
+		llms_get_post( $membership )->set_instructors( array( array( 'id' => $instructor ), array( 'id' => $assistant ) ) );
+		foreach ( array( 'create', 'edit', 'delete' ) as $action ) {
+			wp_set_current_user( $instructor );
+			$this->assertTrue( llms_current_user_can_manage_access_plans( $membership, $action ) );
+			wp_set_current_user( $assistant );
+			$this->assertSame( 'edit' === $action, llms_current_user_can_manage_access_plans( $membership, $action ) );
+		}
+
 		// Instructors never manage the plans of a course they cannot edit.
 		wp_set_current_user( $instructor );
 		$this->assertFalse( llms_current_user_can_manage_access_plans( $other ) );

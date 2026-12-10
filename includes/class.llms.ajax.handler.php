@@ -160,7 +160,7 @@ class LLMS_AJAX_Handler {
 		if ( ! $access_plan instanceof LLMS_Access_Plan || ! $access_plan->get( 'product_id' ) ) {
 			wp_die();
 		}
-		if ( ! llms_current_user_can_manage_access_plans( $access_plan->get( 'product_id' ) ) ) {
+		if ( ! llms_current_user_can_manage_access_plans( $access_plan->get( 'product_id' ), 'delete' ) ) {
 			wp_die();
 		}
 
@@ -1483,6 +1483,9 @@ class LLMS_AJAX_Handler {
 					$errors[] = new WP_Error( 'unauthorized-plan', esc_html__( 'Access plan does not belong to this product.', 'lifterlms' ) );
 					continue;
 				}
+			} elseif ( ! llms_current_user_can_manage_access_plans( $post_id, 'create' ) ) {
+				$errors[] = new WP_Error( 'unauthorized-plan', esc_html__( 'You are not allowed to create access plans.', 'lifterlms' ) );
+				continue;
 			}
 
 			// Ensure we can switch plans that used to be paid to free.

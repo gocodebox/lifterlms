@@ -402,47 +402,45 @@ class LLMS_REST_Test_Access_Plans extends LLMS_REST_Unit_Test_Case_Posts {
 		);
 		$this->assertResponseStatusEquals( 204, $response );
 
-		// Check the same happens with intructors assistants
+		// Instructor's assistants can update the plans of the course, but cannot create or delete them.
+		wp_set_current_user( $instructor );
+		$response = $this->perform_mock_request( 'POST', $this->route, $sample_args );
+		$plan_id  = $response->get_data()['id'];
 
-		// Instructor's Assistant of the Course with post_id can manipulate.
 		wp_set_current_user( $assistant );
 
-		$sample_args = array_merge(
-			$this->sample_access_plan_args,
+		// Creation is not allowed.
+		$response = $this->perform_mock_request( 'POST', $this->route, $sample_args );
+		$this->assertResponseStatusEquals( 403, $response );
+
+		// Update is allowed, also when the request includes the plan's current product.
+		$response = $this->perform_mock_request(
+			'POST',
+			$this->route . '/' . $plan_id,
 			array(
+				'title'   => 'Title can change',
 				'post_id' => $course->get( 'id' ),
 			)
 		);
-
-		// Creation is allowed.
-		$response = $this->perform_mock_request(
-			'POST',
-			$this->route,
-			$sample_args
-		);
-
-		$this->assertResponseStatusEquals( 201, $response );
-		$new_plan_id = $response->get_data()['id'];
-
-		// Update is allowed.
-		$response = $this->perform_mock_request(
-			'POST',
-			$this->route . '/' . $new_plan_id,
-			array(
-				'title' => 'Title can change',
-			)
-		);
-
-		// Update is allowed.
 		$this->assertResponseStatusEquals( 200, $response );
 
-		// Deletion is allowed.
-		$response = $this->perform_mock_request(
-			'DELETE',
-			$this->route . '/' . $new_plan_id
-		);
-		$this->assertResponseStatusEquals( 204, $response );
+		// Moving the plan to another course is not allowed.
+		$other_course = $this->factory->course->create_and_get();
+		$other_course->set_instructors( array( array( 'id' => $assistant ) ) );
+		$response = $this->perform_mock_request( 'POST', $this->route . '/' . $plan_id, array( 'post_id' => $other_course->get( 'id' ) ) );
+		$this->assertResponseStatusEquals( 403, $response );
 
+		// Deletion is not allowed.
+		$response = $this->perform_mock_request( 'DELETE', $this->route . '/' . $plan_id );
+		$this->assertResponseStatusEquals( 403, $response );
+		$this->assertEquals( 'publish', get_post_status( $plan_id ) );
+
+		// A generic publishing capability does not allow creation either.
+		get_user_by( 'id', $assistant )->add_cap( 'publish_posts' );
+		wp_set_current_user( 0 );
+		wp_set_current_user( $assistant );
+		$response = $this->perform_mock_request( 'POST', $this->route, $sample_args );
+		$this->assertResponseStatusEquals( 403, $response );
 	}
 
 	/**
