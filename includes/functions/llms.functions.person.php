@@ -266,19 +266,27 @@ function llms_get_minimum_password_strength_name( $strength = 'strong' ) {
  *
  * @since 11.0.0
  *
- * @param string $strength Minimum password strength. Accepts "strong", "medium", or "weak".
+ * @param string $strength   Minimum password strength. Accepts "strong", "medium", or "weak".
+ * @param int    $min_length Minimum password length. Default 8.
  * @return string
  */
-function llms_get_password_meter_description( $strength = 'weak' ) {
+function llms_get_password_meter_description( $strength = 'weak', $min_length = 8 ) {
+
+	$min_length = absint( $min_length );
 
 	if ( 'weak' === $strength ) {
-		return __( 'A password with at least 8 characters is required. To make it stronger, use both upper and lower case letters, numbers, and symbols.', 'lifterlms' );
+		return sprintf(
+			// Translators: %d = Minimum password length.
+			__( 'A password with at least %d characters is required. To make it stronger, use both upper and lower case letters, numbers, and symbols.', 'lifterlms' ),
+			$min_length
+		);
 	}
 
 	return sprintf(
-		// Translators: %s = Minimum password strength.
-		__( 'A %s password is required with at least 8 characters. To make it stronger, use both upper and lower case letters, numbers, and symbols.', 'lifterlms' ),
-		llms_get_minimum_password_strength_name( $strength )
+		// Translators: %1$s = Minimum password strength; %2$d = Minimum password length.
+		__( 'A %1$s password is required with at least %2$d characters. To make it stronger, use both upper and lower case letters, numbers, and symbols.', 'lifterlms' ),
+		llms_get_minimum_password_strength_name( $strength ),
+		$min_length
 	);
 }
 
