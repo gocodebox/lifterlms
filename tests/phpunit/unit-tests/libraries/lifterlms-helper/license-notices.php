@@ -343,7 +343,7 @@ class LLMS_Helper_Test_License_Notices extends LLMS_Helper_Unit_Test_Case {
 	/**
 	 * A valid bundle key covers the add-ons LifterLMS.com reports for it now, not only those it covered when it was activated.
 	 *
-	 * @since [version]
+	 * @since 11.1.4
 	 *
 	 * @return void
 	 */

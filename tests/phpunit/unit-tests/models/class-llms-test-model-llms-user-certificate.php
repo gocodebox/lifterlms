@@ -695,7 +695,7 @@ class LLMS_Test_LLMS_User_Certificate extends LLMS_PostModelUnitTestCase {
 	/**
 	 * Shortcodes in merged data are not run, while shortcodes in the template still are.
 	 *
-	 * @since [version]
+	 * @since 11.1.4
 	 *
 	 * @return void
 	 */
