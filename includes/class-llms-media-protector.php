@@ -691,6 +691,14 @@ class LLMS_Media_Protector {
 				// Ignore empty and invalid quiz IDs.
 				$authorized_quiz_ids = array_filter( array_map( 'absint', (array) get_post_meta( $media_id, '_llms_quiz_id', true ) ) );
 
+				// Only quizzes the student is still enrolled in count, the same check as viewing the quiz.
+				$authorized_quiz_ids = array_filter(
+					$authorized_quiz_ids,
+					function ( $quiz_id ) use ( $user_id ) {
+						return 'llms_quiz' === get_post_type( $quiz_id ) && ! llms_is_quiz_accessible( $quiz_id, $user_id );
+					}
+				);
+
 				// Any attempt counts: an incomplete one is the quiz being taken, a finished one shows its images on the results page.
 				if ( $authorized_quiz_ids && llms_get_student()->quizzes()->get_all( $authorized_quiz_ids ) ) {
 					$is_authorized = true;

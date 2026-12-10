@@ -214,6 +214,7 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 		$quiz_id = $course->get_quizzes()[0];
 
 		$student_id = $this->factory->student->create();
+		llms_enroll_student( $student_id, $course->get( 'id' ) );
 		wp_set_current_user( $student_id );
 		LLMS_Quiz_Attempt::init( $quiz_id, llms_get_post( $quiz_id )->get( 'lesson_id' ), $student_id )->start();
 
@@ -277,6 +278,11 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 		$attempt->end();
 		$protector->invalidate_authorization_cache( $media_id, $student_id );
 		$this->assertTrue( $protector->is_authorized_to_view( $student_id, $media_id ) );
+
+		// The attempt no longer counts once the student's enrollment ends.
+		llms_unenroll_student( $student_id, $course->get( 'id' ), 'cancelled', 'any' );
+		$protector->invalidate_authorization_cache( $media_id, $student_id );
+		$this->assertFalse( $protector->is_authorized_to_view( $student_id, $media_id ) );
 
 		// Another enrolled student who has not attempted the quiz.
 		$other_id = $this->factory->student->create();
