@@ -1,0 +1,5 @@
+significance: patch
+type: fixed
+entry: "Fixed list and get abilities failing with an invalid output error when a registered meta field, such as Elementor page settings, has no valid value."
+links:
+  - "#3586"

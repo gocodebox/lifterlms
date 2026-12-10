@@ -452,4 +452,86 @@ class LLMS_REST_Test_Ability_Factory extends LLMS_REST_Unit_Test_Case_Server {
 			$this->assertStringNotContainsString( '"properties":[]', wp_json_encode( $schema ) );
 		}
 	}
+
+	/**
+	 * Test that read outputs validate when registered meta is returned as `null`.
+	 *
+	 * WordPress returns `null` for a registered meta value that fails its own schema, such as
+	 * Elementor's `_elementor_page_settings` object meta, whose default is the string `'{}'`.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_output_schema_accepts_null_meta_values() {
+
+		$meta_args = array(
+			'single'       => true,
+			'type'         => 'object',
+			'show_in_rest' => array(
+				'schema' => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'hide_title' => array(
+							'type' => 'string',
+							'enum' => array( 'yes', 'no' ),
+						),
+					),
+					'default'              => '{}',
+					'additionalProperties' => true,
+				),
+			),
+		);
+		register_post_meta( 'lesson', '_elementor_page_settings', $meta_args );
+		register_post_meta( 'course', '_elementor_page_settings', $meta_args );
+
+		wp_set_current_user( $this->user_allowed );
+
+		$course  = $this->factory->course->create_and_get( array( 'sections' => 1, 'lessons' => 2 ) );
+		$section = $course->get_sections()[0];
+		$lessons = $section->get_lessons( 'ids' );
+
+		// One lesson without the meta (invalid default) and one with a value outside the meta's enum.
+		update_post_meta( $lessons[1], '_elementor_page_settings', array( 'hide_title' => '' ) );
+
+		$configs = array(
+			array(
+				array(
+					'method'     => 'GET',
+					'route'      => '/llms/v1/lessons',
+					'operation'  => 'list',
+					'controller' => 'LLMS_REST_Lessons_Controller',
+				),
+				array(
+					'parent'  => $section->get( 'id' ),
+					'orderby' => 'order',
+				),
+			),
+			array(
+				array(
+					'method'     => 'GET',
+					'route'      => '/llms/v1/courses/{id}',
+					'operation'  => 'get',
+					'controller' => 'LLMS_REST_Courses_Controller',
+				),
+				array( 'id' => $course->get( 'id' ) ),
+			),
+		);
+
+		foreach ( $configs as list( $config, $input ) ) {
+
+			$output = LLMS_Unit_Test_Util::call_method( 'LLMS_REST_Ability_Factory', 'execute', array( $config, $input ) );
+			$schema = LLMS_Unit_Test_Util::call_method( 'LLMS_REST_Ability_Factory', 'get_output_schema', array( $config ) );
+			$items  = 'list' === $config['operation'] ? $output : array( $output );
+
+			$this->assertNotEmpty( $items );
+			foreach ( $items as $item ) {
+				$this->assertNull( $item['meta']['_elementor_page_settings'] );
+			}
+			$this->assertTrue( rest_validate_value_from_schema( $output, $schema, 'output' ) );
+		}
+
+		unregister_post_meta( 'lesson', '_elementor_page_settings' );
+		unregister_post_meta( 'course', '_elementor_page_settings' );
+	}
 }
