@@ -177,6 +177,7 @@ class LLMS_Helper_Keys {
 					}
 
 					if ( $key_data['status'] ) {
+						self::refresh_license_key_add_ons( $key, $key_data );
 						continue;
 					}
 
@@ -396,6 +397,32 @@ class LLMS_Helper_Keys {
 		}
 
 		return $keys;
+	}
+
+	/**
+	 * Update the add-ons covered by a saved license key to the ones LifterLMS.com reports.
+	 *
+	 * LifterLMS.com lists the add-ons a key covers when it is checked, the same way as when it is
+	 * activated. The list grows when an add-on is added to the key's bundle, so a site that only
+	 * stored the list on activation would report the new add-on as unlicensed.
+	 *
+	 * The stored list is kept when the api call lacks one.
+	 *
+	 * @since 11.1.4
+	 *
+	 * @param string $key      License key.
+	 * @param array  $key_data Details of the key's activation from the api call.
+	 * @return boolean True if the stored add-ons changed, false otherwise.
+	 */
+	private static function refresh_license_key_add_ons( $key, $key_data ) {
+
+		$keys = llms_helper_options()->get_license_keys();
+		if ( ! isset( $keys[ $key ] ) || ! isset( $key_data['addons'] ) || ! is_array( $key_data['addons'] ) ) {
+			return false;
+		}
+
+		$keys[ $key ]['addons'] = $key_data['addons'];
+		return llms_helper_options()->set_license_keys( $keys );
 	}
 
 	/**
