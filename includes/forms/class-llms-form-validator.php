@@ -470,6 +470,61 @@ class LLMS_Form_Validator {
 	}
 
 	/**
+	 * Ensure the password is not the same as the value of another form field.
+	 *
+	 * Mirrors the password strength meter check: zxcvbn scores a password equal to another
+	 * field value as "very weak", so it fails any minimum strength above "very weak".
+	 * Runs only when the form has the password strength meter enabled.
+	 *
+	 * @since [version]
+	 *
+	 * @param array   $posted_data Array of posted data.
+	 * @param array[] $fields      Array of LifterLMS form fields.
+	 * @return WP_Error|true
+	 */
+	public function validate_password_reuse( $posted_data, $fields ) {
+
+		$forms    = LLMS_Forms::instance();
+		$meter    = $forms->get_field_by( $fields, 'id', 'llms-password-strength-meter' );
+		$password = $forms->get_field_by( $fields, 'id', 'password' );
+
+		if ( ! $meter || ! $password || empty( $posted_data[ $password['name'] ] ) || ! is_string( $posted_data[ $password['name'] ] ) ) {
+			return true;
+		}
+
+		$min_strength = ! empty( $meter['min_strength'] ) ? $meter['min_strength'] : 'weak';
+		if ( 'very-weak' === $min_strength ) {
+			return true;
+		}
+
+		// Compare the sanitized values, as these are the values saved to the user.
+		$normalize = function ( $value ) {
+			$value = sanitize_text_field( $value );
+			return function_exists( 'mb_strtolower' ) ? mb_strtolower( $value ) : strtolower( $value );
+		};
+
+		$pass = $normalize( $posted_data[ $password['name'] ] );
+
+		foreach ( $fields as $field ) {
+
+			if ( empty( $field['name'] ) || empty( $field['type'] ) || ! in_array( $field['type'], array( 'text', 'email', 'tel', 'number' ), true ) ) {
+				continue;
+			}
+
+			$value = isset( $posted_data[ $field['name'] ] ) ? $posted_data[ $field['name'] ] : '';
+			if ( is_string( $value ) && '' !== $pass && $normalize( $value ) === $pass ) {
+				return new WP_Error(
+					'llms-form-field-password-reuse',
+					__( 'This password includes your name, email, or other information from this form. Choose a password that doesn\'t include those details.', 'lifterlms' ),
+					array( $password, $field )
+				);
+			}
+		}
+
+		return true;
+	}
+
+	/**
 	 * Ensure that all of the forms required fields are present in the submitted data.
 	 *
 	 * @since 5.0.0
