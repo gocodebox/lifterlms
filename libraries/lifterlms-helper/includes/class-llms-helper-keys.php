@@ -408,7 +408,7 @@ class LLMS_Helper_Keys {
 	 *
 	 * The stored list is kept when the api call lacks one.
 	 *
-	 * @since [version]
+	 * @since 11.1.4
 	 *
 	 * @param string $key      License key.
 	 * @param array  $key_data Details of the key's activation from the api call.
