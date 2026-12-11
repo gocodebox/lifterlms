@@ -79,6 +79,11 @@ class LLMS_Test_Table_Quizzes extends LLMS_UnitTestCase {
 
 		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
 
+		$columns = $this->table->get_columns();
+		$this->assertEquals( 'Pending Review', $columns['pending']['title'] );
+		$this->assertEquals( 'Pending Review', $columns['pending']['filterable']['pending'] );
+		$this->assertEquals( 'All Quizzes', $this->table->get_filter_placeholder( 'pending', array() ) );
+
 		$course   = $this->factory->course->create_and_get( array(
 			'sections' => 1,
 			'lessons'  => 3,
@@ -90,9 +95,16 @@ class LLMS_Test_Table_Quizzes extends LLMS_UnitTestCase {
 
 		$student_id = $this->factory->student->create();
 
-		// No quiz has a pending attempt yet.
-		$this->table->get_results( array( 'filter' => 'pending', 'filterby' => 'pending' ) );
-		$this->assertEquals( array(), $this->table->get_tbody_data() );
+		// Load rows before applying the empty filter to the same table instance.
+		$table = new LLMS_Table_Quizzes();
+		$table->get_results();
+		$this->assertNotEmpty( $table->get_tbody_data() );
+
+		// No quiz has a pending attempt yet, so previous rows and pagination are cleared.
+		$table->get_results( array( 'filter' => 'pending', 'filterby' => 'pending' ) );
+		$this->assertEquals( array(), $table->get_tbody_data() );
+		$this->assertEquals( 0, $table->get_max_pages() );
+		$this->assertTrue( $table->is_last_page() );
 
 		// One graded attempt and one pending attempt on different quizzes.
 		$this->take_quiz( $quiz_ids[0], $student_id );

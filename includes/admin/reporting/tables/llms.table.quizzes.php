@@ -359,6 +359,9 @@ class LLMS_Table_Quizzes extends LLMS_Admin_Table {
 		if ( 'pending' === $this->filterby && 'pending' === $this->filter ) {
 			$quiz_ids = $this->get_quiz_ids_awaiting_review();
 			if ( empty( $quiz_ids ) ) {
+				$this->tbody_data   = array();
+				$this->max_pages    = 0;
+				$this->is_last_page = true;
 				return;
 			}
 			$query_args['post__in'] = $quiz_ids;
@@ -414,6 +417,24 @@ class LLMS_Table_Quizzes extends LLMS_Admin_Table {
 		}
 
 		$this->tbody_data = $query->posts;
+	}
+
+	/**
+	 * Get the text for the default option of a filterable column.
+	 *
+	 * @since [version]
+	 *
+	 * @param string $column_id   The ID of the column.
+	 * @param mixed  $column_data The column data.
+	 * @return string
+	 */
+	public function get_filter_placeholder( $column_id, $column_data ) {
+
+		if ( 'pending' === $column_id ) {
+			return apply_filters( "llms_table_get_{$this->id}_filter_placeholder", __( 'All Quizzes', 'lifterlms' ), $column_id );
+		}
+
+		return parent::get_filter_placeholder( $column_id, $column_data );
 	}
 
 	/**
@@ -491,9 +512,9 @@ class LLMS_Table_Quizzes extends LLMS_Admin_Table {
 			'pending'  => array(
 				'exportable' => true,
 				'filterable' => array(
-					'pending' => __( 'Awaiting Review', 'lifterlms' ),
+					'pending' => __( 'Pending Review', 'lifterlms' ),
 				),
-				'title'      => __( 'Awaiting Review', 'lifterlms' ),
+				'title'      => __( 'Pending Review', 'lifterlms' ),
 				'sortable'   => false,
 			),
 			'actions'  => array(
