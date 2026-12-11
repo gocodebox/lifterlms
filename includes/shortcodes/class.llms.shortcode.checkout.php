@@ -76,15 +76,7 @@ class LLMS_Shortcode_Checkout {
 				 * @since 4.2.0
 				 */
 				if ( apply_filters( 'llms_display_checkout_form_enrolled_students_notice', true, $atts['plan'] ) ) {
-					llms_print_notice(
-						sprintf(
-							// Translators: %2$s = The product type (course/membership); %1$s = product permalink.
-							__( 'You already have access to this %2$s! Visit your dashboard <a href="%1$s">here.</a>', 'lifterlms' ),
-							llms_get_page_url( 'myaccount' ),
-							$atts['product']->get_post_type_label()
-						),
-						'notice'
-					);
+					llms_print_notice( llms_get_already_enrolled_message( $atts['plan'] ), 'notice' );
 				}
 
 				/**

@@ -588,6 +588,12 @@ CREATE TABLE `{$wpdb->prefix}lifterlms_lesson_time_sessions` (
 
 		LLMS_Site::set_lock_url();
 		self::create_tables();
+
+		// Sites installed before this setting existed keep letting instructors manage access plans.
+		if ( ! is_null( get_option( 'lifterlms_current_version', null ) ) ) {
+			add_option( 'lifterlms_instructors_manage_access_plans', 'yes' );
+		}
+
 		self::create_options();
 		LLMS_Roles::install();
 

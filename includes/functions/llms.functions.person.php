@@ -39,7 +39,7 @@ function llms_can_user_bypass_restrictions( $user = null, $post_id = null ) {
 	 * Return a boolean to bypass the default role and capability checks. Return null
 	 * (the default) to run the standard logic.
 	 *
-	 * @since [version]
+	 * @since 11.1.4
 	 *
 	 * @param bool|null         $can_bypass Whether the user can bypass restrictions. Default null.
 	 * @param LLMS_Student      $user       LLMS_Student object for the user being checked.

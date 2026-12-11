@@ -1,6 +1,23 @@
 LifterLMS Changelog
 ===================
 
+v11.1.4 - 2026-12-10
+--------------------
+
+##### New Features
+
++ Added the `llms_can_user_bypass_restrictions` filter to allow custom and third-party roles to bypass enrollment, drip, and prerequisite restrictions.
+
+##### Bug Fixes
+
++ Improved license key status checks.
+
+##### Security Fixes
+
++ Additional checks when authorizing protected media. Thanks Ipul!
++ Additional security enhancements.
+
+
 v11.1.3 - 2026-12-07
 --------------------
 

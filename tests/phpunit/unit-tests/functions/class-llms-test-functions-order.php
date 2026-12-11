@@ -777,4 +777,33 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 
 	}
 
+	/**
+	 * Test llms_get_already_enrolled_message().
+	 *
+	 * @return void
+	 */
+	public function test_llms_get_already_enrolled_message() {
+
+		$course_id = $this->factory->post->create( array( 'post_type' => 'course' ) );
+		$plan      = llms_insert_access_plan( array(
+			'price'      => 10,
+			'product_id' => $course_id,
+		) );
+
+		$message = llms_get_already_enrolled_message( $plan );
+		$this->assertStringContainsString( 'href="' . get_permalink( $course_id ) . '"', $message );
+		$this->assertStringNotContainsString( 'dashboard', $message );
+
+		// Filter can change the message.
+		$handler = function( $message, $filtered_plan, $product ) use ( $plan, $course_id ) {
+			$this->assertSame( $plan, $filtered_plan );
+			$this->assertSame( $course_id, $product->get( 'id' ) );
+			return 'Custom';
+		};
+		add_filter( 'llms_checkout_enrolled_notice', $handler, 10, 3 );
+		$this->assertSame( 'Custom', llms_get_already_enrolled_message( $plan ) );
+		remove_filter( 'llms_checkout_enrolled_notice', $handler, 10 );
+
+	}
+
 }

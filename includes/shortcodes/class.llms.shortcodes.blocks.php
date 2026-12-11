@@ -77,7 +77,7 @@ class LLMS_Shortcodes_Blocks {
 				'render' => array( 'LLMS_Shortcode_Course_Author', 'output' ),
 			),
 			'course-continue'      => array(
-				'render' => array( 'LLMS_Shortcode_Course_Continue', 'output' ),
+				'render' => array( $this, 'render_course_continue' ),
 			),
 			'course-meta-info'     => array(
 				'render' => array( 'LLMS_Shortcode_Course_Meta_Info', 'output' ),
@@ -244,6 +244,38 @@ class LLMS_Shortcodes_Blocks {
 		remove_filter( 'llms_product_is_purchasable', '__return_true' );
 
 		return $html;
+	}
+
+	/**
+	 * Renders the course progress with continue button block.
+	 *
+	 * The progress and button are only displayed to enrolled students, so in the editor
+	 * preview a sample is returned when the current user is not enrolled.
+	 *
+	 * @since [version]
+	 *
+	 * @param array $attributes The block attributes.
+	 * @return string
+	 */
+	public function render_course_continue( array $attributes ): string {
+
+		$html = LLMS_Shortcode_Course_Continue::instance()->output( $attributes );
+
+		if ( $html || ! llms_is_editor_block_rendering() ) {
+			return $html;
+		}
+
+		$post_id = ! empty( $attributes['course_id'] ) ? absint( $attributes['course_id'] ) : get_the_ID();
+
+		if ( ! $post_id || ( 'course' !== get_post_type( $post_id ) && ! llms_get_post_parent_course( $post_id ) ) ) {
+			return '';
+		}
+
+		return sprintf(
+			'<div class="llms-course-progress">%1$s<a class="llms-button-primary llms-course-continue-button wp-element-button" href="#">%2$s</a></div>',
+			llms_get_progress_bar_html( 50 ),
+			esc_html__( 'Continue', 'lifterlms' )
+		);
 	}
 
 	/**

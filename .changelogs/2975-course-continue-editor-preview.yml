@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed the Course Progress with Continue Button block showing a misleading \"No course selected\" message in the editor preview."
