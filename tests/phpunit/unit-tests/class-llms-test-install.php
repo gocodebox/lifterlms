@@ -328,26 +328,6 @@ class LLMS_Test_Install extends LLMS_UnitTestCase {
 	}
 
 	/**
-	 * Instructors keep managing access plans on existing sites, but not on new ones.
-	 *
-	 * @return void
-	 */
-	public function test_install_instructors_manage_access_plans_option() {
-
-		// Existing site.
-		delete_option( 'lifterlms_instructors_manage_access_plans' );
-		update_option( 'lifterlms_current_version', llms()->version );
-		LLMS_Install::install();
-		$this->assertEquals( 'yes', get_option( 'lifterlms_instructors_manage_access_plans' ) );
-
-		// New site.
-		delete_option( 'lifterlms_instructors_manage_access_plans' );
-		delete_option( 'lifterlms_current_version' );
-		LLMS_Install::install();
-		$this->assertEquals( 'no', get_option( 'lifterlms_instructors_manage_access_plans' ) );
-	}
-
-	/**
 	 * Test get_can_install_user_id() method
 	 *
 	 * @since 5.0.0

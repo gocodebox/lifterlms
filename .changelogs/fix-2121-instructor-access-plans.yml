@@ -1,5 +1,5 @@
 significance: patch
 type: fixed
-entry: "Added the `manage_access_plans` capability and an \"Allow instructors to manage access plans\" setting so only allowed users can manage access plans. Instructor's Assistants can edit existing plans but can't create or delete them. Existing sites keep the setting enabled."
+entry: "Added the `manage_access_plans` capability and an \"Allow instructors to manage access plans\" setting under Settings > Courses. The setting is off by default on all sites, including existing ones: after updating, Instructors and Instructor's Assistants can no longer create, edit, or delete access plans until an admin turns it on."
 links:
   - "#2121"
