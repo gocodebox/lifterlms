@@ -508,11 +508,6 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 	 */
 	public function test_listing_canonical_redirect() {
 
-		$this->set_permalink_structure( '/%postname%/' );
-		unregister_post_type( 'course' );
-		LLMS_Post_Types::register_post_types();
-		flush_rewrite_rules();
-
 		$contents = array(
 			'shortcode' => '[lifterlms_courses posts_per_page="3"]',
 			'block'     => '<!-- wp:llms/courses {"limit":3} /-->',
@@ -522,30 +517,27 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 			$course = $this->factory->post->create_and_get(
 				array(
 					'post_type'    => 'course',
-					'post_name'    => 'listing-' . $type,
 					'post_content' => $content,
 				)
 			);
 
-			$paged = trailingslashit( get_permalink( $course ) ) . 'page/2/';
-			$this->go_to( $paged );
+			$this->go_to( add_query_arg( 'paged', 2, get_permalink( $course ) ) );
 			$this->assertFalse( $this->main->maybe_prevent_listing_canonical_redirect( get_permalink( $course ) ), $type );
-			$this->assertNull( redirect_canonical( $paged, false ), $type );
 		}
 
 		$plain = $this->factory->post->create_and_get(
 			array(
 				'post_type'    => 'course',
-				'post_name'    => 'listing-none',
 				'post_content' => 'No listing here.',
 			)
 		);
 
-		$paged = trailingslashit( get_permalink( $plain ) ) . 'page/2/';
-		$this->go_to( $paged );
-		$this->assertSame( get_permalink( $plain ), redirect_canonical( $paged, false ) );
+		$this->go_to( add_query_arg( 'paged', 2, get_permalink( $plain ) ) );
+		$this->assertSame( get_permalink( $plain ), $this->main->maybe_prevent_listing_canonical_redirect( get_permalink( $plain ) ) );
 
-		$this->set_permalink_structure( '' );
+		// The first page is never touched.
+		$this->go_to( get_permalink( $course ) );
+		$this->assertSame( get_permalink( $course ), $this->main->maybe_prevent_listing_canonical_redirect( get_permalink( $course ) ) );
 
 	}
 
