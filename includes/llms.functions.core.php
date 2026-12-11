@@ -520,7 +520,7 @@ function llms_current_user_can_manage_access_plans( $product_id, $action = 'edit
 
 	if ( $can_manage && ! current_user_can( 'manage_access_plans' ) ) {
 
-		$can_manage = current_user_can( 'lifterlms_instructor' ) && llms_parse_bool( get_option( 'lifterlms_instructors_manage_access_plans', 'yes' ) );
+		$can_manage = current_user_can( 'lifterlms_instructor' ) && llms_parse_bool( get_option( 'lifterlms_instructors_manage_access_plans', 'no' ) );
 
 		// Creating and deleting plans follows the role's capabilities for the product's post type.
 		if ( $can_manage && 'edit' !== $action ) {
