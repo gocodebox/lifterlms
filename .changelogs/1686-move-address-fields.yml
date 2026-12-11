@@ -1,3 +1,3 @@
 significance: minor
 type: added
-entry: "The State and Postal Code form fields can now be moved out of their group, so the postal code can sit next to the city. Street, City, and Country fields can still not be removed."
+entry: "The State and Postal Code form fields can now be moved out of their group, so the postal code can sit next to the city. The group is no longer offered after either field moves out. Street, City, and Country fields can still not be removed."

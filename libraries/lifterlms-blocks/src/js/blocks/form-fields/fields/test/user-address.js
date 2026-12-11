@@ -51,6 +51,29 @@ describe( 'UserAddressFields', () => {
 		expect( region.settings.llmsInnerBlocks.removeWhenEmpty ).toBe( true );
 	} );
 
+	it( 'stops offering the region group when a region field is a direct child', () => {
+		const { canInsertBlock } = address.settings.llmsInnerBlocks;
+
+		expect( canInsertBlock( region.name, { innerBlocks: [] } ) ).toBe(
+			true
+		);
+		expect(
+			canInsertBlock( region.name, {
+				innerBlocks: [ { name: state.name } ],
+			} )
+		).toBe( false );
+		expect(
+			canInsertBlock( region.name, {
+				innerBlocks: [ { name: postalCode.name } ],
+			} )
+		).toBe( false );
+		expect(
+			canInsertBlock( street.name, {
+				innerBlocks: [ { name: state.name } ],
+			} )
+		).toBe( true );
+	} );
+
 	it( 'keeps the default template layout', () => {
 		expect( address.settings.llmsInnerBlocks.template ).toEqual( [
 			[ street.name ],

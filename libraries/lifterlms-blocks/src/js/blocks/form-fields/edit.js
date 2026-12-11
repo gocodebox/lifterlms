@@ -55,6 +55,34 @@ addFilter(
 );
 
 /**
+ * Apply a field group's custom child insertion rules.
+ *
+ * A child block's registered parent takes precedence over the block list's
+ * allowedBlocks setting, so this filter is required to stop offering a group
+ * once its fields are already direct children.
+ *
+ * @since [version]
+ */
+addFilter(
+	'blockEditor.__unstableCanInsertBlockType',
+	'llms/form-fields/can-insert-block',
+	( canInsert, blockType, rootClientId, { getBlock } ) => {
+		if ( ! canInsert || ! rootClientId ) {
+			return canInsert;
+		}
+
+		const rootBlock = getBlock( rootClientId );
+		const canInsertBlock =
+			rootBlock &&
+			getBlockType( rootBlock.name )?.llmsInnerBlocks?.canInsertBlock;
+
+		return 'function' === typeof canInsertBlock
+			? canInsertBlock( blockType.name, rootBlock )
+			: canInsert;
+	}
+);
+
+/**
  * Generate a unique "name" attribute.
  *
  * @since 1.6.0
