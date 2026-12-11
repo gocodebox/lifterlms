@@ -1126,6 +1126,12 @@ class LLMS_Test_Functions_Core extends LLMS_UnitTestCase {
 			}
 		}
 
+		// A missing option behaves like the setting's "no" default.
+		delete_option( 'lifterlms_instructors_manage_access_plans' );
+		wp_set_current_user( $instructor );
+		$this->assertFalse( llms_current_user_can_manage_access_plans( $course ), 'instructor with no option' );
+		update_option( 'lifterlms_instructors_manage_access_plans', 'yes' );
+
 		// With the setting on, assistants can edit plans but cannot create or delete them.
 		foreach ( array( 'create', 'delete' ) as $action ) {
 			foreach ( array_merge( $expected['yes'], array( 'assistant' => false ) ) as $user => $can ) {
