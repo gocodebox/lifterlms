@@ -14,7 +14,7 @@ v11.1.4 - 2026-12-10
 
 ##### Security Fixes
 
-+ Additional checks when authorizing protected media.
++ Additional checks when authorizing protected media. Thanks Ipul!
 + Additional security enhancements.
 
 
