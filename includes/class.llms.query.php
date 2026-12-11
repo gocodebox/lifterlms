@@ -389,6 +389,8 @@ class LLMS_Query {
 	/**
 	 * Serve a 404 for certificates that are not viewable by the current user
 	 *
+	 * Logged out visitors are sent to log in instead, they may be a student whose session has expired.
+	 *
 	 * @since 4.5.0
 	 *
 	 * @return void
@@ -398,6 +400,12 @@ class LLMS_Query {
 		if ( 'llms_my_certificate' === get_post_type() ) {
 			$cert = new LLMS_User_Certificate( get_the_ID() );
 			if ( ! $cert->can_user_view() ) {
+
+				if ( $this->should_redirect_certificate_to_login() ) {
+					$permalink = wp_sanitize_redirect( get_permalink() ); // Encodes non-latin characters.
+					$dashboard = get_permalink( llms_get_page_id( 'myaccount' ) );
+					llms_redirect_and_exit( $dashboard ? add_query_arg( 'redirect', rawurlencode( $permalink ), $dashboard ) : wp_login_url( $permalink ) );
+				}
 
 				global $wp_query;
 				$wp_query->set_404();
@@ -412,6 +420,25 @@ class LLMS_Query {
 				$wp_query->max_num_pages = 0;
 			}
 		}
+	}
+
+	/**
+	 * Whether a request for an unviewable certificate should be redirected to the login form.
+	 *
+	 * Only requests made with the certificate's slug are redirected. Redirecting a request made with
+	 * an ID would reveal the URL of the certificate.
+	 *
+	 * @since [version]
+	 *
+	 * @return bool
+	 */
+	private function should_redirect_certificate_to_login() {
+
+		return ! is_user_logged_in()
+			&& is_singular( 'llms_my_certificate' )
+			&& ! is_feed()
+			&& ! is_embed()
+			&& get_query_var( 'name' ) === get_post_field( 'post_name' );
 	}
 
 	/**

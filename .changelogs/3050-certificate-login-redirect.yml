@@ -1,0 +1,3 @@
+significance: patch
+type: changed
+entry: "Logged out visitors who open a certificate that isn't shared are now sent to log in, and return to the certificate afterwards, instead of seeing a 404."
