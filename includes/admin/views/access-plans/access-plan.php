@@ -11,12 +11,13 @@
  * @since 4.14.0 Get the access plan's raw content to display it in the wp_editor.
  * @since 7.3.0 Added another icon for possible issues with the access plan configuration.
  * @since 10.2.1 Link Earth Bundle in the manual-gateway payment notice.
- * @since [version] Key fields by the plan's position in the list so plans sharing a `menu_order` don't collide.
- * @version [version]
+ * @since 11.1.1 Key fields by the plan's position in the list so plans sharing a `menu_order` don't collide.
+ * @version 11.1.1
  *
  * @var LLMS_Course      $course                     LLMS_Course.
  * @var array            $checkout_redirection_types Checkout redirect setting options.
  * @var LLMS_Access_Plan $plan                       LLMS_Access_Plan.
+ * @var bool             $can_delete_plans           Whether the current user can delete the product's plans.
  * @var int              $plan_order                 Optional. The plan's 1-based position in the list.
  */
 
@@ -75,7 +76,9 @@ if ( ! isset( $plan ) ) {
 			<?php if ( $plan ) : ?>
 				<a target="_blank" href="<?php echo esc_url( $checkout_url ); ?>"><span class="dashicons dashicons-admin-links llms-plan-purchase-link"></span></a>
 			<?php endif; ?>
-			<span class="dashicons dashicons-trash llms-plan-delete"></span>
+			<?php if ( ! $plan || $can_delete_plans ) : ?>
+				<span class="dashicons dashicons-trash llms-plan-delete"></span>
+			<?php endif; ?>
 			<span class="dashicons dashicons-arrow-down"></span>
 			<span class="dashicons dashicons-arrow-up"></span>
 		</div>

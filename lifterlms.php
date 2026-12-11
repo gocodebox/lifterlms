@@ -10,7 +10,7 @@
  * Plugin Name: LifterLMS
  * Plugin URI: https://lifterlms.com/
  * Description: Complete WordPress LMS (learning management system) to create, launch, and scale eLearning: sell online courses, memberships, quizzes, and training.
- * Version: 11.1.0
+ * Version: 11.1.4
  * Author: LifterLMS
  * Author URI: https://lifterlms.com/
  * Text Domain: lifterlms
@@ -18,7 +18,7 @@
  * License: GPLv3
  * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  * Requires at least: 5.9
- * Tested up to: 7.1
+ * Tested up to: 7.2
  * Requires PHP: 7.4
  *
  * * * * * * * * * * * * * * * * * * * * * *

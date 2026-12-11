@@ -439,6 +439,59 @@ class LLMS_Test_LLMS_Question extends LLMS_PostModelUnitTestCase {
 	}
 
 	/**
+	 * Test grade() ignores letter case in non-Latin scripts when grading isn't case-sensitive.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_grade_conditional_multibyte_case() {
+
+		$question = new LLMS_Question( 'new' );
+		$question->set( 'question_type', 'fake_conditional_type' );
+		$question->set( 'points', 1 );
+		$question->set( 'auto_grade', 'yes' );
+		$question->set( 'correct_value', 'Ездила|Αθήνα|Élan' );
+
+		$supports = function ( $ret, $feature, $option ) {
+			return ( 'grading' === $feature && 'conditional' === $option );
+		};
+		add_filter( 'llms_fake_conditional_type_question_supports', $supports, 10, 3 );
+
+		// Cyrillic, Greek and accented Latin answers that differ only in case are correct.
+		$this->assertEquals( 'yes', $question->grade( array( 'Ездила', 'Αθήνα', 'Élan' ) ) );
+		$this->assertEquals( 'yes', $question->grade( array( 'ездила', 'αθήνα', 'élan' ) ) );
+		$this->assertEquals( 'yes', $question->grade( array( 'ЕЗДИЛА', 'ΑΘΉΝΑ', 'ÉLAN' ) ) );
+
+		// A different answer is still wrong.
+		$this->assertEquals( 'no', $question->grade( array( 'ездил', 'αθήνα', 'élan' ) ) );
+
+		// Greek final sigma: "ς" and "σ" are the same letter, so "ΟΔΌΣ" matches "οδός".
+		$question->set( 'correct_value', 'οδός' );
+		$this->assertEquals( 'yes', $question->grade( array( 'ΟΔΌΣ' ) ) );
+
+		// Spelling differences are not case differences: "ß" is not "ss".
+		$question->set( 'correct_value', 'Straße' );
+		$this->assertEquals( 'yes', $question->grade( array( 'STRAẞE' ) ) );
+		$this->assertEquals( 'no', $question->grade( array( 'Strasse' ) ) );
+
+		// Scripts without letter case, and characters outside the Basic Multilingual Plane, still compare exactly.
+		$question->set( 'correct_value', '东京|𐐀' );
+		$this->assertEquals( 'yes', $question->grade( array( '东京', '𐐨' ) ) );
+		$this->assertEquals( 'no', $question->grade( array( '京东', '𐐨' ) ) );
+
+		$question->set( 'correct_value', 'Ездила|Αθήνα|Élan' );
+
+		// Case matters when grading is case-sensitive.
+		add_filter( 'llms_quiz_grading_case_sensitive', '__return_true' );
+		$this->assertEquals( 'yes', $question->grade( array( 'Ездила', 'Αθήνα', 'Élan' ) ) );
+		$this->assertEquals( 'no', $question->grade( array( 'ездила', 'Αθήνα', 'Élan' ) ) );
+		remove_filter( 'llms_quiz_grading_case_sensitive', '__return_true' );
+
+		remove_filter( 'llms_fake_conditional_type_question_supports', $supports, 10 );
+	}
+
+	/**
 	 * Test get_question() converts br-separated lines to paragraphs for html format.
 	 *
 	 * @since 10.1.0

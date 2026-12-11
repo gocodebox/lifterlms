@@ -338,13 +338,48 @@ class Command {
 		if ( empty( $editable_fields ) ) {
 			\WP_CLI::error( 'Cannot edit - no editable fields found on schema.' );
 		}
-		$ret = \WP_CLI\Utils\launch_editor_for_input( \Spyc::YAMLDump( $editable_fields ), sprintf( 'Editing %s %s', $schema['title'], $args[0] ) );
+		$yaml = \Spyc::YAMLDump( $editable_fields );
+
+		// Only edit records whose fields reload from YAML unchanged in shape, so a stored value can't hide or reshape other fields.
+		$baseline = \Spyc::YAMLLoadString( $yaml );
+		foreach ( $editable_fields as $key => $value ) {
+			$same_shape = array_key_exists( $key, $baseline ) && is_array( $value ) === is_array( $baseline[ $key ] );
+			if ( $same_shape && is_array( $value ) ) {
+				foreach ( $value as $sub_key => $sub_value ) {
+					if ( ! array_key_exists( $sub_key, $baseline[ $key ] ) || is_array( $sub_value ) !== is_array( $baseline[ $key ][ $sub_key ] ) ) {
+						$same_shape = false;
+					}
+				}
+				$same_shape = $same_shape && count( $value ) === count( $baseline[ $key ] );
+			}
+			if ( ! $same_shape ) {
+				\WP_CLI::error( "Cannot edit - the value of '{$key}' cannot be shown in the editor. Use the update command instead." );
+			}
+		}
+		if ( count( $editable_fields ) !== count( $baseline ) ) {
+			\WP_CLI::error( 'Cannot edit - the record cannot be shown in the editor. Use the update command instead.' );
+		}
+
+		$ret = \WP_CLI\Utils\launch_editor_for_input( $yaml, sprintf( 'Editing %s %s', $schema['title'], $args[0] ) );
 		if ( false === $ret ) {
 			\WP_CLI::warning( 'No edits made.' );
-		} else {
-			list( $status, $body ) = $this->do_request( 'POST', $this->get_filled_route( $args ), \Spyc::YAMLLoadString( $ret ) );
-			\WP_CLI::success( "Updated {$schema['title']} {$args[0]}." );
+			return;
 		}
+
+		// Post only the fields that were changed in the editor.
+		$changes = array();
+		foreach ( (array) \Spyc::YAMLLoadString( $ret ) as $key => $value ) {
+			if ( ! array_key_exists( $key, $baseline ) || $baseline[ $key ] !== $value ) {
+				$changes[ $key ] = $value;
+			}
+		}
+		if ( ! $changes ) {
+			\WP_CLI::warning( 'No edits made.' );
+			return;
+		}
+
+		list( $status, $body ) = $this->do_request( 'POST', $this->get_filled_route( $args ), $changes );
+		\WP_CLI::success( "Updated {$schema['title']} {$args[0]}." );
 	}
 
 	/**

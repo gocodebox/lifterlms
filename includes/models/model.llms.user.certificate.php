@@ -730,8 +730,13 @@ class LLMS_User_Certificate extends LLMS_Abstract_User_Engagement {
 
 		$content = parent::merge_content( $content, $load_reusable_blocks );
 
-		// Merge.
-		$merge   = $this->get_merge_data();
+		// Merge. Merged data is not template content, it must never be parsed as a shortcode.
+		$merge   = array_map(
+			function ( $value ) {
+				return is_string( $value ) ? str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $value ) : $value;
+			},
+			$this->get_merge_data()
+		);
 		$content = str_replace( array_keys( $merge ), array_values( $merge ), $content );
 
 		// Do shortcodes.

@@ -328,6 +328,26 @@ class LLMS_Test_Install extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Instructors keep managing access plans on existing sites, but not on new ones.
+	 *
+	 * @return void
+	 */
+	public function test_install_instructors_manage_access_plans_option() {
+
+		// Existing site.
+		delete_option( 'lifterlms_instructors_manage_access_plans' );
+		update_option( 'lifterlms_current_version', llms()->version );
+		LLMS_Install::install();
+		$this->assertEquals( 'yes', get_option( 'lifterlms_instructors_manage_access_plans' ) );
+
+		// New site.
+		delete_option( 'lifterlms_instructors_manage_access_plans' );
+		delete_option( 'lifterlms_current_version' );
+		LLMS_Install::install();
+		$this->assertEquals( 'no', get_option( 'lifterlms_instructors_manage_access_plans' ) );
+	}
+
+	/**
 	 * Test get_can_install_user_id() method
 	 *
 	 * @since 5.0.0
@@ -373,6 +393,56 @@ class LLMS_Test_Install extends LLMS_UnitTestCase {
 
 		// Expect the second admin to be returned.
 		$this->assertEquals( $admins[1], LLMS_Install::get_can_install_user_id() );
+
+	}
+
+	/**
+	 * Test wizard_redirect() keeps the first time setup redirect for the admin.
+	 *
+	 * Activating LifterLMS makes Action Scheduler send a logged out admin-ajax loopback request,
+	 * which runs `admin_init` before the admin's next page load.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_wizard_redirect() {
+
+		$redirect = function ( $location ) {
+			throw new Exception( $location );
+		};
+		add_filter( 'wp_redirect', $redirect );
+
+		update_option( '_llms_first_time_setup_redirect', 'yes', false );
+
+		// Logged out loopback request.
+		wp_set_current_user( 0 );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		LLMS_Install::wizard_redirect();
+		$this->assertEquals( 'yes', get_option( '_llms_first_time_setup_redirect' ) );
+
+		// The admin's own ajax request.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		LLMS_Install::wizard_redirect();
+		$this->assertEquals( 'yes', get_option( '_llms_first_time_setup_redirect' ) );
+		remove_filter( 'wp_doing_ajax', '__return_true' );
+
+		// A user who can't install plugins.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'editor' ) ) );
+		LLMS_Install::wizard_redirect();
+		$this->assertEquals( 'yes', get_option( '_llms_first_time_setup_redirect' ) );
+
+		// The admin's next page load.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		try {
+			LLMS_Install::wizard_redirect();
+			$this->fail( 'Expected a redirect to the setup wizard.' );
+		} catch ( Exception $exception ) {
+			$this->assertEquals( admin_url() . '?page=llms-setup', $exception->getMessage() );
+		}
+		$this->assertEquals( 'no', get_option( '_llms_first_time_setup_redirect' ) );
+
+		remove_filter( 'wp_redirect', $redirect );
 
 	}
 

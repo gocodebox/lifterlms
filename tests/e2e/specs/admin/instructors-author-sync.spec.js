@@ -1,7 +1,7 @@
 /**
- * The block editor's Author panel follows the primary instructor set in the Instructors tab.
+ * The block editor's Author panel and the Instructors tab follow each other.
  *
- * @since [version]
+ * @since 11.1.1
  */
 
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
@@ -81,6 +81,38 @@ function getEditorAuthor( page ) {
 	);
 }
 
+/**
+ * Edit the post in the block editor store, save it and wait for the meta boxes to save.
+ *
+ * @param {import('@playwright/test').Page} page  Playwright page.
+ * @param {Object}                          edits Post edits to make before saving.
+ * @return {Promise<void>}
+ */
+async function savePost( page, edits ) {
+	await page.evaluate(
+		( postEdits ) =>
+			window.wp.data.dispatch( 'core/editor' ).editPost( postEdits ),
+		edits
+	);
+	const topBar = page.getByRole( 'region', { name: 'Editor top bar' } );
+	const saveButton = topBar.getByRole( 'button', {
+		name: 'Save',
+		exact: true,
+	} );
+	await ( ( await saveButton.isVisible() )
+		? saveButton
+		: topBar.getByRole( 'button', { name: 'Update', exact: true } )
+	).click();
+	await page.waitForFunction( () => {
+		const { select } = window.wp.data;
+		return (
+			! select( 'core/editor' ).isSavingPost() &&
+			! select( 'core/edit-post' ).isSavingMetaBoxes() &&
+			! select( 'core/editor' ).isEditedPostDirty()
+		);
+	} );
+}
+
 test.describe( 'Admin/InstructorsAuthorSync', () => {
 	const ids = [];
 	let courseId;
@@ -135,24 +167,7 @@ test.describe( 'Admin/InstructorsAuthorSync', () => {
 		await dragToTop( page, rows, 1 );
 		await expect.poll( () => getEditorAuthor( page ) ).toBe( ids[ 1 ] );
 
-		const topBar = page.getByRole( 'region', { name: 'Editor top bar' } );
-		const saveButton = topBar.getByRole( 'button', {
-			name: 'Save',
-			exact: true,
-		} );
-		await ( ( await saveButton.isVisible() )
-			? saveButton
-			: topBar.getByRole( 'button', { name: 'Update', exact: true } )
-		).click();
-		await page.waitForFunction( () => {
-			const { select } = window.wp.data;
-			return (
-				! select( 'core/editor' ).isSavingPost() &&
-				! select( 'core/edit-post' ).isSavingMetaBoxes() &&
-				! select( 'core/editor' ).isEditedPostDirty()
-			);
-		} );
-
+		await savePost( page, { excerpt: 'Instructors moved.' } );
 		const course = await requestUtils.rest( {
 			path: `/llms/v1/courses/${ courseId }`,
 		} );
@@ -161,5 +176,83 @@ test.describe( 'Admin/InstructorsAuthorSync', () => {
 		await admin.editPost( courseId );
 		rows = await openInstructorsTab( page, 2 );
 		expect( await getEditorAuthor( page ) ).toBe( ids[ 1 ] );
+	} );
+
+	test( 'picking the previous author again after moving an instructor saves that author', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		await admin.editPost( courseId );
+		const rows = await openInstructorsTab( page, 2 );
+		const previous = await getEditorAuthor( page );
+		const moved = previous === ids[ 0 ] ? ids[ 1 ] : ids[ 0 ];
+
+		await dragToTop( page, rows, 1 );
+		await expect.poll( () => getEditorAuthor( page ) ).toBe( moved );
+
+		// As the Author panel does.
+		await savePost( page, { author: previous } );
+		const course = await requestUtils.rest( {
+			path: `/llms/v1/courses/${ courseId }`,
+		} );
+		expect( course.instructors[ 0 ] ).toBe( previous );
+
+		await admin.editPost( courseId );
+		await openInstructorsTab( page, course.instructors.length );
+		expect( await getEditorAuthor( page ) ).toBe( previous );
+	} );
+
+	test( 'changing the Author panel updates the Instructors tab before a reload', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		const suffix = Date.now();
+		const other = await requestUtils.createUser( {
+			username: `instructorother${ suffix }`,
+			email: `instructorother${ suffix }@example.com`,
+			firstName: 'other',
+			lastName: 'Instructor',
+			password: 'password',
+			roles: [ 'author' ],
+		} );
+		ids.push( other.id );
+
+		await admin.editPost( courseId );
+		const rows = await openInstructorsTab( page, 2 );
+		const current = await getEditorAuthor( page );
+		const second = current === ids[ 0 ] ? ids[ 1 ] : ids[ 0 ];
+		const selected = rows.locator( 'select[name^="_llms_id"]' );
+
+		// An instructor picked as the author moves to the top and the others are kept.
+		await page.evaluate(
+			( author ) =>
+				window.wp.data.dispatch( 'core/editor' ).editPost( { author } ),
+			second
+		);
+		await expect( selected.nth( 0 ) ).toHaveValue( String( second ) );
+		await expect( selected.nth( 1 ) ).toHaveValue( String( current ) );
+
+		// Another user picked as the author replaces the primary instructor.
+		await savePost( page, { author: other.id } );
+		await expect( rows ).toHaveCount( 2 );
+		await expect( selected.nth( 0 ) ).toHaveValue( String( other.id ) );
+		await expect(
+			rows.nth( 0 ).locator( '.llms-repeater-title' )
+		).toHaveText( 'other Instructor' );
+		await expect( selected.nth( 1 ) ).toHaveValue( String( current ) );
+
+		const course = await requestUtils.rest( {
+			path: `/llms/v1/courses/${ courseId }`,
+		} );
+		expect( course.instructors ).toEqual( [ other.id, current ] );
+
+		// Saving again without a reload keeps the list shown.
+		await savePost( page, { excerpt: 'Saved again.' } );
+		const again = await requestUtils.rest( {
+			path: `/llms/v1/courses/${ courseId }`,
+		} );
+		expect( again.instructors ).toEqual( [ other.id, current ] );
 	} );
 } );

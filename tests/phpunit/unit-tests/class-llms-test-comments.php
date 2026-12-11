@@ -199,4 +199,67 @@ class LLMS_Test_Comments extends LLMS_Unit_Test_Case {
 		$wp_version = $orig_version;
 	}
 
+	/**
+	 * Comments on lessons and membership restricted posts are hidden from comment feeds and REST responses.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_restricted_comments_hidden() {
+
+		$course  = $this->factory->course->create_and_get( array( 'sections' => 1, 'lessons' => 1 ) );
+		$lesson  = $course->get_lessons()[0];
+		$student = $this->factory->student->create();
+		llms_enroll_student( $student, $course->get( 'id' ) );
+
+		$membership = $this->factory->membership->create();
+		$member     = $this->factory->student->create();
+		llms_enroll_student( $member, $membership );
+
+		$restricted = $this->factory->post->create( array( 'meta_input' => array( '_llms_is_restricted' => 'yes', '_llms_restricted_levels' => array( $membership ) ) ) );
+		$public     = $this->factory->post->create();
+
+		$comments = array(
+			'LESSON-COMMENT' => $lesson->get( 'id' ),
+			'MEMBER-COMMENT' => $restricted,
+			'PUBLIC-COMMENT' => $public,
+		);
+		foreach ( $comments as $text => $post_id ) {
+			$this->factory->comment->create( array( 'comment_post_ID' => $post_id, 'comment_content' => $text, 'comment_approved' => 1 ) );
+		}
+
+		$feed_comments = function ( $url ) {
+			$this->go_to( $url );
+			return wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_content' );
+		};
+
+		// Logged out comment feeds.
+		wp_set_current_user( 0 );
+		$this->assertSame( array( 'PUBLIC-COMMENT' ), $feed_comments( home_url( '/?feed=comments-rss2' ) ) );
+		$this->assertSame( array(), $feed_comments( home_url( '/?lesson=' . get_post_field( 'post_name', $lesson->get( 'id' ) ) . '&feed=rss2' ) ) );
+		$this->assertSame( array(), $feed_comments( home_url( '/?p=' . $restricted . '&feed=rss2' ) ) );
+		$this->assertSame( array( 'PUBLIC-COMMENT' ), $feed_comments( home_url( '/?p=' . $public . '&feed=rss2' ) ) );
+
+		// Feeds are evaluated as for a logged out visitor, even for a member.
+		wp_set_current_user( $member );
+		$this->assertSame( array(), $feed_comments( home_url( '/?p=' . $restricted . '&feed=rss2' ) ) );
+
+		// REST: the content of the restricted post's comment is hidden from visitors, shown to members.
+		$rest_content = function () use ( $restricted ) {
+			$request = new WP_REST_Request( 'GET', '/wp/v2/comments' );
+			$request->set_param( 'post', $restricted );
+			$data = rest_do_request( $request )->get_data();
+			return array( $data[0]['content']['rendered'], $data[0]['author_name'] );
+		};
+
+		wp_set_current_user( 0 );
+		$this->assertSame( array( '', '' ), $rest_content() );
+
+		wp_set_current_user( $member );
+		$this->assertStringContainsString( 'MEMBER-COMMENT', $rest_content()[0] );
+
+		wp_set_current_user( 0 );
+	}
+
 }

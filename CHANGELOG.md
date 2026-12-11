@@ -1,6 +1,120 @@
 LifterLMS Changelog
 ===================
 
+v11.1.4 - 2026-12-10
+--------------------
+
+##### New Features
+
++ Added the `llms_can_user_bypass_restrictions` filter to allow custom and third-party roles to bypass enrollment, drip, and prerequisite restrictions.
+
+##### Bug Fixes
+
++ Improved license key status checks.
+
+##### Security Fixes
+
++ Additional checks when authorizing protected media. Thanks Ipul!
++ Additional security enhancements.
+
+
+v11.1.3 - 2026-12-07
+--------------------
+
+##### Updates and Enhancements
+
++ Search dropdowns, like the student and template selects in the award certificate modal, now show the first results when opened instead of "No options". [#2216](https://github.com/gocodebox/lifterlms/issues/2216)
++ Renamed the "Updated" column to "Enrollment Updated" in the student courses reporting table, so it is clear the date is when the enrollment was last updated.
++ Improved license key handling.
+
+##### Bug Fixes
+
++ Fixed access plan fields, including Price, being too narrow to see or edit when the Access Plans box is moved to the editor sidebar.
++ Fixed the dismiss button of LifterLMS admin notices overlapping the notice text.
++ Fixed centered images showing at the left of awarded certificates, and left and right aligned images not floating, when using a block theme.
++ Fixed database updates staying queued and never running when another plugin stops the page request before it finishes, and later upgrades queuing the same updates again.
++ Fixed a PHP deprecation notice on PHP 8.1+ when an instructor views a course's Students table that links an order they cannot edit.
++ Fixed answers in non-Latin scripts, such as Cyrillic or Greek, being marked wrong when only their letter case differs from the correct answer, on questions that aren't case-sensitive.
++ Fixed a WordPress 7.2 deprecation warning about the InnerBlocks template prop in the form editor.
++ Matched the height of course, membership, and group dropdowns in admin list table toolbars, such as on the Users screen, to the other toolbar controls in WordPress 7.0+. [#3562](https://github.com/gocodebox/lifterlms/issues/3562)
++ The setup wizard progress bar no longer extends past the current step.
++ Changing the Author in the block or classic editor now updates the course's Instructors tab without reloading the page. [#3532](https://github.com/gocodebox/lifterlms/issues/3532)
++ Catalog tile titles use the color set on the title again, so theme and custom CSS that colored `.llms-loop-title` before 11.0.0 reach the linked title text, including its hover color.
+
+##### Performance Improvements
+
++ Improved the loading speed of the Revenue column on the Subscriptions screen on sites with many orders.
+
+##### Security Fixes
+
++ Additional checks on REST API key requests.
++ Additional checks when editing items with the WP-CLI edit command.
++ Additional checks on the course info shortcode.
++ Additional checks on quiz requests.
++ Additional checks on search queries.
++ Additional checks when previewing forms as another user type.
++ Additional security enhancements.
+
+##### Updated Templates
+
++ [templates/checkout/form-switch-source.php](https://github.com/gocodebox/lifterlms/blob/11.1.3/templates/checkout/form-switch-source.php)
+
+
+v11.1.2 - 2026-12-03
+--------------------
+
+##### Bug Fixes
+
++ Fixed the Setup Wizard not opening after LifterLMS is activated on a new site.
++ Fixed shortcodes in the membership restriction notice showing as raw text for restricted posts on archives, search results, and post lists.
+
+##### Security Fixes
+
++ Additional security enhancements.
++ Additional checks when viewing content as another user type. Thanks [@vuxvinh](https://github.com/vuxvinh)!
+
+##### Updated Templates
+
++ [templates/quiz/results-attempt-questions-list.php](https://github.com/gocodebox/lifterlms/blob/11.1.2/templates/quiz/results-attempt-questions-list.php)
++ [templates/quiz/results-attempt.php](https://github.com/gocodebox/lifterlms/blob/11.1.2/templates/quiz/results-attempt.php)
+
+
+v11.1.1 - 2026-11-24
+--------------------
+
+##### Updates and Enhancements
+
++ Changing the primary instructor in the Instructors tab now updates the Author shown in the block and classic editors. [#3523](https://github.com/gocodebox/lifterlms/issues/3523)
+
+##### Bug Fixes
+
++ Prevented trashing or deleting an order from unenrolling a student or deleting their enrollment when another order granting access exists for the same product. [#3464](https://github.com/gocodebox/lifterlms/issues/3464)
++ Fixed the course builder not warning about unsaved changes when leaving the page while a lesson field, such as the title, has focus. [#3498](https://github.com/gocodebox/lifterlms/issues/3498)
++ Fixed access plans that share an order number overwriting each other's settings when saved in the course or membership editor, and access plans created through the REST API all getting the same order number. [#3519](https://github.com/gocodebox/lifterlms/issues/3519)
++ Fixed the course importer treating an unexpected (non-JSON or error) response from the LifterLMS.com exports API as course data instead of showing an error.
++ Instructors, assistants and LMS managers now show in the block editor author list. [#1953](https://github.com/gocodebox/lifterlms/issues/1953)
++ Changing a course's author in the editor now saves and makes them the primary instructor instead of reverting to the previous author. [#3521](https://github.com/gocodebox/lifterlms/issues/3521)
++ Fixed access plan sale start and end dates set via the REST API being ignored when checking if the plan is on sale.
++ On the Edit Account form, the Current Password field no longer disappears when one of the email or password changes is cancelled while the other is still open.
++ Fix fatal error when accessing a quiz whose parent lesson has been deleted. Thanks [@thisismyurl](https://github.com/thisismyurl)!
++ Fixed protected quiz question images not loading for students while taking a quiz or viewing its results.
++ Prevent duplicate orders, enrollments, and accounts when the free enrollment or checkout form is submitted more than once at the same time, such as by a double click.
++ Fixed post titles showing HTML entities, such as `&#8211;` instead of a dash, in post search results like the Award Certificate template search.
++ Fixed HTML entities, such as `&#8211;` or `&amp;`, showing in block editor labels for course, membership, and access plan titles, category names, and user names.
++ Fixed a fatal error when the related courses shortcode finds courses to display.
++ Fixed an instructor added in the Instructors tab after removing another one replacing an existing instructor when the course or membership is saved.
++ Fixed the course information, instructors, pricing table, and syllabus displaying twice to visitors when a course's sales page is set to show custom content but the content is empty.
+
+##### Security Fixes
+
++ Additional checks when deleting access plans.
++ Additional checks on course element shortcodes and blocks.
++ Additional checks on REST API quiz attempt requests.
++ Additional checks on quiz AJAX requests.
++ Additional checks on coupon usage during checkout.
++ Additional checks on voucher redemption.
+
+
 v11.1.0 - 2026-11-17
 --------------------
 

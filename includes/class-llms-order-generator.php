@@ -231,19 +231,22 @@ class LLMS_Order_Generator {
 	 */
 	protected function create() {
 
-		$order = new LLMS_Order( $this->get_order_id() );
+		$create = function () {
 
-		// If there's no id we can't proceed, return an error.
-		if ( ! $order->get( 'id' ) ) {
-			return $this->error(
-				self::E_CREATE_ORDER,
-				__( 'There was an error creating your order, please try again.', 'lifterlms' )
-			);
-		}
+			$order = new LLMS_Order( $this->get_order_id() );
 
-		$order->init( $this->get_user_data(), $this->plan, $this->gateway, $this->coupon );
+			// If there's no id we can't proceed, return an error.
+			if ( ! $order->get( 'id' ) ) {
+				return $this->error(
+					self::E_CREATE_ORDER,
+					__( 'There was an error creating your order, please try again.', 'lifterlms' )
+				);
+			}
 
-		return $order;
+			return $order->init( $this->get_user_data(), $this->plan, $this->gateway, $this->coupon );
+		};
+
+		return $this->coupon ? $this->coupon->with_usage_lock( $create ) : $create();
 	}
 
 	/**
@@ -592,7 +595,7 @@ class LLMS_Order_Generator {
 		}
 
 		$gateway_id = $this->data['llms_payment_gateway'] ?? 'manual';
-		$is_valid   = llms_can_gateway_be_used_for_plan( $gateway_id, $this->plan );
+		$is_valid   = llms_can_gateway_be_used_for_plan( $gateway_id, $this->plan, $coupon_id );
 		if ( is_wp_error( $is_valid ) ) {
 			return $is_valid;
 		}

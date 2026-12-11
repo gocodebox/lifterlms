@@ -120,7 +120,7 @@ class LLMS_Unit_Tests_Bootstrap extends LLMS_Tests_Bootstrap {
 	 * - Any other request to academy.lifterlms.com or demo.lifterlms.com, such as an image in an export, and any
 	 *   lifterlms.com request outside its REST API, such as an oEmbed probe: an error.
 	 *
-	 * @since [version]
+	 * @since 11.1.1
 	 *
 	 * @param false|array|WP_Error $preempt Response from an earlier filter, or `false` to make the request.
 	 * @param array                $args    HTTP request arguments.
@@ -222,6 +222,10 @@ class LLMS_Unit_Tests_Bootstrap extends LLMS_Tests_Bootstrap {
 		// Clean existing install first.
 		define( 'LLMS_REMOVE_ALL_DATA', true );
 		include( $this->plugin_dir . '/uninstall.php' );
+
+		// uninstall.php deletes the options with direct queries, which leaves them in the object cache.
+		// Without this, the reinstall's update_option() calls see the cached values and write nothing.
+		wp_cache_flush();
 
 	}
 

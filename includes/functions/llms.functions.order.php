@@ -15,14 +15,19 @@ defined( 'ABSPATH' ) || exit;
  *
  * @since 3.29.0
  * @since 7.0.0 Updated to utilize llms_can_gateway_be_used_for_plan_or_order().
+ * @since 11.1.3 Added the `$coupon_id` parameter. The disabled manual gateway can only be used when no payment is required.
  *
  * @param string           $gateway_id LLMS_Payment_Gateway ID.
  * @param LLMS_Access_Plan $plan       The access plan.
+ * @param int|null         $coupon_id  Optional. WP_Post ID of the coupon applied to the order, used to determine whether the order requires payment.
  * @return WP_Error|bool WP_Error on error, true on success.
  */
-function llms_can_gateway_be_used_for_plan( $gateway_id, $plan ) {
+function llms_can_gateway_be_used_for_plan( $gateway_id, $plan, $coupon_id = null ) {
 
-	$can_be_used = llms_can_gateway_be_used_for_plan_or_order( $gateway_id, $plan, true, ( 'manual' !== $gateway_id ) );
+	// The manual gateway can be used while disabled only to record orders that do not require payment.
+	$enabled_only = ( 'manual' !== $gateway_id ) || ! is_a( $plan, 'LLMS_Access_Plan' ) || $plan->requires_payment( $coupon_id );
+
+	$can_be_used = llms_can_gateway_be_used_for_plan_or_order( $gateway_id, $plan, true, $enabled_only );
 
 	/**
 	 * Filters whether or not a gateway can be used for a given access plan.
@@ -451,7 +456,7 @@ function llms_setup_pending_order( $data = array() ) {
 	}
 
 	$gateway_id    = empty( $data['payment_gateway'] ) ? 'manual' : $data['payment_gateway'];
-	$gateway_error = llms_can_gateway_be_used_for_plan( $gateway_id, $plan );
+	$gateway_error = llms_can_gateway_be_used_for_plan( $gateway_id, $plan, $coupon_id );
 	if ( is_wp_error( $gateway_error ) ) {
 		return $gateway_error;
 	}
@@ -497,16 +502,7 @@ function llms_setup_pending_order( $data = array() ) {
 	 */
 	if ( llms_is_user_enrolled( $person_id, $plan->get( 'product_id' ), 'all', false ) && apply_filters( 'llms_checkout_block_enrolled_checkout', true, $plan ) ) {
 
-		$product = $plan->get_product();
-		$err->add(
-			'already-enrolled',
-			sprintf(
-				// Translators: %2$s = The product type (course/membership); %1$s = product permalink.
-				__( 'You already have access to this %2$s! Visit your dashboard <a href="%1$s">here.</a>', 'lifterlms' ),
-				llms_get_page_url( 'myaccount' ),
-				$product->get_post_type_label()
-			)
-		);
+		$err->add( 'already-enrolled', llms_get_already_enrolled_message( $plan ) );
 		// Prevent double displaying a notice to already enrolled students in the product being purchased.
 		add_filter( 'llms_display_checkout_form_enrolled_students_notice', '__return_false' );
 
@@ -545,4 +541,35 @@ function llms_setup_pending_order( $data = array() ) {
  */
 function llms_current_user_can_manage_orders() {
 	return current_user_can( apply_filters( 'lifterlms_admin_order_access', 'manage_lifterlms' ) );
+}
+
+/**
+ * Retrieve the message displayed to a student who tries to buy a product they are already enrolled in.
+ *
+ * @since [version]
+ *
+ * @param LLMS_Access_Plan $plan The access plan being purchased.
+ * @return string
+ */
+function llms_get_already_enrolled_message( $plan ) {
+
+	$product = $plan->get_product();
+
+	$message = sprintf(
+		// Translators: %1$s = The product permalink; %2$s = The product type (course/membership).
+		__( 'You already have access to this %2$s! <a href="%1$s">Go to the %2$s here.</a>', 'lifterlms' ),
+		esc_url( get_permalink( $product->get( 'id' ) ) ),
+		$product->get_post_type_label()
+	);
+
+	/**
+	 * Filter the message displayed to a student who is already enrolled in the product being purchased.
+	 *
+	 * @since [version]
+	 *
+	 * @param string           $message The message, may contain HTML.
+	 * @param LLMS_Access_Plan $plan    The access plan being purchased.
+	 * @param LLMS_Product     $product The product being purchased.
+	 */
+	return apply_filters( 'llms_checkout_enrolled_notice', $message, $plan, $product );
 }

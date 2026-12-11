@@ -142,6 +142,7 @@ class LLMS_Integration_BBPress extends LLMS_Abstract_Integration {
 					'type'            => 'select',
 					'label'           => __( 'Private Course Forums', 'lifterlms' ),
 					'multi'           => true,
+					'skip_save'       => true,
 					'value'           => llms_make_select2_post_array( $selected ),
 				),
 			),
@@ -417,20 +418,74 @@ class LLMS_Integration_BBPress extends LLMS_Abstract_Integration {
 	 */
 	public function save_course_settings( $post_id ) {
 
-		// Return early on quick edits.
-		$action = llms_filter_input( INPUT_POST, 'action' );
-		if ( 'inline-save' === $action ) {
+		// Only an authorized submission of the course options metabox may change the forum list.
+		if (
+			! isset( $_REQUEST['lifterlms_meta_nonce'] ) ||
+			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['lifterlms_meta_nonce'] ) ), 'lifterlms_save_data' ) ||
+			! current_user_can( 'edit_post', $post_id )
+		) {
 			return null;
 		}
 
-		$ids = array();
+		// The metabox form isn't submitted during quick edits and AJAX requests.
+		$action = llms_filter_input( INPUT_POST, 'action' );
+		if ( 'inline-save' === $action || llms_is_ajax() ) {
+			return null;
+		}
+
+		$submitted = array();
 
 		if ( isset( $_POST['_llms_bbp_forum_ids'] ) ) {  // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
-			$ids = llms_filter_input( INPUT_POST, '_llms_bbp_forum_ids', FILTER_SANITIZE_NUMBER_INT, FILTER_REQUIRE_ARRAY );
+			$submitted = llms_filter_input( INPUT_POST, '_llms_bbp_forum_ids', FILTER_SANITIZE_NUMBER_INT, FILTER_REQUIRE_ARRAY );
 		}
 
+		$ids = $this->get_allowed_course_forum_ids( $post_id, is_array( $submitted ) ? $submitted : array() );
+
 		update_post_meta( $post_id, '_llms_bbp_forum_ids', $ids );
+
+		return $ids;
+	}
+
+	/**
+	 * Reduce submitted forum IDs to the changes the current user is allowed to make to a course.
+	 *
+	 * Only forums can be added. A forum is added to or removed from the course only when the current
+	 * user can manage LifterLMS or edit that forum, other forums keep their current state on the course.
+	 * IDs that are no longer forums can always be removed.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param int      $post_id   WP_Post ID of the course.
+	 * @param string[] $submitted Submitted forum IDs.
+	 * @return string[]
+	 */
+	protected function get_allowed_course_forum_ids( $post_id, $submitted ) {
+
+		$existing  = get_post_meta( $post_id, '_llms_bbp_forum_ids', true );
+		$existing  = is_array( $existing ) ? array_map( 'absint', $existing ) : array();
+		$submitted = array_map( 'absint', $submitted );
+
+		$ids = array();
+		foreach ( array_unique( array_filter( array_merge( $submitted, $existing ) ) ) as $forum_id ) {
+
+			$is_listed = in_array( $forum_id, $existing, true );
+			$keep      = in_array( $forum_id, $submitted, true );
+
+			if ( $keep !== $is_listed ) {
+
+				$is_forum   = bbp_is_forum( $forum_id );
+				$can_manage = current_user_can( 'manage_lifterlms' ) || current_user_can( 'edit_post', $forum_id );
+
+				// Add only forums the user can manage, remove only forums the user can manage or that no longer exist.
+				$keep = $keep ? $is_forum && $can_manage : $is_forum && ! $can_manage;
+
+			}
+
+			if ( $keep ) {
+				$ids[] = (string) $forum_id;
+			}
+		}
 
 		return $ids;
 	}

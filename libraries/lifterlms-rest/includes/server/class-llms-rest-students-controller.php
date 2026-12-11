@@ -87,7 +87,8 @@ class LLMS_REST_Students_Controller extends LLMS_REST_Users_Controller {
 	 */
 	public function delete_item_permissions_check( $request ) {
 
-		if ( ! current_user_can( 'delete_students', $request['id'] ) ) {
+		// `delete_students` isn't limited to the users the current user can manage, `delete_users` is.
+		if ( ! current_user_can( 'delete_students', $request['id'] ) || ! current_user_can( 'delete_users', $request['id'] ) ) {
 			return llms_rest_authorization_required_error( __( 'You are not allowed to delete this student.', 'lifterlms' ) );
 		}
 
@@ -182,6 +183,7 @@ class LLMS_REST_Students_Controller extends LLMS_REST_Users_Controller {
 	 *
 	 * @since 1.0.0-beta.1
 	 * @since 1.0.0-beta.26 Don't autoload current user if a falsy user id is supplied.
+	 * @since 1.1.7 On multisite, only return members of the current site.
 	 *
 	 * @param int $id Object ID.
 	 * @return LLMS_Student|WP_Error
@@ -189,7 +191,16 @@ class LLMS_REST_Students_Controller extends LLMS_REST_Users_Controller {
 	protected function get_object( $id ) {
 
 		$student = llms_get_student( $id, false );
-		return $student ? $student : llms_rest_not_found_error();
+		if ( ! $student ) {
+			return llms_rest_not_found_error();
+		}
+
+		// On multisite, users who aren't members of the current site can't be addressed, as in the WordPress core users controller.
+		if ( is_multisite() && ! is_user_member_of_blog( $student->get_id() ) ) {
+			return llms_rest_not_found_error();
+		}
+
+		return $student;
 	}
 
 	/**

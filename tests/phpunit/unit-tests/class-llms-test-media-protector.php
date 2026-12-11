@@ -214,6 +214,7 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 		$quiz_id = $course->get_quizzes()[0];
 
 		$student_id = $this->factory->student->create();
+		llms_enroll_student( $student_id, $course->get( 'id' ) );
 		wp_set_current_user( $student_id );
 		LLMS_Quiz_Attempt::init( $quiz_id, llms_get_post( $quiz_id )->get( 'lesson_id' ), $student_id )->start();
 
@@ -239,7 +240,7 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 	 * Test that quiz media stays viewable during the last allowed attempt and on the results after submitting,
 	 * and is not viewable to an enrolled student who has not attempted the quiz.
 	 *
-	 * @since [version]
+	 * @since 11.1.1
 	 *
 	 * @return void
 	 */
@@ -277,6 +278,11 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 		$attempt->end();
 		$protector->invalidate_authorization_cache( $media_id, $student_id );
 		$this->assertTrue( $protector->is_authorized_to_view( $student_id, $media_id ) );
+
+		// The attempt no longer counts once the student's enrollment ends.
+		llms_unenroll_student( $student_id, $course->get( 'id' ), 'cancelled', 'any' );
+		$protector->invalidate_authorization_cache( $media_id, $student_id );
+		$this->assertFalse( $protector->is_authorized_to_view( $student_id, $media_id ) );
 
 		// Another enrolled student who has not attempted the quiz.
 		$other_id = $this->factory->student->create();
@@ -535,6 +541,191 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Create a protected PNG attachment owned by the given user, in the given uploads subdirectory.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param int    $author_id Attachment author.
+	 * @param string $subdir    Directory relative to the uploads base directory.
+	 * @param string $name      File base name.
+	 * @param int    $width     Image width and height in pixels.
+	 * @return int Attachment post ID.
+	 */
+	private function create_protected_image( $author_id, $subdir, $name, $width ) {
+
+		$dir = wp_upload_dir()['basedir'] . '/' . $subdir;
+		wp_mkdir_p( $dir );
+		$image = imagecreatetruecolor( $width, $width );
+		imagepng( $image, "$dir/$name" );
+
+		$attachment_id = $this->factory->post->create(
+			array(
+				'post_type'      => 'attachment',
+				'post_author'    => $author_id,
+				'post_mime_type' => 'image/png',
+				'guid'           => wp_upload_dir()['baseurl'] . "/$subdir/$name",
+			)
+		);
+		update_post_meta( $attachment_id, '_wp_attached_file', "$subdir/$name" );
+		update_post_meta( $attachment_id, '_wp_attachment_metadata', array( 'width' => $width, 'height' => $width, 'file' => "$subdir/$name" ) );
+		update_post_meta( $attachment_id, LLMS_Media_Protector::AUTHORIZATION_FILTER_KEY, 'llms_attachment_is_access_allowed' );
+
+		return $attachment_id;
+	}
+
+	/**
+	 * Run serve_file() for the given query args and return the file it would serve, or null when it ended without serving.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param array $args Query args.
+	 * @return string|null
+	 */
+	private function get_served_file( $args ) {
+
+		$this->mockGetRequest( $args );
+
+		// On a serving request the URL filters of LLMS_Media_Protector::register_callbacks() are not registered.
+		remove_all_filters( 'wp_get_attachment_image_src' );
+		remove_all_filters( 'wp_get_attachment_url' );
+
+		// Swallow "headers already sent" warnings raised by header() calls in the CLI test environment.
+		set_error_handler(
+			function ( $errno, $errstr ) {
+				return false !== strpos( $errstr, 'Cannot modify header information' );
+			},
+			E_WARNING
+		);
+
+		// Record the file passed to the read-file method instead of sending it.
+		$protector = new class() extends LLMS_Media_Protector {
+			public $served_file = null;
+			protected function send_headers( $file_name, $media_id ) {
+				$this->served_file = $file_name;
+				throw new LLMS_Unit_Test_Exception_Exit( 'intercepted' );
+			}
+		};
+		$serve_method = function () {
+			return LLMS_Media_Protector::SERVE_READ_FILE;
+		};
+		add_filter( 'llms_media_serve_method', $serve_method );
+
+		try {
+			$protector->serve_file();
+		} catch ( LLMS_Unit_Test_Exception_Exit $exception ) {
+			// Expected: either a 404 exit or the intercepted send.
+		} finally {
+			restore_error_handler();
+			remove_filter( 'llms_media_serve_method', $serve_method );
+		}
+
+		return $protector->served_file;
+	}
+
+	/**
+	 * Test that a size request only serves the requested attachment's own files.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_serve_file_size_only_serves_own_files() {
+
+		$owner_id = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$other_id = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$subdir   = 'lifterlms/test-' . uniqid();
+		$dir      = wp_upload_dir()['basedir'] . '/' . $subdir;
+
+		$secret_id = $this->create_protected_image( $other_id, $subdir, 'secret.png', 30 );
+		$own_id    = $this->create_protected_image( $owner_id, $subdir, 'own.png', 10 );
+
+		// Generated sizes of the owner's image are served.
+		imagepng( imagecreatetruecolor( 5, 5 ), "$dir/own-5x5.png" );
+		$metadata          = wp_get_attachment_metadata( $own_id );
+		$metadata['sizes'] = array(
+			'thumbnail' => array(
+				'file'      => 'own-5x5.png',
+				'width'     => 5,
+				'height'    => 5,
+				'mime-type' => 'image/png',
+			),
+		);
+		wp_update_attachment_metadata( $own_id, $metadata );
+
+		wp_set_current_user( $owner_id );
+		$this->assertFalse( ( new LLMS_Media_Protector() )->is_authorized_to_view( $owner_id, $secret_id ) );
+
+		$args = array(
+			LLMS_Media_Protector::URL_PARAMETER_ID   => $own_id,
+			LLMS_Media_Protector::URL_PARAMETER_SIZE => 'thumbnail',
+		);
+		$this->assertSame( "$dir/own-5x5.png", $this->get_served_file( $args ) );
+
+		// The legacy thumb entry, which the attachment's editor can set to any file name, does not reach another attachment's file.
+		unset( $metadata['sizes'] );
+		$metadata['thumb'] = 'secret.png';
+		wp_update_attachment_metadata( $own_id, $metadata );
+		wp_cache_flush_group( self::CACHE_GROUP );
+
+		$this->assertNull( $this->get_served_file( $args ) );
+
+		// The attachment's own file is still served.
+		$this->assertSame( "$dir/own.png", $this->get_served_file( array( LLMS_Media_Protector::URL_PARAMETER_ID => $own_id ) ) );
+
+		array_map( 'unlink', glob( "$dir/*" ) );
+		rmdir( $dir );
+	}
+
+	/**
+	 * Test that the REST API and the GUID do not reveal where a protected media file is stored to users who cannot edit it.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_rest_response_hides_protected_media_location() {
+
+		$admin_id = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$subdir   = 'lifterlms/test-' . uniqid();
+		$media_id = $this->create_protected_image( $admin_id, $subdir, 'protected.png', 10 );
+		$metadata = wp_get_attachment_metadata( $media_id );
+
+		$metadata['sizes'] = array(
+			'thumbnail' => array(
+				'file'      => 'protected-5x5.png',
+				'width'     => 5,
+				'height'    => 5,
+				'mime-type' => 'image/png',
+			),
+		);
+		wp_update_attachment_metadata( $media_id, $metadata );
+
+		$get = function ( $route ) {
+			return wp_json_encode( rest_get_server()->dispatch( new WP_REST_Request( 'GET', $route ) )->get_data(), JSON_UNESCAPED_SLASHES );
+		};
+
+		foreach ( array( 0, $this->factory->user->create( array( 'role' => 'student' ) ) ) as $user_id ) {
+			wp_set_current_user( $user_id );
+			foreach ( array( "/wp/v2/media/$media_id", '/wp/v2/media' ) as $route ) {
+				$json = $get( $route );
+				$this->assertStringContainsString( '"id":' . $media_id, $json );
+				$this->assertStringNotContainsString( 'protected', $json, "$route as user $user_id" );
+			}
+			$this->assertSame( '', get_the_guid( $media_id ) );
+		}
+
+		// Users who can edit the media file still see it.
+		wp_set_current_user( $admin_id );
+		$this->assertStringContainsString( "$subdir/protected.png", $get( "/wp/v2/media/$media_id" ) );
+		$this->assertStringContainsString( "$subdir/protected.png", get_the_guid( $media_id ) );
+
+		// Unprotected media files are not changed.
+		delete_post_meta( $media_id, LLMS_Media_Protector::AUTHORIZATION_FILTER_KEY );
+		wp_set_current_user( 0 );
+		$this->assertStringContainsString( "$subdir/protected.png", get_the_guid( $media_id ) );
+	}
+
+	/**
 	 * Test that authorize_media_image_src() returns false unchanged for an authorized, protected non-image attachment.
 	 *
 	 * Before the fix, writing `$image[0]` on `false` raised a PHP 8.1+ deprecation notice.
@@ -646,7 +837,8 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 		unset( $_FILES['file'] );
 
 		$this->assertFalse( is_wp_error( $media_id ), is_wp_error( $media_id ) ? $media_id->get_error_message() : '' );
-		$this->assertStringStartsWith( $upload_path . '/', get_attached_file( $media_id ) );
+		// The file is stored in a folder with a random name so its location cannot be guessed.
+		$this->assertMatchesRegularExpression( '#^' . preg_quote( $upload_path, '#' ) . '/\d{4}/\d{2}/[A-Za-z0-9]{24}/llms-media-protector-test#', get_attached_file( $media_id ) );
 		$this->assertFileExists( $htaccess );
 		$this->assertStringContainsString( 'deny from all', file_get_contents( $htaccess ) );
 		$this->assertNotFalse( get_transient( 'lifterlms_check_media_protection_files' ) );

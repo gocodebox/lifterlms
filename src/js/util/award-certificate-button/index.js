@@ -65,6 +65,8 @@ export default function( {
 					{ selectStudent && (
 						<UserSearchControl
 							isClearable
+							menuPortalTarget={ document.body }
+							menuPosition="fixed"
 							label={ __( 'Award to', 'lifterlms' ) }
 							selectedValue={ studentId ? [ studentId ] : [] }
 							onUpdate={ ( obj ) => {
@@ -77,6 +79,8 @@ export default function( {
 					{ selectTemplate && (
 						<PostSearchControl
 							isClearable
+							menuPortalTarget={ document.body }
+							menuPosition="fixed"
 							postType="llms_certificate"
 							label={ __( 'Template', 'lifterlms' ) }
 							placeholder={ __( 'Search for a certificate template…', 'lifterlms' ) }
