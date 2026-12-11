@@ -113,6 +113,9 @@ class LLMS_REST_Test_Access_Plans extends LLMS_REST_Unit_Test_Case_Posts {
 		$this->user_allowed   = $this->factory->user->create( array( 'role' => 'administrator' ) );
 		$this->user_forbidden = $this->factory->user->create( array( 'role' => 'subscriber' ) );
 
+		// Instructor tests below cover the backwards compatible behavior.
+		update_option( 'lifterlms_instructors_manage_access_plans', 'yes' );
+
 		$this->set_defaults();
 	}
 
@@ -399,47 +402,45 @@ class LLMS_REST_Test_Access_Plans extends LLMS_REST_Unit_Test_Case_Posts {
 		);
 		$this->assertResponseStatusEquals( 204, $response );
 
-		// Check the same happens with intructors assistants
+		// Instructor's assistants can update the plans of the course, but cannot create or delete them.
+		wp_set_current_user( $instructor );
+		$response = $this->perform_mock_request( 'POST', $this->route, $sample_args );
+		$plan_id  = $response->get_data()['id'];
 
-		// Instructor's Assistant of the Course with post_id can manipulate.
 		wp_set_current_user( $assistant );
 
-		$sample_args = array_merge(
-			$this->sample_access_plan_args,
+		// Creation is not allowed.
+		$response = $this->perform_mock_request( 'POST', $this->route, $sample_args );
+		$this->assertResponseStatusEquals( 403, $response );
+
+		// Update is allowed, also when the request includes the plan's current product.
+		$response = $this->perform_mock_request(
+			'POST',
+			$this->route . '/' . $plan_id,
 			array(
+				'title'   => 'Title can change',
 				'post_id' => $course->get( 'id' ),
 			)
 		);
-
-		// Creation is allowed.
-		$response = $this->perform_mock_request(
-			'POST',
-			$this->route,
-			$sample_args
-		);
-
-		$this->assertResponseStatusEquals( 201, $response );
-		$new_plan_id = $response->get_data()['id'];
-
-		// Update is allowed.
-		$response = $this->perform_mock_request(
-			'POST',
-			$this->route . '/' . $new_plan_id,
-			array(
-				'title' => 'Title can change',
-			)
-		);
-
-		// Update is allowed.
 		$this->assertResponseStatusEquals( 200, $response );
 
-		// Deletion is allowed.
-		$response = $this->perform_mock_request(
-			'DELETE',
-			$this->route . '/' . $new_plan_id
-		);
-		$this->assertResponseStatusEquals( 204, $response );
+		// Moving the plan to another course is not allowed.
+		$other_course = $this->factory->course->create_and_get();
+		$other_course->set_instructors( array( array( 'id' => $assistant ) ) );
+		$response = $this->perform_mock_request( 'POST', $this->route . '/' . $plan_id, array( 'post_id' => $other_course->get( 'id' ) ) );
+		$this->assertResponseStatusEquals( 403, $response );
 
+		// Deletion is not allowed.
+		$response = $this->perform_mock_request( 'DELETE', $this->route . '/' . $plan_id );
+		$this->assertResponseStatusEquals( 403, $response );
+		$this->assertEquals( 'publish', get_post_status( $plan_id ) );
+
+		// A generic publishing capability does not allow creation either.
+		get_user_by( 'id', $assistant )->add_cap( 'publish_posts' );
+		wp_set_current_user( 0 );
+		wp_set_current_user( $assistant );
+		$response = $this->perform_mock_request( 'POST', $this->route, $sample_args );
+		$this->assertResponseStatusEquals( 403, $response );
 	}
 
 	/**
@@ -1612,6 +1613,41 @@ class LLMS_REST_Test_Access_Plans extends LLMS_REST_Unit_Test_Case_Posts {
 		$this->assertResponseStatusEquals( 403, $res );
 		$this->assertEquals( 'llms_access_plan', get_post_type( $plans[ $other ] ) );
 
+	}
+
+	/**
+	 * Instructors cannot create, update or delete access plans when the setting is disabled.
+	 *
+	 * @return void
+	 */
+	public function test_instructor_cannot_manage_plans_when_setting_disabled() {
+
+		update_option( 'lifterlms_instructors_manage_access_plans', 'no' );
+
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$course     = $this->factory->course->create_and_get( array( 'sections' => 0 ) );
+		$course->instructors()->set_instructors( array( array( 'id' => $instructor ) ) );
+
+		$plan = new LLMS_Access_Plan( 'new', 'Plan' );
+		$plan->set( 'product_id', $course->get( 'id' ) );
+		$plan->set( 'price', 99 );
+
+		wp_set_current_user( $instructor );
+
+		$res = $this->perform_mock_request( 'POST', $this->route, array_merge( $this->sample_access_plan_args, array( 'post_id' => $course->get( 'id' ) ) ) );
+		$this->assertResponseStatusEquals( 403, $res );
+
+		$res = $this->perform_mock_request( 'POST', $this->route . '/' . $plan->get( 'id' ), array( 'price' => 0 ) );
+		$this->assertResponseStatusEquals( 403, $res );
+		$this->assertEquals( 99, ( new LLMS_Access_Plan( $plan->get( 'id' ) ) )->get( 'price' ) );
+
+		$res = $this->perform_mock_request( 'DELETE', $this->route . '/' . $plan->get( 'id' ) );
+		$this->assertResponseStatusEquals( 403, $res );
+
+		// An LMS manager still can.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'lms_manager' ) ) );
+		$res = $this->perform_mock_request( 'POST', $this->route . '/' . $plan->get( 'id' ), array( 'price' => 50 ) );
+		$this->assertResponseStatusEquals( 200, $res );
 	}
 
 }

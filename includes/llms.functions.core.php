@@ -501,6 +501,47 @@ function llms_current_user_can_edit_product( $product_id ) {
 }
 
 /**
+ * Verify if the current user can create, edit, or delete the access plans of the given product (course or membership).
+ *
+ * The user must be able to edit the product and must have the `manage_access_plans` capability.
+ * When the "Allow instructors to manage access plans" setting is enabled instructors can also create, edit,
+ * and delete access plans, and instructor's assistants, who cannot create or delete courses and memberships,
+ * can only edit existing ones.
+ *
+ * @since [version]
+ *
+ * @param int    $product_id WP_Post ID of the course or membership.
+ * @param string $action     Optional. Action to check: "create", "edit", or "delete". Default "edit".
+ * @return bool
+ */
+function llms_current_user_can_manage_access_plans( $product_id, $action = 'edit' ) {
+
+	$can_manage = llms_current_user_can_edit_product( $product_id );
+
+	if ( $can_manage && ! current_user_can( 'manage_access_plans' ) ) {
+
+		$can_manage = current_user_can( 'lifterlms_instructor' ) && llms_parse_bool( get_option( 'lifterlms_instructors_manage_access_plans', 'yes' ) );
+
+		// Creating and deleting plans follows the role's capabilities for the product's post type.
+		if ( $can_manage && 'edit' !== $action ) {
+			$caps       = get_post_type_object( get_post_type( $product_id ) )->cap;
+			$can_manage = current_user_can( 'create' === $action ? $caps->create_posts : $caps->delete_posts );
+		}
+	}
+
+	/**
+	 * Filters whether the current user can manage the access plans of a product.
+	 *
+	 * @since [version]
+	 *
+	 * @param bool   $can_manage Whether the current user can manage the access plans.
+	 * @param int    $product_id WP_Post ID of the course or membership.
+	 * @param string $action     Action being checked: "create", "edit", or "delete".
+	 */
+	return (bool) apply_filters( 'llms_current_user_can_manage_access_plans', $can_manage, $product_id, $action );
+}
+
+/**
  * Get a list of registered engagement types
  *
  * @return array

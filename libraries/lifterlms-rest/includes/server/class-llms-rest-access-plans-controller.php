@@ -141,7 +141,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 		$can_create = parent::create_item_permissions_check( $request );
 
 		// If current user cannot create the item because of authorization, check if the current user can edit the "parent" course/membership.
-		$can_create = $this->related_product_permissions_check( $can_create, $request );
+		$can_create = $this->related_product_permissions_check( $can_create, $request, 'create' );
 
 		return is_wp_error( $can_create ) ? $can_create : $this->allow_request_when_access_plan_limit_not_reached( $request );
 	}
@@ -178,7 +178,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 		$can_delete = parent::delete_item_permissions_check( $request );
 
 		// If current user cannot delete the item because of authorization, check if the current user can edit the "parent" course/membership.
-		return $this->related_product_permissions_check( $can_delete, $request );
+		return $this->related_product_permissions_check( $can_delete, $request, 'delete' );
 	}
 
 	/**
@@ -212,8 +212,9 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 	 * Checks if an access plan can be edited.
 	 *
 	 * The `llms_access_plan` post type has no capabilities of its own, so the generic
-	 * post capabilities do not tell who may manage a plan: only users who can edit the
-	 * plan's course or membership can edit the plan.
+	 * post capabilities do not tell who may manage a plan: only users who can manage the
+	 * access plans of the plan's course or membership can edit the plan.
+	 * See {@see llms_current_user_can_manage_access_plans()}.
 	 *
 	 * @since 1.1.7
 	 *
@@ -233,7 +234,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 			return current_user_can( 'manage_lifterlms' );
 		}
 
-		return llms_current_user_can_edit_product( $product_id );
+		return llms_current_user_can_manage_access_plans( $product_id );
 	}
 
 	/**
@@ -245,7 +246,15 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 	 * @return bool Whether the access plan can be deleted.
 	 */
 	protected function check_delete_permission( $object ) {
-		return $this->check_update_permission( $object );
+
+		$product_id = (int) $object->get( 'product_id' );
+
+		// A plan whose course or membership is gone can only be managed by LMS managers.
+		if ( ! llms_rest_validate_products( $product_id ) ) {
+			return current_user_can( 'manage_lifterlms' );
+		}
+
+		return llms_current_user_can_manage_access_plans( $product_id, 'delete' );
 	}
 
 	/**
@@ -639,7 +648,12 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 
 		// Post id.
 		if ( ! empty( $schema['properties']['post_id'] ) && isset( $request['post_id'] ) ) {
-			if ( ! current_user_can( 'edit_post', absint( $request['post_id'] ) ) ) {
+			$post_id = absint( $request['post_id'] );
+
+			// Moving a plan to another product is the same as creating it there.
+			$is_same_product = ! empty( $request['id'] ) && $post_id === absint( $this->get_object( (int) $request['id'] )->get( 'product_id' ) );
+
+			if ( ! llms_current_user_can_manage_access_plans( $post_id, $is_same_product ? 'edit' : 'create' ) ) {
 				return llms_rest_authorization_required_error( __( 'Sorry, you are not allowed to manage access plans for the requested product.', 'lifterlms' ) );
 			}
 
@@ -985,9 +999,10 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 	 *
 	 * @param boolean|WP_Error $has_permissions Whether or not the current user has the permission to manipulate the resource.
 	 * @param WP_REST_Request  $request         Full details about the request.
+	 * @param string           $action          Optional. Action to check: "create", "edit", or "delete". Default "edit".
 	 * @return boolean|WP_Error
 	 */
-	private function related_product_permissions_check( $has_permissions, $request ) {
+	private function related_product_permissions_check( $has_permissions, $request, $action = 'edit' ) {
 
 		if ( llms_rest_is_authorization_required_error( $has_permissions ) ) {
 
@@ -998,9 +1013,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 
 			$product_id = isset( $request['id'] ) /* not creation */ ? $this->get_object( (int) $request['id'] )->get( 'product_id' ) : (int) $request['post_id'];
 
-			$product_post_type_object = get_post_type_object( get_post_type( $product_id ) );
-
-			if ( current_user_can( $product_post_type_object->cap->edit_post, $product_id ) ) {
+			if ( llms_current_user_can_manage_access_plans( $product_id, $action ) ) {
 				$has_permissions = true;
 			}
 		}
