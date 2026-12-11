@@ -59,7 +59,7 @@ defined( 'ABSPATH' ) || exit;
 
 			<hr class="wp-header-end">
 
-			<h1 class="screen-reader-text"><?php echo esc_html( $tabs[ $current_tab ] ); ?></h1>
+			<h1 class="screen-reader-text"><?php echo esc_html( isset( $tabs[ $current_tab ] ) ? $tabs[ $current_tab ] : '' ); ?></h1>
 
 			<?php do_action( 'lifterlms_settings_notices' ); ?>
 
