@@ -60,6 +60,7 @@ class LLMS_Query {
 		add_filter( 'is_post_embeddable', array( $this, 'maybe_disable_certificate_embed' ), 10, 2 );
 		add_filter( 'oembed_response_data', array( $this, 'maybe_hide_certificate_oembed' ), 20, 2 );
 		add_filter( 'redirect_canonical', array( $this, 'maybe_prevent_certificate_canonical_redirect' ), 10, 2 );
+		add_filter( 'redirect_canonical', array( $this, 'maybe_prevent_listing_canonical_redirect' ) );
 		add_filter( 'get_previous_post_where', array( $this, 'exclude_hidden_llms_products' ) );
 		add_filter( 'get_next_post_where', array( $this, 'exclude_hidden_llms_products' ) );
 	}
@@ -485,6 +486,31 @@ class LLMS_Query {
 			if ( $this->is_unviewable_awarded_certificate( $post_id ) ) {
 				return false;
 			}
+		}
+
+		return $redirect_url;
+	}
+
+	/**
+	 * Keep /page/N on a singular post that outputs a paginated courses listing.
+	 *
+	 * Core drops the page number from a singular URL, so page 2 of the listing could never load.
+	 *
+	 * @since [version]
+	 *
+	 * @param string|false $redirect_url Redirect URL.
+	 * @return string|false
+	 */
+	public function maybe_prevent_listing_canonical_redirect( $redirect_url ) {
+
+		$paged = (int) get_query_var( 'paged' );
+		if ( ! $redirect_url || ! is_singular() || $paged < 2 || false !== strpos( $redirect_url, '/page/' . $paged ) ) {
+			return $redirect_url;
+		}
+
+		$post = get_queried_object();
+		if ( $post instanceof WP_Post && ( has_shortcode( $post->post_content, 'lifterlms_courses' ) || has_block( 'llms/courses', $post ) ) ) {
+			return false;
 		}
 
 		return $redirect_url;
