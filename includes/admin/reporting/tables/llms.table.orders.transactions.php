@@ -121,6 +121,15 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 	protected $coupon_filter = 0;
 
 	/**
+	 * Currently selected access filter. Accepts `expired` or an empty string for all orders.
+	 *
+	 * @since [version]
+	 *
+	 * @var string
+	 */
+	protected $access_filter = '';
+
+	/**
 	 * Active custom sort mode for the `posts_clauses` filter ('product' or 'amount').
 	 *
 	 * @var string
@@ -640,6 +649,17 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 				</select>
 			</div>
 			<div class="llms-table-filter-wrap">
+				<label class="screen-reader-text" for="<?php echo esc_attr( $this->id ); ?>-access-filter">
+					<?php esc_html_e( 'Filter by Access', 'lifterlms' ); ?>
+				</label>
+				<select autocomplete="off" class="llms-table-filter" id="<?php echo esc_attr( $this->id ); ?>-access-filter" name="access">
+					<option value=""><?php esc_html_e( 'All Access', 'lifterlms' ); ?></option>
+					<option value="expired" <?php selected( $this->access_filter, 'expired' ); ?>>
+						<?php esc_html_e( 'Access Expired', 'lifterlms' ); ?>
+					</option>
+				</select>
+			</div>
+			<div class="llms-table-filter-wrap">
 				<label class="screen-reader-text" for="<?php echo esc_attr( $this->id ); ?>-date-filter">
 					<?php esc_html_e( 'Filter by Date', 'lifterlms' ); ?>
 				</label>
@@ -768,38 +788,28 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 
 		$search = $this->get_search();
 
-		if ( $search || $this->coupon_filter ) {
+		if ( $search || $this->coupon_filter || 'expired' === $this->access_filter ) {
 
-			// Resolve the search term to the post IDs (transactions and/or
-			// transaction-less orders) that should appear.
-			$search_post_ids = null;
+			// Each active filter resolves to the post IDs (transactions and/or
+			// transaction-less orders) that should appear. Intersect the sets so
+			// multiple filters narrow the results.
+			$post_id_sets = array();
+
 			if ( $search ) {
-				$search_post_ids = $this->get_search_post_ids( $search );
-				if ( empty( $search_post_ids ) ) {
-					$this->tbody_data = array();
-					return;
-				}
+				$post_id_sets[] = $this->get_search_post_ids( $search );
 			}
 
-			// Resolve the coupon filter to the same kind of post ID set.
-			$coupon_post_ids = null;
 			if ( $this->coupon_filter ) {
-				$coupon_order_ids = $this->get_order_ids_for_coupon( $this->coupon_filter );
-				if ( empty( $coupon_order_ids ) ) {
-					$this->tbody_data = array();
-					return;
-				}
-				$coupon_post_ids = array_merge(
-					$this->get_transaction_ids_for_orders( $coupon_order_ids ),
-					$this->get_orders_without_transactions( $coupon_order_ids )
-				);
+				$post_id_sets[] = $this->get_post_ids_for_orders( $this->get_order_ids_for_coupon( $this->coupon_filter ) );
 			}
 
-			// Intersect when both constraints are present so they narrow the results.
-			if ( ! is_null( $search_post_ids ) && ! is_null( $coupon_post_ids ) ) {
-				$post_in = array_intersect( $search_post_ids, $coupon_post_ids );
-			} else {
-				$post_in = is_null( $search_post_ids ) ? $coupon_post_ids : $search_post_ids;
+			if ( 'expired' === $this->access_filter ) {
+				$post_id_sets[] = $this->get_post_ids_for_orders( $this->get_order_ids_with_expired_access() );
+			}
+
+			$post_in = array_shift( $post_id_sets );
+			foreach ( $post_id_sets as $post_ids ) {
+				$post_in = array_intersect( $post_in, $post_ids );
 			}
 
 			$post_in = array_map( 'absint', (array) $post_in );
@@ -937,6 +947,31 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 	}
 
 	/**
+	 * Expand a set of order IDs to the post IDs of the rows that represent them.
+	 *
+	 * Orders with at least one transaction are represented by their transaction
+	 * rows; orders without a transaction are represented by the order row itself.
+	 *
+	 * @since [version]
+	 *
+	 * @param int[] $order_ids Array of order IDs.
+	 * @return int[] Array of transaction and order post IDs.
+	 */
+	private function get_post_ids_for_orders( $order_ids ) {
+
+		$order_ids = array_values( array_filter( array_map( 'absint', (array) $order_ids ) ) );
+
+		if ( empty( $order_ids ) ) {
+			return array();
+		}
+
+		return array_merge(
+			$this->get_transaction_ids_for_orders( $order_ids ),
+			$this->get_orders_without_transactions( $order_ids )
+		);
+	}
+
+	/**
 	 * Resolve a search term to the post IDs (transactions and/or transaction-less
 	 * orders) that should appear in the table.
 	 *
@@ -962,24 +997,13 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 			}
 
 			if ( 'llms_order' === $type ) {
-				return array_merge(
-					$this->get_transaction_ids_for_orders( array( $id ) ),
-					$this->get_orders_without_transactions( array( $id ) )
-				);
+				return $this->get_post_ids_for_orders( array( $id ) );
 			}
 
 			return array();
 		}
 
-		$order_ids = $this->search_orders( $term );
-		if ( empty( $order_ids ) ) {
-			return array();
-		}
-
-		return array_merge(
-			$this->get_transaction_ids_for_orders( $order_ids ),
-			$this->get_orders_without_transactions( $order_ids )
-		);
+		return $this->get_post_ids_for_orders( $this->search_orders( $term ) );
 	}
 
 	/**
@@ -1250,6 +1274,98 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 	}
 
 	/**
+	 * Retrieve the IDs of orders whose access has expired.
+	 *
+	 * The primary lookup reads the normalized `_llms_date_access_expires` value
+	 * written when access starts. Orders created before that value was normalized
+	 * only carry the access plan settings, so they're resolved through the order
+	 * model, which is what the Access column displays.
+	 *
+	 * @since [version]
+	 *
+	 * @return int[] Array of order IDs with an expiration date in the past.
+	 */
+	private function get_order_ids_with_expired_access() {
+
+		$query = new WP_Query(
+			array(
+				'post_type'      => 'llms_order',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'post_status'    => 'any',
+				'no_found_rows'  => true,
+				'meta_query'     => array(
+					array(
+						'key'     => '_llms_date_access_expires',
+						'value'   => '',
+						'compare' => '!=',
+					),
+					array(
+						'key'     => '_llms_date_access_expires',
+						'value'   => llms_current_time( 'mysql' ),
+						'compare' => '<',
+						'type'    => 'DATETIME',
+					),
+				),
+			)
+		);
+
+		$order_ids = array_map( 'absint', $query->posts );
+
+		/*
+		 * Limited access orders missing the normalized date need their access plan
+		 * settings interpreted. Lifetime access is deliberately excluded so every
+		 * lifetime order isn't instantiated on each page load.
+		 */
+		$legacy_query = new WP_Query(
+			array(
+				'post_type'      => 'llms_order',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'post_status'    => 'any',
+				'no_found_rows'  => true,
+				'meta_query'     => array(
+					'relation' => 'AND',
+					array(
+						'key'     => '_llms_access_expiration',
+						'value'   => array( 'limited-date', 'limited-period' ),
+						'compare' => 'IN',
+					),
+					array(
+						'relation' => 'OR',
+						array(
+							'key'     => '_llms_date_access_expires',
+							'compare' => 'NOT EXISTS',
+						),
+						array(
+							'key'     => '_llms_date_access_expires',
+							'value'   => '',
+							'compare' => '=',
+						),
+					),
+				),
+			)
+		);
+
+		$now = llms_current_time( 'timestamp' );
+
+		foreach ( $legacy_query->posts as $order_id ) {
+
+			$order = llms_get_post( $order_id );
+			if ( ! $order instanceof LLMS_Order ) {
+				continue;
+			}
+
+			$expires = $order->get_access_expiration_date( 'U' );
+			if ( is_numeric( $expires ) && $expires < $now ) {
+				$order_ids[] = absint( $order_id );
+			}
+		}
+
+		return array_values( array_unique( $order_ids ) );
+	}
+
+	/**
 	 * Retrieve the distinct year/month combinations that have transactions.
 	 *
 	 * @since 11.0.0
@@ -1339,6 +1455,10 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 			$this->coupon_filter = absint( $args['coupon'] );
 		}
 
+		if ( isset( $args['access'] ) ) {
+			$this->access_filter = 'expired' === $args['access'] ? 'expired' : '';
+		}
+
 		if ( isset( $args['search'] ) ) {
 			$this->search = $args['search'];
 		}
@@ -1357,6 +1477,7 @@ class LLMS_Table_Orders_Transactions extends LLMS_Admin_Table {
 			'status'   => $this->status_filter,
 			'date'     => $this->date_filter,
 			'coupon'   => $this->coupon_filter,
+			'access'   => $this->access_filter,
 		);
 	}
 

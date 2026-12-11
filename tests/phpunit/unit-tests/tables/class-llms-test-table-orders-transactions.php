@@ -169,4 +169,224 @@ class LLMS_Test_Table_Orders_Transactions extends LLMS_UnitTestCase {
 		$this->assertNotContains( $trashed->get( 'id' ), $ids );
 	}
 
+	/**
+	 * The access filter lists expired orders as their transaction rows or, for
+	 * transaction-less orders, as their own row.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_access_filter_expired() {
+
+		$past   = date( 'Y-m-d H:i:s', llms_current_time( 'timestamp' ) - ( DAY_IN_SECONDS * 30 ) );
+		$future = date( 'Y-m-d H:i:s', llms_current_time( 'timestamp' ) + ( DAY_IN_SECONDS * 30 ) );
+
+		$expired = $this->get_mock_order();
+		$txn     = $expired->record_transaction(
+			array(
+				'amount'       => 10,
+				'status'       => 'llms-txn-succeeded',
+				'payment_type' => 'single',
+			)
+		);
+		$expired->set( 'access_expiration', 'limited-date' );
+		$expired->set( 'date_access_expires', $past );
+
+		$expired_without_transaction = $this->get_mock_order();
+		$expired_without_transaction->set( 'access_expiration', 'limited-date' );
+		$expired_without_transaction->set( 'date_access_expires', $past );
+
+		$active = $this->get_mock_order();
+		$active->set( 'access_expiration', 'limited-date' );
+		$active->set( 'date_access_expires', $future );
+
+		$lifetime = $this->get_mock_order();
+
+		$table = new LLMS_Table_Orders_Transactions();
+		$table->get_results(
+			array(
+				'access'   => 'expired',
+				'per_page' => 100,
+			)
+		);
+
+		$ids = array_map(
+			function ( $row ) {
+				return $row->get( 'id' );
+			},
+			$table->get_tbody_data()
+		);
+
+		$this->assertContains( $txn->get( 'id' ), $ids );
+		$this->assertNotContains( $expired->get( 'id' ), $ids );
+		$this->assertContains( $expired_without_transaction->get( 'id' ), $ids );
+		$this->assertNotContains( $active->get( 'id' ), $ids );
+		$this->assertNotContains( $lifetime->get( 'id' ), $ids );
+	}
+
+	/**
+	 * Orders without a normalized expiration date are resolved from their stored
+	 * access plan settings, matching the label shown in the Access column.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_access_filter_expired_legacy_orders() {
+
+		$expired_plan = $this->get_mock_plan( 25.99, 1, 'limited-date' );
+		$expired_plan->set( 'access_expires', date( 'm/d/Y', llms_current_time( 'timestamp' ) - ( DAY_IN_SECONDS * 30 ) ) );
+
+		$expired = $this->get_mock_order( $expired_plan );
+		$expired->set( 'start_date', date( 'Y-m-d H:i:s', llms_current_time( 'timestamp' ) - ( DAY_IN_SECONDS * 60 ) ) );
+		$expired->start_access();
+
+		$active_plan = $this->get_mock_plan( 25.99, 1, 'limited-date' );
+		$active_plan->set( 'access_expires', date( 'm/d/Y', llms_current_time( 'timestamp' ) + ( DAY_IN_SECONDS * 30 ) ) );
+
+		$active = $this->get_mock_order( $active_plan );
+		$active->set( 'start_date', date( 'Y-m-d H:i:s', llms_current_time( 'timestamp' ) - ( DAY_IN_SECONDS * 60 ) ) );
+		$active->start_access();
+
+		// Simulate orders saved before the normalized expiration date was stored.
+		delete_post_meta( $expired->get( 'id' ), '_llms_date_access_expires' );
+		delete_post_meta( $active->get( 'id' ), '_llms_date_access_expires' );
+
+		$table = new LLMS_Table_Orders_Transactions();
+		$table->get_results(
+			array(
+				'access'   => 'expired',
+				'per_page' => 100,
+			)
+		);
+
+		$ids = array_map(
+			function ( $row ) {
+				return $row->get( 'id' );
+			},
+			$table->get_tbody_data()
+		);
+
+		$this->assertContains( $expired->get( 'id' ), $ids );
+		$this->assertNotContains( $active->get( 'id' ), $ids );
+	}
+
+	/**
+	 * The access filter narrows the coupon filter instead of replacing it.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_access_filter_combines_with_coupon() {
+
+		$past   = date( 'Y-m-d H:i:s', llms_current_time( 'timestamp' ) - ( DAY_IN_SECONDS * 30 ) );
+		$future = date( 'Y-m-d H:i:s', llms_current_time( 'timestamp' ) + ( DAY_IN_SECONDS * 30 ) );
+
+		$expired_with_coupon = $this->get_mock_order( $this->get_mock_plan(), true );
+		$expired_with_coupon->set( 'access_expiration', 'limited-date' );
+		$expired_with_coupon->set( 'date_access_expires', $past );
+
+		$expired_without_coupon = $this->get_mock_order();
+		$expired_without_coupon->set( 'access_expiration', 'limited-date' );
+		$expired_without_coupon->set( 'date_access_expires', $past );
+
+		$active_with_coupon = $this->get_mock_order( $this->get_mock_plan(), true );
+		$active_with_coupon->set( 'access_expiration', 'limited-date' );
+		$active_with_coupon->set( 'date_access_expires', $future );
+
+		$table = new LLMS_Table_Orders_Transactions();
+		$table->get_results(
+			array(
+				'access'   => 'expired',
+				'coupon'   => $expired_with_coupon->get( 'coupon_id' ),
+				'per_page' => 100,
+			)
+		);
+
+		$ids = array_map(
+			function ( $row ) {
+				return $row->get( 'id' );
+			},
+			$table->get_tbody_data()
+		);
+
+		$this->assertContains( $expired_with_coupon->get( 'id' ), $ids );
+		$this->assertNotContains( $expired_without_coupon->get( 'id' ), $ids );
+		$this->assertNotContains( $active_with_coupon->get( 'id' ), $ids );
+	}
+
+	/**
+	 * The access filter narrows the status filter instead of replacing it.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_access_filter_combines_with_status() {
+
+		$past = date( 'Y-m-d H:i:s', llms_current_time( 'timestamp' ) - ( DAY_IN_SECONDS * 30 ) );
+
+		$succeeded = $this->get_mock_order();
+		$txn       = $succeeded->record_transaction(
+			array(
+				'amount'       => 10,
+				'status'       => 'llms-txn-succeeded',
+				'payment_type' => 'single',
+			)
+		);
+		$succeeded->set( 'access_expiration', 'limited-date' );
+		$succeeded->set( 'date_access_expires', $past );
+
+		$failed     = $this->get_mock_order();
+		$failed_txn = $failed->record_transaction(
+			array(
+				'amount'       => 10,
+				'status'       => 'llms-txn-failed',
+				'payment_type' => 'single',
+			)
+		);
+		$failed->set( 'access_expiration', 'limited-date' );
+		$failed->set( 'date_access_expires', $past );
+
+		$table = new LLMS_Table_Orders_Transactions();
+		$table->get_results(
+			array(
+				'access'   => 'expired',
+				'status'   => 'llms-txn-succeeded',
+				'per_page' => 100,
+			)
+		);
+
+		$ids = array_map(
+			function ( $row ) {
+				return $row->get( 'id' );
+			},
+			$table->get_tbody_data()
+		);
+
+		$this->assertContains( $txn->get( 'id' ), $ids );
+		$this->assertNotContains( $failed_txn->get( 'id' ), $ids );
+	}
+
+	/**
+	 * The access filter is rendered in the table filters and persisted in the table args.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_access_filter_html_and_args() {
+
+		$table = new LLMS_Table_Orders_Transactions();
+
+		$html = $this->get_output( array( $table, 'output_table_filters_html' ) );
+
+		$this->assertStringContainsString( 'name="access"', $html );
+		$this->assertStringContainsString( 'All Access', $html );
+		$this->assertStringContainsString( 'Access Expired', $html );
+		$this->assertArrayHasKey( 'access', $table->set_args() );
+	}
+
 }
