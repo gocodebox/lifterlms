@@ -549,6 +549,33 @@ class LLMS_Test_Admin_Settings extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test output() on a settings page whose tab is not registered.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_output_unknown_tab() {
+
+		$this->mockGetRequest( array( 'tab' => 'not-a-tab' ) );
+
+		ob_start();
+		LLMS_Admin_Settings::output();
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( '<h1 class="screen-reader-text"></h1>', $html );
+
+		$this->mockGetRequest( array( 'tab' => 'general' ) );
+
+		ob_start();
+		LLMS_Admin_Settings::output();
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( '<h1 class="screen-reader-text">General</h1>', $html );
+
+	}
+
+	/**
 	 * Test save_fields() keeps an obfuscated value only when the submission is the stored mask.
 	 *
 	 * @since 10.3.1

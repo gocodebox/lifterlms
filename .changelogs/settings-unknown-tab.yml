@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed a PHP warning on the LifterLMS settings screen when the URL names a settings tab that doesn't exist."
