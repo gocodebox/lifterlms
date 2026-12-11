@@ -10,7 +10,7 @@ import { __ } from '@wordpress/i18n';
 
 // Internal Deps.
 import { settings as baseSettings, postTypes } from './text';
-import { getSettingsFromBase } from '../settings';
+import { getSettingsFromBase, addressFieldLock } from '../settings';
 import icon from '../../../icons/map-location-dot';
 
 /**
@@ -75,6 +75,7 @@ export const settings = getSettingsFromBase(
 			data_store_key: {
 				__default: 'llms_billing_city',
 			},
+			lock: addressFieldLock,
 		},
 		parent: [ 'llms/form-field-user-address' ],
 	},

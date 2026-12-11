@@ -65,7 +65,27 @@ export const settings = getSettingsFromBase(
 				'llms/form-field-user-address-city',
 				'llms/form-field-user-address-country',
 				'llms/form-field-user-address-region',
+				'llms/form-field-user-address-state',
+				'llms/form-field-user-address-postal-code',
 			],
+			/**
+			 * Stop offering the region group once State or Postal Code is a direct child.
+			 *
+			 * @since [version]
+			 *
+			 * @param {string} blockName Name of the block being inserted.
+			 * @param {Object} block     Address block.
+			 * @return {boolean} Whether the block can be inserted.
+			 */
+			canInsertBlock: ( blockName, block ) =>
+				'llms/form-field-user-address-region' !== blockName ||
+				! block.innerBlocks?.some( ( { name: innerBlockName } ) =>
+					[
+						'llms/form-field-user-address-state',
+						'llms/form-field-user-address-postal-code',
+					].includes( innerBlockName )
+				),
+			lock: false,
 			template: [
 				[ 'llms/form-field-user-address-street' ],
 				[ 'llms/form-field-user-address-city' ],

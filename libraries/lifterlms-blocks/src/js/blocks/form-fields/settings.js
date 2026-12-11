@@ -216,6 +216,21 @@ export default ( type = 'field' ) => {
 };
 
 /**
+ * Block lock attribute for address fields that stay in the address group.
+ *
+ * The block editor treats a move to another group as a removal, so only fields
+ * that never leave the address group use this lock.
+ *
+ * @since [version]
+ *
+ * @type {Object}
+ */
+export const addressFieldLock = {
+	type: 'object',
+	default: { remove: true },
+};
+
+/**
  * Retrieve a copy of an array of default post types that support fields
  *
  * @since 2.0.0
