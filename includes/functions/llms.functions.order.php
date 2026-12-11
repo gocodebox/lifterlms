@@ -502,16 +502,7 @@ function llms_setup_pending_order( $data = array() ) {
 	 */
 	if ( llms_is_user_enrolled( $person_id, $plan->get( 'product_id' ), 'all', false ) && apply_filters( 'llms_checkout_block_enrolled_checkout', true, $plan ) ) {
 
-		$product = $plan->get_product();
-		$err->add(
-			'already-enrolled',
-			sprintf(
-				// Translators: %2$s = The product type (course/membership); %1$s = product permalink.
-				__( 'You already have access to this %2$s! Visit your dashboard <a href="%1$s">here.</a>', 'lifterlms' ),
-				llms_get_page_url( 'myaccount' ),
-				$product->get_post_type_label()
-			)
-		);
+		$err->add( 'already-enrolled', llms_get_already_enrolled_message( $plan ) );
 		// Prevent double displaying a notice to already enrolled students in the product being purchased.
 		add_filter( 'llms_display_checkout_form_enrolled_students_notice', '__return_false' );
 
@@ -550,4 +541,35 @@ function llms_setup_pending_order( $data = array() ) {
  */
 function llms_current_user_can_manage_orders() {
 	return current_user_can( apply_filters( 'lifterlms_admin_order_access', 'manage_lifterlms' ) );
+}
+
+/**
+ * Retrieve the message displayed to a student who tries to buy a product they are already enrolled in.
+ *
+ * @since [version]
+ *
+ * @param LLMS_Access_Plan $plan The access plan being purchased.
+ * @return string
+ */
+function llms_get_already_enrolled_message( $plan ) {
+
+	$product = $plan->get_product();
+
+	$message = sprintf(
+		// Translators: %1$s = The product permalink; %2$s = The product type (course/membership).
+		__( 'You already have access to this %2$s! <a href="%1$s">Go to the %2$s here.</a>', 'lifterlms' ),
+		esc_url( get_permalink( $product->get( 'id' ) ) ),
+		$product->get_post_type_label()
+	);
+
+	/**
+	 * Filter the message displayed to a student who is already enrolled in the product being purchased.
+	 *
+	 * @since [version]
+	 *
+	 * @param string           $message The message, may contain HTML.
+	 * @param LLMS_Access_Plan $plan    The access plan being purchased.
+	 * @param LLMS_Product     $product The product being purchased.
+	 */
+	return apply_filters( 'llms_checkout_enrolled_notice', $message, $plan, $product );
 }
