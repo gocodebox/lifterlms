@@ -45,7 +45,7 @@ defined( 'ABSPATH' ) || exit;
 					$status_obj = get_post_status_object( $status );
 					$status_lbl = $status_obj ? $status_obj->label : $status;
 					$amount     = $row->get_price( 'amount' );
-					$date       = $row->get_date( 'date', 'F j, Y' );
+					$date       = $row->get_date( 'date', get_option( 'date_format' ) );
 				} else {
 					$order  = $row;
 					$row_id = $row->get( 'id' );
@@ -54,7 +54,7 @@ defined( 'ABSPATH' ) || exit;
 					$status     = $row->get( 'status' );
 					$status_lbl = $row->get_status_name();
 					$amount     = $row->get_initial_price();
-					$date       = $row->get_date( 'date', 'F j, Y' );
+					$date       = $row->get_date( 'date', get_option( 'date_format' ) );
 				}
 
 				if ( ! $order instanceof LLMS_Order ) {

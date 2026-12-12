@@ -145,12 +145,12 @@ defined( 'ABSPATH' ) || exit;
 
 			<tr>
 				<th><?php esc_html_e( 'Start Date', 'lifterlms' ); ?></th>
-				<td><?php echo esc_html( $order->get_date( 'date', 'F j, Y' ) ); ?></td>
+				<td><?php echo esc_html( $order->get_date( 'date', get_option( 'date_format' ) ) ); ?></td>
 			</tr>
 			<?php if ( $order->is_recurring() ) : ?>
 				<tr>
 					<th><?php esc_html_e( 'Last Payment Date', 'lifterlms' ); ?></th>
-					<td><?php echo esc_html( $order->get_last_transaction_date( 'llms-txn-succeeded', 'any', 'F j, Y' ) ); ?></td>
+					<td><?php echo esc_html( $order->get_last_transaction_date( 'llms-txn-succeeded', 'any', get_option( 'date_format' ) ) ); ?></td>
 				</tr>
 
 				<?php if ( 'llms-pending-cancel' !== $order->get( 'status' ) ) : ?>
@@ -158,7 +158,7 @@ defined( 'ABSPATH' ) || exit;
 						<th><?php esc_html_e( 'Next Payment Date', 'lifterlms' ); ?></th>
 						<td>
 							<?php if ( $order->has_scheduled_payment() ) : ?>
-								<?php echo esc_html( $order->get_next_payment_due_date( 'F j, Y' ) ); ?>
+								<?php echo esc_html( $order->get_next_payment_due_date( get_option( 'date_format' ) ) ); ?>
 							<?php else : ?>
 								&ndash;
 							<?php endif; ?>
@@ -170,7 +170,7 @@ defined( 'ABSPATH' ) || exit;
 			<?php if ( ! $order->is_recurring() || 'lifetime' !== $order->get( 'access_expiration' ) || 'llms-pending-cancel' === $order->get( 'status' ) ) : ?>
 			<tr>
 				<th><?php esc_html_e( 'Expiration Date', 'lifterlms' ); ?></th>
-				<td><?php echo esc_html( $order->get_access_expiration_date( 'F j, Y' ) ); ?></td>
+				<td><?php echo esc_html( $order->get_access_expiration_date( get_option( 'date_format' ) ) ); ?></td>
 			</tr>
 			<?php endif; ?>
 
