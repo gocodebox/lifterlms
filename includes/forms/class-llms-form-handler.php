@@ -624,6 +624,12 @@ class LLMS_Form_Handler {
 			return $this->submit_error( $matches, $posted_data, $action );
 		}
 
+		// The front-end strength meter can be bypassed, so check password reuse here too.
+		$reuse = $this->validator->validate_password_reuse( $posted_data, $fields );
+		if ( is_wp_error( $reuse ) ) {
+			return $this->submit_error( $reuse, $posted_data, $action );
+		}
+
 		/**
 		 * Filter the validity of the form submission.
 		 *
