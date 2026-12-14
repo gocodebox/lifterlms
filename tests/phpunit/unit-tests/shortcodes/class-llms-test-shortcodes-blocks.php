@@ -5,7 +5,7 @@
  * @group shortcodes
  * @group shortcodes_blocks
  *
- * @since [version]
+ * @since 11.1.5
  */
 class LLMS_Test_Shortcodes_Blocks extends LLMS_UnitTestCase {
 
@@ -19,7 +19,7 @@ class LLMS_Test_Shortcodes_Blocks extends LLMS_UnitTestCase {
 	/**
 	 * Setup the test case.
 	 *
-	 * @since [version]
+	 * @since 11.1.5
 	 *
 	 * @return void
 	 */
@@ -45,7 +45,7 @@ class LLMS_Test_Shortcodes_Blocks extends LLMS_UnitTestCase {
 	/**
 	 * Tear down the test case.
 	 *
-	 * @since [version]
+	 * @since 11.1.5
 	 *
 	 * @return void
 	 */
@@ -62,7 +62,7 @@ class LLMS_Test_Shortcodes_Blocks extends LLMS_UnitTestCase {
 	/**
 	 * Posted values re-filled into a block's form and notices are not run as shortcodes by `the_content`.
 	 *
-	 * @since [version]
+	 * @since 11.1.5
 	 *
 	 * @return void
 	 */
@@ -83,7 +83,7 @@ class LLMS_Test_Shortcodes_Blocks extends LLMS_UnitTestCase {
 	/**
 	 * Inline scripts in block output keep their brackets.
 	 *
-	 * @since [version]
+	 * @since 11.1.5
 	 *
 	 * @return void
 	 */

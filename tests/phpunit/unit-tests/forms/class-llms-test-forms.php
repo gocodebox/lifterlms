@@ -1543,7 +1543,7 @@ class LLMS_Test_Forms extends LLMS_UnitTestCase {
 	/**
 	 * A field block re-filled with a posted value is not run as a shortcode by `the_content`.
 	 *
-	 * @since [version]
+	 * @since 11.1.5
 	 *
 	 * @return void
 	 */

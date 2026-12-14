@@ -107,7 +107,7 @@ class LLMS_Test_SendWP extends LLMS_Unit_Test_Case {
 	/**
 	 * Test do_remote_install_verify() returns the authorization errors from do_remote_install().
 	 *
-	 * @since [version]
+	 * @since 11.1.5
 	 *
 	 * @return void
 	 * @throws ReflectionException
