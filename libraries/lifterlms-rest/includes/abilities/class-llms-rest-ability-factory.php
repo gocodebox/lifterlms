@@ -716,8 +716,8 @@ class LLMS_REST_Ability_Factory {
 	 * The Abilities API strictly validates execution output against the output schema.
 	 * REST item schemas occasionally disagree with real response shapes (nullable fields,
 	 * date strings without timezone suffixes, etc.), so on output we widen scalar types
-	 * to a permissive union and strip `format` constraints. Input schemas keep their
-	 * tighter constraints.
+	 * to a permissive union, allow `null` for nested properties, and strip `format`
+	 * constraints. Input schemas keep their tighter constraints.
 	 *
 	 * @since 10.1.0
 	 *
@@ -735,7 +735,14 @@ class LLMS_REST_Ability_Factory {
 
 		if ( isset( $schema['properties'] ) && is_array( $schema['properties'] ) ) {
 			foreach ( $schema['properties'] as $key => $property ) {
-				$schema['properties'][ $key ] = self::relax_output_schema( $property );
+				$property = self::relax_output_schema( $property );
+
+				// WordPress returns `null` for registered meta values that fail their own schema (e.g. a missing value with an invalid default).
+				if ( isset( $property['type'] ) ) {
+					$property['type'] = array_values( array_unique( array_merge( (array) $property['type'], array( 'null' ) ) ) );
+				}
+
+				$schema['properties'][ $key ] = $property;
 			}
 		}
 
