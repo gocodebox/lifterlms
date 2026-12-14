@@ -65,6 +65,53 @@ class LLMS_Test_Admin_Media_Protection_Attachment_Settings extends LLMS_UnitTest
 	}
 
 	/**
+	 * Test saving the protection field shows an error when the file can't be protected, and names the course once it is.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_attachment_fields_to_save_shows_protection_result() {
+
+		$course_id = $this->factory->post->create(
+			array(
+				'post_type'  => 'course',
+				'post_title' => 'Course With Files',
+			)
+		);
+		$settings  = new LLMS_Admin_Media_Protection_Attachment_Settings();
+
+		// The file is missing, so it can't be moved to the protected folder.
+		$missing_id = $this->factory->attachment->create_object( wp_get_upload_dir()['path'] . '/llms-missing-' . uniqid() . '.txt', 0, array( 'post_mime_type' => 'text/plain' ) );
+		$settings->attachment_fields_to_save( get_post( $missing_id, ARRAY_A ), array( 'llms_media_protection_post' => $course_id ) );
+		$field = $settings->attachment_fields_to_edit( array(), get_post( $missing_id ) )['llms_media_protection_post'];
+
+		$this->assertEmpty( get_post_meta( $missing_id, '_llms_media_protection_product_id', true ) );
+		$this->assertStringContainsString( 'llms-media-protection-error', $field['html'] );
+		$this->assertStringContainsString( 'This media is not protected.', $field['html'] );
+
+		// Another attachment saved in the same request doesn't show the error.
+		$file          = wp_upload_bits( 'llms-protect-test-' . uniqid() . '.txt', null, 'test' );
+		$attachment_id = $this->factory->attachment->create_object( $file['file'], 0, array( 'post_mime_type' => 'text/plain' ) );
+		wp_update_attachment_metadata( $attachment_id, array( 'filesize' => 4 ) );
+		$settings->attachment_fields_to_save( get_post( $attachment_id, ARRAY_A ), array( 'llms_media_protection_post' => $course_id ) );
+		$field = $settings->attachment_fields_to_edit( array(), get_post( $attachment_id ) )['llms_media_protection_post'];
+
+		$this->assertEquals( $course_id, get_post_meta( $attachment_id, '_llms_media_protection_product_id', true ) );
+		$this->assertStringNotContainsString( 'llms-media-protection-error', $field['html'] );
+		$this->assertStringNotContainsString( 'This media is not protected.', $field['html'] );
+		$this->assertStringContainsString( 'Access is restricted to <strong>Course With Files</strong>.', $field['helps'] );
+
+		// Choosing another course for a protected file switches its course.
+		$other_course_id = $this->factory->post->create( array( 'post_type' => 'course' ) );
+		$settings->attachment_fields_to_save( get_post( $attachment_id, ARRAY_A ), array( 'llms_media_protection_post' => $other_course_id ) );
+		$this->assertEquals( $other_course_id, get_post_meta( $attachment_id, '_llms_media_protection_product_id', true ) );
+
+		$GLOBALS['wp_filesystem']->rmdir( wp_get_upload_dir()['basedir'] . '/lifterlms', true );
+
+	}
+
+	/**
 	 * Test moving an attachment into a protected folder that doesn't exist yet writes the protection files.
 	 *
 	 * @since 11.1.0

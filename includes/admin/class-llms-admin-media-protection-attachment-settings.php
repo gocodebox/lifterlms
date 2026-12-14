@@ -10,6 +10,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class LLMS_Admin_Media_Protection_Attachment_Settings {
 
+	/**
+	 * Error messages from protecting media during the current request, keyed by attachment ID.
+	 *
+	 * @since [version]
+	 *
+	 * @var string[]
+	 */
+	protected $save_errors = array();
+
 	public function __construct() {
 
 		add_filter( 'attachment_fields_to_edit', array( $this, 'attachment_fields_to_edit' ), 10, 2 );
@@ -38,6 +47,10 @@ class LLMS_Admin_Media_Protection_Attachment_Settings {
 			$protection_warning_html = '<div class="llms-media-protection-warning">' . sprintf( __( 'This media is not protected. If you select a product here, the media will be moved to the protected uploads directory and existing links to the media will no longer work. %1$sLearn More%2$s', 'lifterlms' ), '<a target="_blank" href="https://lifterlms.com/docs/how-protected-media-files-work/?utm_source=LifterLMS%20Plugin&utm_medium=Media&utm_campaign=Backend%20Help%20Page">', '</a>' ) . '</div>';
 		}
 
+		if ( ! empty( $this->save_errors[ $post->ID ] ) ) {
+			$protection_warning_html = '<div class="llms-media-protection-error" role="alert">' . esc_html( $this->save_errors[ $post->ID ] ) . '</div>' . $protection_warning_html;
+		}
+
 		$auth_filter        = $protector->get_authorization_filter_name( $post->ID );
 		$is_addon_protected = $auth_filter && 'llms_attachment_is_access_allowed' !== $auth_filter;
 		$is_core_protected  = $protector->is_media_protected( $post->ID ) && ! $is_addon_protected;
@@ -47,10 +60,18 @@ class LLMS_Admin_Media_Protection_Attachment_Settings {
 			'input' => 'html',
 			// TODO: Add selected course/membership to the select2 dropdown if known for this attachment post.
 			'html'  => "$protection_warning_html<select id='attachments-" . $post->ID . "-llms_media_protection_post' class='llms-posts-select2' data-no-view-button='true' data-allow_clear='false' data-post-type='course,llms_membership' name='attachments[" . $post->ID . "][llms_media_protection_post]'>$selected_product_html</select>",
-			'helps' => $is_core_protected ? sprintf( __( 'Access is restricted to the selected course/membership. %1$sLearn More%2$s', 'lifterlms' ), '<a target="_blank" href="https://lifterlms.com/docs/how-protected-media-files-work/?utm_source=LifterLMS%20Plugin&utm_medium=Media&utm_campaign=Backend%20Help%20Page">', '</a>' ) : '',
+			'helps' => '',
 		);
 
 		if ( $is_core_protected ) {
+			$learn_more = array( '<a target="_blank" href="https://lifterlms.com/docs/how-protected-media-files-work/?utm_source=LifterLMS%20Plugin&utm_medium=Media&utm_campaign=Backend%20Help%20Page">', '</a>' );
+
+			$form_fields['llms_media_protection_post']['helps'] = $selected_product_html
+				// translators: %1$s is the course or membership title, %2$s and %3$s wrap a link to the LifterLMS documentation.
+				? sprintf( __( 'This media is protected. Access is restricted to %1$s. %2$sLearn More%3$s', 'lifterlms' ), '<strong>' . esc_html( get_the_title( $selected_product ) ) . '</strong>', ...$learn_more )
+				// translators: %1$s and %2$s wrap a link to the LifterLMS documentation.
+				: sprintf( __( 'Access is restricted to the selected course/membership. %1$sLearn More%2$s', 'lifterlms' ), ...$learn_more );
+
 			return $form_fields;
 		}
 
@@ -81,10 +102,24 @@ class LLMS_Admin_Media_Protection_Attachment_Settings {
 	 */
 	public function attachment_fields_to_save( $post, $attachment ) {
 
-		if ( ! empty( $attachment['llms_media_protection_post'] ) ) {
-			if ( $this->move_attachment_to_protected_dir( $post['ID'] ) ) {
-				update_post_meta( $post['ID'], '_llms_media_protection_product_id', absint( $attachment['llms_media_protection_post'] ) );
+		$product_id = empty( $attachment['llms_media_protection_post'] ) ? 0 : absint( $attachment['llms_media_protection_post'] );
+		if ( ! $product_id ) {
+			return $post;
+		}
+
+		$protector = new LLMS_Media_Protector();
+
+		if ( $protector->is_media_protected( $post['ID'] ) ) {
+			// Switch the course/membership of a file that core already protects. Files protected by add-ons keep their settings.
+			if ( 'llms_attachment_is_access_allowed' === $protector->get_authorization_filter_name( $post['ID'] ) ) {
+				update_post_meta( $post['ID'], '_llms_media_protection_product_id', $product_id );
 			}
+		} elseif ( $this->move_attachment_to_protected_dir( $post['ID'] ) ) {
+			update_post_meta( $post['ID'], '_llms_media_protection_product_id', $product_id );
+		} else {
+			// WordPress drops `$post['errors']` when saving from the media modal (https://core.trac.wordpress.org/ticket/30687),
+			// so keep the error for the field markup that the same request returns in the attachment's `compat` data.
+			$this->save_errors[ $post['ID'] ] = __( 'This media could not be protected because the file could not be moved to the protected uploads directory. Check the permissions of the uploads directory and try again.', 'lifterlms' );
 		}
 
 		return $post;
