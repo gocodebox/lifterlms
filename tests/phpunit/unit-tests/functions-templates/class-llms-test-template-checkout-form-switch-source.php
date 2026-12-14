@@ -21,6 +21,9 @@ class LLMS_Test_Template_Checkout_Form_Switch_Source extends LLMS_UnitTestCase {
 	 */
 	private function get_due_now( $status ) {
 
+		// The order is created with the manual gateway, which needs to be enabled for an order with a payment due.
+		$this->setManualGatewayStatus( 'yes' );
+
 		$plan = llms_insert_access_plan(
 			array(
 				'product_id'   => $this->factory->course->create( array( 'sections' => 0 ) ),
