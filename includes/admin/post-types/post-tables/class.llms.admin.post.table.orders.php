@@ -113,26 +113,7 @@ class LLMS_Admin_Post_Table_Orders {
 				break;
 
 			case 'access_status':
-				$date = $order->get_access_expiration_date( 'F j, Y' );
-				$ts   = strtotime( $date );
-
-				// Timestamp will be false if date is not a date.
-				if ( $ts ) {
-
-					if ( $ts < current_time( 'timestamp' ) ) {
-						echo esc_html_x( 'Expired:', 'access plan expiration', 'lifterlms' );
-					} else {
-						echo esc_html_x( 'Expires:', 'access plan expiration', 'lifterlms' );
-					}
-
-					echo ' ' . esc_html( $date );
-
-				} else {
-
-					echo esc_html( $date );
-
-				}
-
+				echo esc_html( $order->get_access_expiration_label() );
 				break;
 
 			case 'product':
