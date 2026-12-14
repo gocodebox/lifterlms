@@ -44,4 +44,35 @@ class LLMS_Test_Admin_Post_Table_Orders extends LLMS_UnitTestCase {
 
 	}
 
+	/**
+	 * Test manage_columns() shows the access expiration date in the site's date format.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_manage_columns_access_status_uses_site_date_format() {
+
+		update_option( 'date_format', 'd/m/Y' );
+		llms_tests_mock_current_time( '2026-12-14 12:00:00' );
+
+		$table = new LLMS_Admin_Post_Table_Orders();
+		$order = $this->get_mock_order();
+		$order->set( 'access_expiration', 'limited-date' );
+
+		$order->set( 'access_expires', '2027-03-26' );
+		ob_start();
+		$table->manage_columns( 'access_status', $order->get( 'id' ) );
+		$this->assertSame( 'Expires: 26/03/2027', ob_get_clean() );
+
+		$order->set( 'access_expires', '2026-11-05' );
+		ob_start();
+		$table->manage_columns( 'access_status', $order->get( 'id' ) );
+		$this->assertSame( 'Expired: 05/11/2026', ob_get_clean() );
+
+		update_option( 'date_format', 'F j, Y' );
+		llms_tests_reset_current_time();
+
+	}
+
 }

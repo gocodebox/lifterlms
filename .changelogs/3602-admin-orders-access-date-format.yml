@@ -1,0 +1,5 @@
+significance: patch
+type: fixed
+entry: "The Access Status column in the admin order list now shows expiration dates in the site's date format."
+links:
+  - "#3602"
