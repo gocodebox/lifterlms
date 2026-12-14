@@ -1308,7 +1308,10 @@ GROUP BY locations.meta_value";
 		$attrs = $this->block_to_field_settings( $block );
 
 		// Block attributes can be saved by users without the `unfiltered_html` capability, so filter the field as `LLMS_Form_Field::render()` does.
-		return wp_kses( llms_form_field( $attrs, false ), LLMS_ALLOWED_HTML_FORM_FIELDS );
+		$html = wp_kses( llms_form_field( $attrs, false ), LLMS_ALLOWED_HTML_FORM_FIELDS );
+
+		// Fields re-filled with posted values may be parsed for shortcodes again on `the_content`, so encode brackets.
+		return str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $html );
 	}
 
 	/**

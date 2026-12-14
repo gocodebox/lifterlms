@@ -551,7 +551,7 @@ class LLMS_Test_Admin_Settings extends LLMS_UnitTestCase {
 	/**
 	 * Test output() on a settings page whose tab is not registered.
 	 *
-	 * @since [version]
+	 * @since 11.1.5
 	 *
 	 * @return void
 	 */
