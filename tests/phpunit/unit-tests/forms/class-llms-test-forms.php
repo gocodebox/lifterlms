@@ -1541,6 +1541,37 @@ class LLMS_Test_Forms extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * A field block re-filled with a posted value is not run as a shortcode by `the_content`.
+	 *
+	 * @since 11.1.5
+	 *
+	 * @return void
+	 */
+	public function test_render_field_block_posted_value_is_not_run_as_shortcode() {
+
+		$runs = 0;
+		add_shortcode(
+			'llms_test_marker',
+			function () use ( &$runs ) {
+				++$runs;
+				return '';
+			}
+		);
+		putenv( 'REQUEST_METHOD=POST' );
+		$_POST = array( 'llms-qa' => '[llms_test_marker]' );
+
+		$html = apply_filters( 'the_content', '<!-- wp:llms/form-field-text {"field":"text","id":"llms-qa","name":"llms-qa","data_store":false} /-->' );
+
+		putenv( 'REQUEST_METHOD' );
+		$_POST = array();
+		remove_shortcode( 'llms_test_marker' );
+
+		$this->assertSame( 0, $runs );
+		$this->assertStringContainsString( 'value="&#91;llms_test_marker&#93;"', $html );
+
+	}
+
+	/**
 	 * Test rendering a field block which contains fields in the inner blocks
 	 *
 	 * @since 5.0.0

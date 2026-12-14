@@ -1,6 +1,19 @@
 LifterLMS Changelog
 ===================
 
+v11.1.5 - 2026-12-14
+--------------------
+
+##### Bug Fixes
+
++ Fixed a PHP warning on the LifterLMS settings screen when the URL names a settings tab that doesn't exist.
+
+##### Security Fixes
+
++ Additional checks on email delivery provider AJAX requests.
++ Improved escaping of LifterLMS block output.
+
+
 v11.1.4 - 2026-12-10
 --------------------
 
@@ -14,7 +27,7 @@ v11.1.4 - 2026-12-10
 
 ##### Security Fixes
 
-+ Additional checks when authorizing protected media.
++ Additional checks when authorizing protected media. Thanks Ipul!
 + Additional security enhancements.
 
 
