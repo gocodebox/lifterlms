@@ -83,3 +83,15 @@
 		}
 	}
 }
+
+// Floated tags wrap unevenly next to the clear (x) in the narrow media protection field.
+.compat-field-llms_media_protection_post .select2-container .select2-selection--multiple .select2-selection__rendered {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+
+	.select2-selection__clear {
+		order: 1;
+		margin-left: auto;
+	}
+}
