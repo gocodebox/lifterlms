@@ -205,6 +205,9 @@ class LLMS_Shortcode_Checkout {
 
 		self::$uid = get_current_user_id();
 
+		// Needed when the checkout shortcode is used outside the checkout page.
+		llms()->assets->enqueue_script( 'llms-form-checkout' );
+
 		$atts['gateways']         = llms()->payment_gateways()->get_enabled_payment_gateways();
 		$atts['selected_gateway'] = llms()->payment_gateways()->get_default_gateway();
 

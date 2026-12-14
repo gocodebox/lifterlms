@@ -148,6 +148,60 @@ class LLMS_Test_Frontend_Assets extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test that scripts used only by checkout, pricing tables, and the admin load only where needed.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_enqueue_scripts_on_demand() {
+
+		$dequeue = function() {
+			foreach ( array( 'llms-form-checkout', 'llms-ajax', 'webui-popover', 'jquery-ui-tooltip', 'jquery-ui-datepicker', 'jquery-ui-slider' ) as $handle ) {
+				wp_dequeue_script( $handle );
+			}
+			wp_dequeue_style( 'webui-popover' );
+		};
+
+		LLMS_Install::create_pages();
+
+		// A plain page registers the handles, so dependencies resolve, but enqueues none of them.
+		$dequeue();
+		$this->go_to( get_permalink( $this->factory->post->create( array( 'post_type' => 'page' ) ) ) );
+		LLMS_Frontend_Assets::enqueue_styles();
+		LLMS_Frontend_Assets::enqueue_scripts();
+		foreach ( array( 'llms-form-checkout', 'llms-ajax', 'webui-popover' ) as $handle ) {
+			$this->assertTrue( wp_script_is( $handle, 'registered' ), $handle );
+			$this->assertFalse( wp_script_is( $handle, 'enqueued' ), $handle );
+		}
+		foreach ( array( 'jquery-ui-tooltip', 'jquery-ui-datepicker', 'jquery-ui-slider' ) as $handle ) {
+			$this->assertFalse( wp_script_is( $handle, 'enqueued' ), $handle );
+		}
+		$this->assertFalse( wp_style_is( 'webui-popover', 'enqueued' ) );
+
+		// The checkout page enqueues the checkout script.
+		$this->go_to( llms_get_page_url( 'checkout' ) );
+		LLMS_Frontend_Assets::enqueue_scripts();
+		$this->assertTrue( wp_script_is( 'llms-form-checkout', 'enqueued' ) );
+
+		// The checkout shortcode enqueues it on any page.
+		$dequeue();
+		do_shortcode( '[lifterlms_checkout]' );
+		$this->assertTrue( wp_script_is( 'llms-form-checkout', 'enqueued' ) );
+
+		// A pricing table enqueues the popover.
+		$dequeue();
+		$course = $this->factory->course->create( array( 'sections' => 0 ) );
+		llms_insert_access_plan( array( 'product_id' => $course, 'is_free' => 'yes' ) );
+		ob_start();
+		lifterlms_template_pricing_table( $course );
+		ob_end_clean();
+		$this->assertTrue( wp_script_is( 'webui-popover', 'enqueued' ) );
+		$this->assertTrue( wp_style_is( 'webui-popover', 'enqueued' ) );
+
+	}
+
+	/**
 	 * Test get_checkout_urls().
 	 *
 	 * @since 7.0.0
