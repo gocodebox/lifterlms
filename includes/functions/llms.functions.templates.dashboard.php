@@ -35,17 +35,6 @@ if ( ! function_exists( 'lifterlms_student_dashboard' ) ) {
 		);
 
 		/**
-		 * Fires before the student dashboard output.
-		 *
-		 * @since 7.8.0
-		 *
-		 * @param string $layout The layout of the dashboard.
-		 *
-		 * @hooked lifterlms_template_student_dashboard_wrapper_open - 10
-		 */
-		do_action( 'lifterlms_before_student_dashboard', $options['layout'] );
-
-		/**
 		 * Filters whether or not to display the student dashboard
 		 *
 		 * By default, this condition will show the dashboard to a logged in user
@@ -60,6 +49,20 @@ if ( ! function_exists( 'lifterlms_student_dashboard' ) ) {
 		 * @param bool $is_user_logged-in Whether or not the user is logged in.
 		 */
 		$display_dashboard = apply_filters( 'llms_display_student_dashboard', is_user_logged_in() );
+
+		// The columns layout is for the dashboard navigation, the login and registration forms don't have one.
+		$layout = $display_dashboard ? $options['layout'] : 'stacked';
+
+		/**
+		 * Fires before the student dashboard output.
+		 *
+		 * @since 7.8.0
+		 *
+		 * @param string $layout The layout of the dashboard.
+		 *
+		 * @hooked lifterlms_template_student_dashboard_wrapper_open - 10
+		 */
+		do_action( 'lifterlms_before_student_dashboard', $layout );
 
 		// Not displaying the dashboard (the user is not logged in), we'll show login/registration forms.
 		if ( ! $display_dashboard ) {
