@@ -34,7 +34,22 @@
 			const $select = jQuery( '.media-modal .llms-posts-select2' );
 			if ( $select.length && ! $select.data( 'select2' )) {
 				$select.llmsPostsSelect2();
+				this.listSelectedProducts( $select );
 			}
+		},
+
+		/**
+		 * Submit the selected products as a comma separated list.
+		 *
+		 * WordPress keeps only the last value of a `name[]` field when it saves the attachment fields.
+		 */
+		listSelectedProducts: function( $select ) {
+			const $list = jQuery( '<input type="hidden">' )
+				.attr( 'name', $select.attr( 'name' ).replace( /\[\]$/, '' ) )
+				.val( ( $select.val() || [] ).join( ',' ) );
+
+			// This runs before WordPress saves, because its handler is delegated to a parent of the select.
+			$select.removeAttr( 'name' ).after( $list ).on( 'change', () => $list.val( ( $select.val() || [] ).join( ',' ) ) );
 		},
 
 		/**

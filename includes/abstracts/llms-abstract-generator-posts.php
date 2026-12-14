@@ -246,6 +246,18 @@ abstract class LLMS_Abstract_Generator_Posts {
 			$this->tempids['attachment'][ $source_id ] = $copy_id;
 		}
 
+		// Generated courses are swapped for their clones, including courses generated since the copy was made. Others keep their access.
+		$protector = new LLMS_Media_Protector();
+		$protector->set_protection_product_ids(
+			$copy_id,
+			array_map(
+				function ( $product_id ) {
+					return isset( $this->tempids['course'][ $product_id ] ) ? $this->tempids['course'][ $product_id ] : $product_id;
+				},
+				$protector->get_protection_product_ids( $source_id )
+			)
+		);
+
 		// The clones of the quizzes that can show the original, including quizzes generated since the copy was made.
 		$quiz_ids = array_intersect_key(
 			isset( $this->tempids['llms_quiz'] ) ? $this->tempids['llms_quiz'] : array(),
@@ -393,8 +405,7 @@ abstract class LLMS_Abstract_Generator_Posts {
 			return 0;
 		}
 
-		$product_id = absint( get_post_meta( $source_id, '_llms_media_protection_product_id', true ) );
-		$copy_id    = wp_insert_attachment(
+		$copy_id = wp_insert_attachment(
 			array(
 				'post_author'    => $source->post_author,
 				'post_content'   => $source->post_content,
@@ -405,7 +416,6 @@ abstract class LLMS_Abstract_Generator_Posts {
 					array(
 						'_wp_attachment_image_alt' => get_post_meta( $source_id, '_wp_attachment_image_alt', true ),
 						LLMS_Media_Protector::AUTHORIZATION_FILTER_KEY => get_post_meta( $source_id, LLMS_Media_Protector::AUTHORIZATION_FILTER_KEY, true ),
-						'_llms_media_protection_product_id' => isset( $this->tempids['course'][ $product_id ] ) ? absint( $this->tempids['course'][ $product_id ] ) : $product_id,
 					)
 				),
 			),
@@ -454,10 +464,10 @@ abstract class LLMS_Abstract_Generator_Posts {
 			return false;
 		}
 
-		$product_id = absint( get_post_meta( $media_id, '_llms_media_protection_product_id', true ) );
-		$quiz_ids   = array_map( 'absint', (array) get_post_meta( $media_id, '_llms_quiz_id', true ) );
+		$product_ids = ( new LLMS_Media_Protector() )->get_protection_product_ids( $media_id );
+		$quiz_ids    = array_map( 'absint', (array) get_post_meta( $media_id, '_llms_quiz_id', true ) );
 
-		return isset( $this->tempids['course'][ $product_id ] ) ||
+		return (bool) array_intersect_key( isset( $this->tempids['course'] ) ? $this->tempids['course'] : array(), array_flip( $product_ids ) ) ||
 			(bool) array_intersect_key( isset( $this->tempids['llms_quiz'] ) ? $this->tempids['llms_quiz'] : array(), array_flip( $quiz_ids ) );
 	}
 

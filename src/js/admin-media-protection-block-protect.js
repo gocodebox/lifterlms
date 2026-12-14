@@ -68,7 +68,7 @@
 			}
 
 			const [ isModalOpen, setModalOpen ] = useState( false );
-			const [ productTitle, setProductTitle ] = useState( null );
+			const [ isLoaded, setLoaded ] = useState( false );
 			const selectRef = useRef( null );
 
 			useEffect( () => {
@@ -78,18 +78,21 @@
 			}, [ isModalOpen ] );
 
 			const handleProtectMedia = () => {
-				const selectedId = jQuery( selectRef.current ).val();
+				const selectedIds = jQuery( selectRef.current ).val();
+				if ( ! selectedIds || ! selectedIds.length ) {
+					setModalOpen( false );
+					return;
+				}
 
 				apiFetch( {
 					path: `/wp/v2/media/${ props.attributes.id }`,
 					method: 'POST',
 					data: {
-						_llms_media_protection_product_id: selectedId
+						_llms_media_protection_product_ids: selectedIds
 					}
 				} ).then( ( updatedMedia ) => {
 					const urlAttr = getUrlAttr( props.name );
 					props.setAttributes( { [ urlAttr ]: updatedMedia.source_url } );
-					setProductTitle( null );
 				} ).catch( ( err ) => {
 					console.error( 'Error updating media meta:', err );
 				} );
@@ -97,40 +100,50 @@
 			};
 
 			useEffect( () => {
+				setLoaded( false );
 				if ( ! isModalOpen ) {
 					return;
 				}
 
+				const getTitle = async ( productId ) => {
+					for ( const type of [ 'courses', 'memberships' ] ) {
+						try {
+							const product = await apiFetch( {
+								path: `/llms/v1/${ type }/${ productId }?context=edit`,
+							} );
+							return product.title.raw;
+						} catch ( er ) {
+							// keep trying
+						}
+					}
+					return '(unknown)'; // couldn't load it
+				};
+
+				// Ignore the requests of a modal that was closed before they finished.
+				let isCurrent = true;
+
+				// Preselect the current products, saving replaces the whole list.
 				apiFetch( {
 					path: `/wp/v2/media/${ props.attributes.id }?context=edit`,
 				} )
-					.then( ( media ) => {
-						const productId = media._llms_media_protection_product_id;
-						if ( ! productId ) {
-							setProductTitle( null );      // media isn’t protected yet
+					.then( async ( media ) => {
+						const productIds = media._llms_media_protection_product_ids || [];
+						const titles = await Promise.all( productIds.map( getTitle ) );
+						if ( ! isCurrent ) {
 							return;
 						}
-
-						const tryEndpoints = [ 'courses', 'memberships' ];
-						( async () => {
-							for ( const type of tryEndpoints ) {
-								try {
-									const product = await apiFetch( {
-										path: `/llms/v1/${ type }/${ productId }?context=edit`,
-									} );
-									setProductTitle( product.title.raw );
-									return;
-								} catch ( er ) {
-									// keep trying
-								}
-							}
-							setProductTitle( '(unknown)' );   // couldn’t load it
-						} )();
+						const $select = jQuery( selectRef.current );
+						productIds.forEach( ( id, index ) => $select.append( new window.Option( titles[ index ], id, true, true ) ) );
+						$select.trigger( 'change' );
+						setLoaded( true );
 					} )
 					.catch( ( er ) => {
 						console.error( 'Unable to read media meta', er );
-						setProductTitle( null );
 					} );
+
+				return () => {
+					isCurrent = false;
+				};
 			}, [ isModalOpen, props.attributes.id ] );
 
 			const mediaTypeLabel = getMediaTypeLabel( props.name );
@@ -167,20 +180,17 @@
 									id="llms-protect-image-select"
 									ref={ selectRef }
 									className='llms-block-protect llms-posts-select2'
+									multiple
+									data-multiple='true'
 									data-no-view-button='true'
 									data-allow_clear='false'
 									data-post-type='course,llms_membership'
 									></select>
 								</FlexItem>
-								{ productTitle && (
-									<FlexItem>
-										{ LLMS.l10n.translate( 'Currently protected by:' ) }&nbsp;
-										<strong>{ productTitle }</strong>
-									</FlexItem>
-								) }
 								<FlexItem>
 									<Button
 										isPrimary
+										disabled={ ! isLoaded }
 										onClick={ () => {
 											handleProtectMedia();
 										} }

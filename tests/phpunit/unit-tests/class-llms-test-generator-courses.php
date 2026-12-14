@@ -148,6 +148,10 @@ class LLMS_Test_Generator_Courses extends LLMS_UnitTestCase {
 		$protect( $pdf_id, array( '_llms_media_protection_product_id' => $course_id ) );
 		set_post_thumbnail( $course_id, $image_id );
 
+		// The PDF is shared with a course that isn't cloned.
+		$shared_id = $this->factory->post->create( array( 'post_type' => 'course' ) );
+		add_post_meta( $pdf_id, '_llms_media_protection_product_id', $shared_id );
+
 		// Not protected: stays shared.
 		$public_id  = $this->factory->attachment->create_upload_object( DIR_TESTDATA . '/images/test-image.jpg' );
 		$public_url = wp_get_attachment_url( $public_id );
@@ -203,6 +207,7 @@ HTML;
 			$this->assertEquals( $clone_id, get_post_meta( $copy_id, '_llms_media_protection_product_id', true ) );
 			$this->assertEquals( $course_id, get_post_meta( $source_id, '_llms_media_protection_product_id', true ) );
 		}
+		$this->assertSame( array( $clone_id, $shared_id ), ( new LLMS_Media_Protector() )->get_protection_product_ids( $pdf_copy ) );
 
 		// The lesson's content points at the copies, and unprotected media is unchanged.
 		$source_html  = get_post_field( 'post_content', $lesson->get( 'id' ) );
@@ -854,4 +859,36 @@ HTML;
 
 	}
 
+	/**
+	 * Test that a copy shared by several generated courses is protected to each of their clones.
+	 *
+	 * @return void
+	 */
+	public function test_copy_attachment_shared_by_generated_courses() {
+
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+
+		list( $first, $second, $first_clone, $second_clone ) = $this->factory->post->create_many( 4, array( 'post_type' => 'course' ) );
+
+		$source_id = $this->factory->attachment->create_upload_object( DIR_TESTDATA . '/images/test-alpha.pdf' );
+		$protector = new LLMS_Media_Protector();
+		$protector->add_authorization_meta_to_media_post( $source_id );
+		$protector->set_protection_product_ids( $source_id, array( $first, $second ) );
+
+		$generator = new LLMS_Generator_Courses();
+		$copy      = function ( $tempids ) use ( $generator, $source_id ) {
+			LLMS_Unit_Test_Util::set_private_property(
+				$generator,
+				'tempids',
+				array_merge( LLMS_Unit_Test_Util::get_private_property_value( $generator, 'tempids' ), array( 'course' => $tempids ) )
+			);
+			return LLMS_Unit_Test_Util::call_method( $generator, 'copy_attachment', array( $source_id, 0 ) );
+		};
+
+		$copy_id = $copy( array( $first => $first_clone ) );
+		$this->assertSame( array( $first_clone, $second ), $protector->get_protection_product_ids( $copy_id ) );
+
+		$this->assertSame( $copy_id, $copy( array( $first => $first_clone, $second => $second_clone ) ) );
+		$this->assertSame( array( $first_clone, $second_clone ), $protector->get_protection_product_ids( $copy_id ) );
+	}
 }

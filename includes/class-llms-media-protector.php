@@ -633,6 +633,42 @@ class LLMS_Media_Protector {
 	}
 
 	/**
+	 * Get the courses and memberships that have access to a protected media file.
+	 *
+	 * @since [version]
+	 *
+	 * @param int $media_id The post ID of the media file.
+	 * @return int[] WP_Post IDs of the courses and memberships.
+	 */
+	public function get_protection_product_ids( $media_id ) {
+		// One meta row per product, so reading the meta as a single value still returns a product ID.
+		return array_values( array_filter( wp_parse_id_list( get_post_meta( $media_id, '_llms_media_protection_product_id', false ) ) ) );
+	}
+
+	/**
+	 * Replace the courses and memberships that have access to a protected media file.
+	 *
+	 * @since [version]
+	 *
+	 * @param int   $media_id    The post ID of the media file.
+	 * @param int[] $product_ids WP_Post IDs of the courses and memberships.
+	 * @return void
+	 */
+	public function set_protection_product_ids( $media_id, $product_ids ) {
+		$product_ids = array_values( array_filter( wp_parse_id_list( $product_ids ) ) );
+		if ( $this->get_protection_product_ids( $media_id ) === $product_ids ) {
+			return;
+		}
+
+		delete_post_meta( $media_id, '_llms_media_protection_product_id' );
+		foreach ( $product_ids as $product_id ) {
+			add_post_meta( $media_id, '_llms_media_protection_product_id', $product_id );
+		}
+
+		$this->invalidate_authorization_cache( $media_id );
+	}
+
+	/**
 	 * Returns true if the user is authorized to view the requested media file, false if not authorized,
 	 * or null if the media file is not protected.
 	 *
@@ -678,13 +714,12 @@ class LLMS_Media_Protector {
 
 		// Allow student to view if they have an attempt for a quiz this media is for.
 		if ( ! $is_authorized && llms_get_student() ) {
-			// Check if the student is enrolled in a course that has access to the media.
-			$authorized_product_id = get_post_meta( $media_id, '_llms_media_protection_product_id', true );
-			if ( $authorized_product_id && (
-				llms_get_student()->is_enrolled( $authorized_product_id ) ||
-				llms_current_user_can_edit_product( $authorized_product_id )
-				) ) {
-				$is_authorized = true;
+			// Check if the student is enrolled in any course or membership that has access to the media.
+			foreach ( $this->get_protection_product_ids( $media_id ) as $product_id ) {
+				if ( llms_get_student()->is_enrolled( $product_id ) || llms_current_user_can_edit_product( $product_id ) ) {
+					$is_authorized = true;
+					break;
+				}
 			}
 
 			if ( ! $is_authorized ) {
