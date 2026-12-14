@@ -35,17 +35,17 @@ defined( 'ABSPATH' ) || exit;
 						<a href="<?php echo esc_url( $order->get_view_link() ); ?>">#<?php echo esc_html( $order->get( 'id' ) ); ?></a>
 						<span class="llms-status <?php echo esc_attr( $order->get( 'status' ) ); ?>"><?php echo esc_html( $order->get_status_name() ); ?></span>
 					</td>
-					<td data-label="<?php esc_attr_e( 'Date', 'lifterlms' ); ?>: "><?php echo esc_html( $order->get_date( 'date', 'F j, Y' ) ); ?></td>
+					<td data-label="<?php esc_attr_e( 'Date', 'lifterlms' ); ?>: "><?php echo esc_html( $order->get_date( 'date', get_option( 'date_format' ) ) ); ?></td>
 					<td data-label="<?php esc_attr_e( 'Expires', 'lifterlms' ); ?>: ">
 						<?php if ( $order->is_recurring() && 'lifetime' === $order->get( 'access_expiration' ) ) : ?>
 							&ndash;
 						<?php else : ?>
-							<?php echo esc_html( $order->get_access_expiration_date( 'F j, Y' ) ); ?>
+							<?php echo esc_html( $order->get_access_expiration_date( get_option( 'date_format' ) ) ); ?>
 						<?php endif; ?>
 					</td>
 					<td data-label="<?php esc_attr_e( 'Next Payment', 'lifterlms' ); ?>: ">
 						<?php if ( $order->has_scheduled_payment() ) : ?>
-							<?php echo esc_html( $order->get_next_payment_due_date( 'F j, Y' ) ); ?>
+							<?php echo esc_html( $order->get_next_payment_due_date( get_option( 'date_format' ) ) ); ?>
 						<?php else : ?>
 							&ndash;
 						<?php endif; ?>
