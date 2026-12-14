@@ -303,6 +303,19 @@ class LLMS_Shortcodes_Blocks {
 			$html = $this->strip_core_ui_button_class( $html );
 		}
 
+		// Core parses block output for shortcodes again on `the_content`, so encode brackets (outside scripts and styles) to keep visitor input, like re-filled form values, from running as shortcodes.
+		$html = preg_replace_callback(
+			'#<(script|style)\b.*?</\1\s*>|[\[\]]#is',
+			static function ( $matches ) {
+				if ( '[' === $matches[0] ) {
+					return '&#91;';
+				}
+
+				return ']' === $matches[0] ? '&#93;' : $matches[0];
+			},
+			$html
+		);
+
 		return sprintf(
 			'<div %1$s>%2$s</div>',
 			get_block_wrapper_attributes(),
