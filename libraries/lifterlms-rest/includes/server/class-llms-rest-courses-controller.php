@@ -262,6 +262,26 @@ class LLMS_REST_Courses_Controller extends LLMS_REST_Posts_Controller {
 					'sanitize_callback' => 'esc_url_raw',
 				),
 			),
+			'lesson_audio_placement'    => array(
+				'description' => __( 'Default featured audio placement for the course lessons. Each lesson can override it with its own setting or a lesson audio block or shortcode.', 'lifterlms' ),
+				'type'        => 'string',
+				'default'     => 'top',
+				'enum'        => array( 'top', 'bottom' ),
+				'context'     => array( 'view', 'edit' ),
+				'arg_options' => array(
+					'sanitize_callback' => 'sanitize_text_field',
+				),
+			),
+			'lesson_video_placement'    => array(
+				'description' => __( 'Default featured video placement for the course lessons. Each lesson can override it with its own setting or a lesson video block or shortcode.', 'lifterlms' ),
+				'type'        => 'string',
+				'default'     => 'top',
+				'enum'        => array( 'top', 'bottom' ),
+				'context'     => array( 'view', 'edit' ),
+				'arg_options' => array(
+					'sanitize_callback' => 'sanitize_text_field',
+				),
+			),
 			'capacity_enabled'          => array(
 				'description' => __( 'Determines if an enrollment capacity limit is enabled.', 'lifterlms' ),
 				'type'        => 'boolean',
@@ -600,6 +620,12 @@ class LLMS_REST_Courses_Controller extends LLMS_REST_Posts_Controller {
 		// Video Embed.
 		$data['video_embed'] = $course->get( 'video_embed' );
 
+		// Default lesson media placement.
+		foreach ( array( 'audio', 'video' ) as $media_type ) {
+			$lesson_media_placement                  = $course->get( "lesson_{$media_type}_placement" );
+			$data[ "lesson_{$media_type}_placement" ] = 'bottom' === $lesson_media_placement ? 'bottom' : 'top';
+		}
+
 		// Video tile.
 		$data['video_tile'] = 'yes' === $course->get( 'tile_featured_video' );
 
@@ -714,6 +740,13 @@ class LLMS_REST_Courses_Controller extends LLMS_REST_Posts_Controller {
 		// Course Video embed URL.
 		if ( ! empty( $schema['properties']['video_embed'] ) && isset( $request['video_embed'] ) ) {
 			$prepared_item['video_embed'] = $request['video_embed'];
+		}
+
+		// Default lesson media placement.
+		foreach ( array( 'lesson_audio_placement', 'lesson_video_placement' ) as $media_placement ) {
+			if ( ! empty( $schema['properties'][ $media_placement ] ) && isset( $request[ $media_placement ] ) ) {
+				$prepared_item[ $media_placement ] = $request[ $media_placement ];
+			}
 		}
 
 		// Video tile.

@@ -34,11 +34,12 @@ class LLMS_Blocks_Lesson_Video_Block extends LLMS_Blocks_Abstract_Block {
 	protected $is_dynamic = true;
 
 	/**
-	 * Shortcode class used to render the block.
+	 * Featured media type output by the block.
 	 *
+	 * @since [version]
 	 * @var string
 	 */
-	protected $shortcode = 'LLMS_Shortcode_Lesson_Video';
+	protected $type = 'video';
 
 	/**
 	 * Add actions attached to the render function action.
@@ -54,15 +55,33 @@ class LLMS_Blocks_Lesson_Video_Block extends LLMS_Blocks_Abstract_Block {
 	}
 
 	/**
-	 * Output the featured media through its shortcode so the block and shortcode share the "first one only" rule.
+	 * Output the featured media where the block is placed.
+	 *
+	 * The block and the shortcode share the renderer, which only renders the
+	 * first matching occurrence in the lesson content.
 	 *
 	 * @since [version]
 	 *
 	 * @return void
 	 */
 	public function output() {
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- oEmbed HTML from the lesson template.
-		echo call_user_func( array( $this->shortcode, 'instance' ) )->output();
+
+		$switched = false;
+
+		// In the editor, core permission-checks the ServerSideRender request's query post_id.
+		$post_id = filter_input( INPUT_GET, 'post_id', FILTER_SANITIZE_NUMBER_INT );
+		$post_id = absint( $post_id );
+		if ( $post_id && $post_id !== get_the_ID() && get_post( $post_id ) ) {
+			$GLOBALS['post'] = get_post( $post_id );
+			setup_postdata( $GLOBALS['post'] );
+			$switched = true;
+		}
+
+		llms_template_single_lesson_media( $this->type, 'inline', 'block' );
+
+		if ( $switched ) {
+			wp_reset_postdata();
+		}
 	}
 
 	/**
@@ -83,18 +102,6 @@ class LLMS_Blocks_Lesson_Video_Block extends LLMS_Blocks_Abstract_Block {
 	 *
 	 * @return array
 	 */
-	public function get_attributes() {
-		return array_merge(
-			parent::get_attributes(),
-			array(
-				'post_id' => array(
-					'type'    => 'int',
-					'default' => 0,
-				),
-			)
-		);
-	}
-
 	/**
 	 * Message shown in the editor when the lesson has no featured video.
 	 *

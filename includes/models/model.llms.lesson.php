@@ -143,29 +143,7 @@ class LLMS_Lesson extends LLMS_Post_Model {
 	 * @return string Either "top" (before the content), "bottom" (after the content), or "inline" (where the block or shortcode is).
 	 */
 	public function get_media_placement( $type = 'video' ) {
-
-		$content = $this->get( 'content', true );
-		if ( has_shortcode( $content, "lifterlms_lesson_{$type}" ) || has_block( "llms/lesson-{$type}", $content ) ) {
-			$placement = 'inline';
-		} else {
-			$placement = $this->get( "{$type}_placement" );
-			if ( ! in_array( $placement, array( 'top', 'bottom' ), true ) ) {
-				$course    = $this->get_course();
-				$placement = $course ? $course->get( "lesson_{$type}_placement" ) : '';
-			}
-			$placement = 'bottom' === $placement ? 'bottom' : 'top';
-		}
-
-		/**
-		 * Filters where a lesson's featured video or audio is output.
-		 *
-		 * @since [version]
-		 *
-		 * @param string      $placement Placement: "top", "bottom", or "inline".
-		 * @param string      $type      Media type, either "video" or "audio".
-		 * @param LLMS_Lesson $lesson    Lesson object.
-		 */
-		return apply_filters( 'llms_lesson_media_placement', $placement, $type, $this );
+		return LLMS_Lesson_Media::get_placement( $this, $type );
 	}
 
 	/**

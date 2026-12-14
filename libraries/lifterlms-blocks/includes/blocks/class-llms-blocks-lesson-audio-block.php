@@ -27,11 +27,12 @@ class LLMS_Blocks_Lesson_Audio_Block extends LLMS_Blocks_Lesson_Video_Block {
 	protected $id = 'lesson-audio';
 
 	/**
-	 * Shortcode class used to render the block.
+	 * Featured media type output by the block.
 	 *
+	 * @since [version]
 	 * @var string
 	 */
-	protected $shortcode = 'LLMS_Shortcode_Lesson_Audio';
+	protected $type = 'audio';
 
 	/**
 	 * Message shown in the editor when the lesson has no featured audio.

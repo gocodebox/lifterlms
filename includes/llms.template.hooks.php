@@ -60,6 +60,9 @@ add_filter( 'render_block_llms/lesson-progression', 'llms_template_lesson_media_
 add_action( 'lifterlms_single_lesson_after_summary', 'lifterlms_template_complete_lesson_link', 10 );
 add_action( 'lifterlms_single_lesson_after_summary', 'lifterlms_template_lesson_navigation', 20 );
 
+// Reset the once-per-lesson featured media registry at the start of each content pass.
+add_filter( 'the_content', array( 'LLMS_Lesson_Media', 'reset' ), 1 );
+
 /**
  * Course & Membership Loops
  *

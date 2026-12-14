@@ -698,9 +698,11 @@ class LLMS_REST_Test_Courses extends LLMS_REST_Unit_Test_Case_Posts {
 		$sample_course_args = array_merge(
 			$this->sample_course_args,
 			array(
-				'audio_embed'            => 'https://www.youtube.com/abc',
-				'video_embed'            => 'www.youtube.com/efg',
-				'capacity_limit'         => 22,
+				'audio_embed'             => 'https://www.youtube.com/abc',
+				'video_embed'             => 'www.youtube.com/efg',
+				'lesson_audio_placement'  => 'bottom',
+				'lesson_video_placement'  => 'top',
+				'capacity_limit'          => 22,
 				'capacity_enabled'       => true,
 				'capacity_message'       => 'Enrollment has closed because the maximum number of allowed students has been reached.',
 				'access_opens_date'      => '2019-05-22 17:20:05',
@@ -723,6 +725,8 @@ class LLMS_REST_Test_Courses extends LLMS_REST_Unit_Test_Case_Posts {
 
 		$this->assertEquals( esc_url_raw( $sample_course_args['audio_embed'] ), $res_data['audio_embed'] );
 		$this->assertEquals( esc_url_raw( $sample_course_args['video_embed'] ), $res_data['video_embed'] );
+		$this->assertEquals( 'bottom', $res_data['lesson_audio_placement'] );
+		$this->assertEquals( 'top', $res_data['lesson_video_placement'] );
 		$this->assertEquals( $sample_course_args['capacity_enabled'], $res_data['capacity_enabled'] );
 		$this->assertEquals( do_shortcode( $sample_course_args['capacity_message'] ), $res_data['capacity_message']['rendered'] );
 		$this->assertEquals( $sample_course_args['capacity_limit'], $res_data['capacity_limit'] );

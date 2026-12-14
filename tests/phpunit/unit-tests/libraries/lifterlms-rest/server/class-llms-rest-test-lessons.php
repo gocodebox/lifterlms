@@ -42,6 +42,7 @@ class LLMS_REST_Test_Lessons extends LLMS_REST_Unit_Test_Case_Posts {
 	private $schema_props = array(
 		'id',
 		'audio_embed',
+		'audio_placement',
 		'comment_status',
 		'content',
 		'course_id',
@@ -70,6 +71,7 @@ class LLMS_REST_Test_Lessons extends LLMS_REST_Unit_Test_Case_Posts {
 		'status',
 		'title',
 		'video_embed',
+		'video_placement',
 	);
 
 	/**
@@ -702,6 +704,64 @@ class LLMS_REST_Test_Lessons extends LLMS_REST_Unit_Test_Case_Posts {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Test creating and updating lesson featured media placement through the REST API.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_create_and_update_lesson_media_placement() {
+
+		wp_set_current_user( $this->user_allowed );
+
+		$sample_lesson = array_merge(
+			$this->sample_lesson,
+			array(
+				'video_placement' => 'bottom',
+				'audio_placement' => 'top',
+			)
+		);
+
+		$response = $this->perform_mock_request( 'POST', $this->route, $sample_lesson );
+		$this->assertResponseStatusEquals( 201, $response );
+
+		$res_data = $response->get_data();
+		$this->assertEquals( 'bottom', $res_data['video_placement'] );
+		$this->assertEquals( 'top', $res_data['audio_placement'] );
+
+		$lesson = new LLMS_Lesson( $res_data['id'] );
+		$this->assertEquals( 'bottom', $lesson->get( 'video_placement' ) );
+		$this->assertEquals( 'top', $lesson->get( 'audio_placement' ) );
+
+		$response = $this->perform_mock_request(
+			'PUT',
+			sprintf( '%s/%d', $this->route, $res_data['id'] ),
+			array(
+				'video_placement' => 'course',
+				'audio_placement' => 'bottom',
+			)
+		);
+		$this->assertResponseStatusEquals( 200, $response );
+
+		$res_data = $response->get_data();
+		$this->assertEquals( 'course', $res_data['video_placement'] );
+		$this->assertEquals( 'bottom', $res_data['audio_placement'] );
+
+		$lesson = new LLMS_Lesson( $res_data['id'] );
+		$this->assertEquals( 'course', $lesson->get( 'video_placement' ) );
+		$this->assertEquals( 'bottom', $lesson->get( 'audio_placement' ) );
+
+		$response = $this->perform_mock_request(
+			'PUT',
+			sprintf( '%s/%d', $this->route, $res_data['id'] ),
+			array(
+				'video_placement' => 'invalid',
+			)
+		);
+		$this->assertResponseStatusEquals( 400, $response );
+	}
+
 	public function test_create_lesson_auto_order() {
 
 		wp_set_current_user( $this->user_allowed );
@@ -1250,6 +1310,12 @@ class LLMS_REST_Test_Lessons extends LLMS_REST_Unit_Test_Case_Posts {
 
 		// Video Embed.
 		$expected['video_embed'] = $lesson->get( 'video_embed' );
+
+		// Featured media placement.
+		foreach ( array( 'audio', 'video' ) as $media_type ) {
+			$media_placement                         = $lesson->get( "{$media_type}_placement" );
+			$expected[ "{$media_type}_placement" ] = in_array( $media_placement, array( 'top', 'bottom' ), true ) ? $media_placement : 'course';
+		}
 
 		// Parent section.
 		$expected['parent_id'] = $lesson->get_parent_section();

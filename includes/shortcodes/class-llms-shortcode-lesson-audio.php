@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * @since [version]
  */
-class LLMS_Shortcode_Lesson_Audio extends LLMS_Shortcode_Lesson_Video {
+class LLMS_Shortcode_Lesson_Audio extends LLMS_Shortcode_Lesson_Media {
 
 	/**
 	 * Shortcode tag.

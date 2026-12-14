@@ -143,7 +143,7 @@ define( [], function() {
 						condition: function() {
 							return !! this.get( 'video_embed' );
 						},
-			},
+					},
 					{
 						attribute: 'audio_placement',
 						id: 'audio-placement',
@@ -155,7 +155,7 @@ define( [], function() {
 						condition: function() {
 							return !! this.get( 'audio_embed' );
 						},
-			},
+					},
 			], [
 					{
 						attribute: 'free_lesson',

@@ -306,38 +306,42 @@ if ( ! function_exists( 'lifterlms_template_single_lesson_video' ) ) {
 /**
  * Output a lesson's featured video or audio when it's configured for the given placement.
  *
+ * The featured medium is only output once per lesson page, even when the content
+ * contains more than one matching block or shortcode.
+ *
  * @since [version]
  *
  * @param string $type      Media type, either "video" or "audio".
  * @param string $placement Placement being rendered: "top", "bottom", or "inline".
+ * @param string $source    Optional. For inline placements, the occurrence source: "block" or "shortcode".
+ *                          Used to render only the first occurrence in the lesson content. Default empty.
  * @return void
  */
-function llms_template_single_lesson_media( $type, $placement ) {
+if ( ! function_exists( 'llms_template_single_lesson_media' ) ) {
 
-	$lesson = llms_get_post( get_the_ID() );
-	if ( ! $lesson instanceof LLMS_Lesson || $placement !== $lesson->get_media_placement( $type ) ) {
-		return;
+	function llms_template_single_lesson_media( $type, $placement, $source = '' ) {
+		LLMS_Lesson_Media::render( $type, $placement, $source );
 	}
-
-	llms_get_template( "lesson/{$type}.php" );
 }
 
 /**
  * Output a lesson's featured video and audio when they're placed after the lesson content.
  *
+ * On block lessons the media is output before the Lesson Progression block instead,
+ * see llms_template_lesson_media_before_progression_block(). If that already happened
+ * the shared renderer prevents a second output here.
+ *
  * @since [version]
  *
  * @return void
  */
-function llms_template_single_lesson_media_bottom() {
+if ( ! function_exists( 'llms_template_single_lesson_media_bottom' ) ) {
 
-	// Block lessons output it before their Lesson Progression block instead, see llms_template_lesson_media_before_progression_block().
-	if ( has_block( 'llms/lesson-progression', get_the_ID() ) ) {
-		return;
+	function llms_template_single_lesson_media_bottom() {
+
+		llms_template_single_lesson_media( 'video', 'bottom' );
+		llms_template_single_lesson_media( 'audio', 'bottom' );
 	}
-
-	llms_template_single_lesson_media( 'video', 'bottom' );
-	llms_template_single_lesson_media( 'audio', 'bottom' );
 }
 
 /**
@@ -351,16 +355,19 @@ function llms_template_single_lesson_media_bottom() {
  * @param string $block_content Rendered block HTML.
  * @return string
  */
-function llms_template_lesson_media_before_progression_block( $block_content ) {
+if ( ! function_exists( 'llms_template_lesson_media_before_progression_block' ) ) {
 
-	if ( ! is_singular( 'lesson' ) || ! in_the_loop() ) {
-		return $block_content;
+	function llms_template_lesson_media_before_progression_block( $block_content ) {
+
+		if ( ! is_singular( 'lesson' ) || ! in_the_loop() ) {
+			return $block_content;
+		}
+
+		ob_start();
+		llms_template_single_lesson_media( 'video', 'bottom' );
+		llms_template_single_lesson_media( 'audio', 'bottom' );
+		return ob_get_clean() . $block_content;
 	}
-
-	ob_start();
-	llms_template_single_lesson_media( 'video', 'bottom' );
-	llms_template_single_lesson_media( 'audio', 'bottom' );
-	return ob_get_clean() . $block_content;
 }
 
 /**

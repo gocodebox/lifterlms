@@ -7,7 +7,8 @@
  * @since 10.0.0
  * @since 10.2.1 Render post content before `wp_head()` so block script modules populate the import map.
  * @since 11.0.0 Label the lesson sidebar and expose its expanded state.
- * @version 11.0.0
+ * @since [version] Output the lesson's featured video and audio for their configured top or bottom placement.
+ * @version [version]
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -132,9 +133,19 @@ if ( have_posts() ) {
 				$lesson_content_classes = apply_filters( 'llms_focus_mode_lesson_content_classes', $lesson_content_classes );
 				?>
 				<h1 class="llms-focus-mode-title"><?php the_title(); ?></h1>
+				<?php if ( 'lesson' === $post_type && $lesson ) : ?>
+					<?php
+					// Focus mode doesn't fire the single lesson summary hooks, so output top media here.
+					lifterlms_template_single_lesson_video();
+					lifterlms_template_single_lesson_audio();
+					?>
+				<?php endif; ?>
 				<div class="<?php echo esc_attr( implode( ' ', array_filter( $lesson_content_classes ) ) ); ?>">
 					<?php echo $llms_focus_mode_content; ?>
 				</div>
+				<?php if ( 'lesson' === $post_type && $lesson ) : ?>
+					<?php llms_template_single_lesson_media_bottom(); ?>
+				<?php endif; ?>
 			</main>
 
 			<?php if ( 'lesson' === $post_type && $lesson ) : ?>

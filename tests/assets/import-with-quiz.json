@@ -85,10 +85,10 @@
     }
   ],
   "length": "",
-  "menu_order": 0,
-  "length": "",
   "lesson_audio_placement": "top",
   "lesson_video_placement": "bottom",
+  "menu_order": 0,
+  "modified": "2020-08-04 23:09:49",
   "modified_gmt": "2020-08-04 23:09:49",
   "name": "simple-course-with-quiz",
   "password": "",

@@ -123,6 +123,23 @@ class LLMS_Blocks_Test_Blocks extends LLMS_Blocks_Unit_Test_Case {
 	}
 
 	/**
+	 * Test the lesson video and audio blocks are registered as dynamic blocks.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_lesson_media_blocks_registered() {
+
+		$registry = WP_Block_Type_Registry::get_instance();
+
+		$this->assertTrue( $registry->is_registered( 'llms/lesson-video' ) );
+		$this->assertTrue( $registry->is_registered( 'llms/lesson-audio' ) );
+		$this->assertTrue( $registry->get_registered( 'llms/lesson-video' )->is_dynamic() );
+		$this->assertTrue( $registry->get_registered( 'llms/lesson-audio' )->is_dynamic() );
+	}
+
+	/**
 	 * Test load_textdomain()
 	 *
 	 * @since 1.10.0

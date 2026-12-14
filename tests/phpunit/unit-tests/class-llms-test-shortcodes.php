@@ -60,6 +60,8 @@ class LLMS_Test_Shortcodes extends LLMS_UnitTestCase {
 			'LLMS_Shortcode_Course_Prerequisites',
 			'LLMS_Shortcode_Course_Reviews',
 			'LLMS_Shortcode_Course_Syllabus',
+			'LLMS_Shortcode_Lesson_Audio',
+			'LLMS_Shortcode_Lesson_Video',
 			'LLMS_Shortcode_Membership_Link',
 			'LLMS_Shortcode_Registration',
 		);
