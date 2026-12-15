@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed the missing checkout page warning on access plans not showing when the checkout page was deleted."

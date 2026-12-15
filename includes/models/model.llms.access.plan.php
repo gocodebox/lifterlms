@@ -317,7 +317,9 @@ class LLMS_Access_Plan extends LLMS_Post_Model {
 
 			$ret = '';
 
-			if ( llms_get_page_id( 'checkout' ) > 0 ) {
+			// A deleted or trashed checkout page leaves its ID in the option, so make sure the page still exists.
+			$checkout_status = get_post_status( llms_get_page_id( 'checkout' ) );
+			if ( $checkout_status && 'trash' !== $checkout_status ) {
 				$ret_params  = array(
 					'plan' => $this->get( 'id' ),
 				);
