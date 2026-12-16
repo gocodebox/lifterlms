@@ -409,6 +409,7 @@ HTML;
 		 * `$generated_from_id`.
 		 */
 		$replace_id_props = array(
+			'content_restricted_message',
 			'course_closed_message',
 			'course_opens_message',
 			'enrollment_closed_message',
@@ -463,6 +464,48 @@ HTML;
 
 			}
 		}
+
+	}
+
+	/**
+	 * Test that every shortcode ID referring to the source course is replaced in course messages.
+	 *
+	 * @return void
+	 */
+	public function test_create_course_replaces_ids_in_messages() {
+
+		$messages = array(
+			// Two shortcodes on one line.
+			'[lifterlms_course_info id="%1$d" key="start_date"] [lifterlms_course_info id="%1$d" key="end_date"]',
+			// Single quotes and `course_id`.
+			"[lifterlms_course_continue course_id='%d']",
+			// No quotes.
+			'[lifterlms_course_info key=start_date id=%d]',
+			// Self-closing, no quotes.
+			'[lifterlms_course_info key=start_date id=%d/]',
+			// Encoded quotes.
+			'[lifterlms_course_info id=&#039;%1$d&#039;] [lifterlms_course_info id=&quot;%1$d&quot;]',
+			'[lifterlms_course_info id=&#34;%1$d&#34;] [lifterlms_course_info id=&#39;%1$d&#39;]',
+		);
+
+		foreach ( $messages as $message ) {
+
+			$raw                         = $this->get_raw();
+			$raw['course_opens_message'] = sprintf( $message, $raw['id'] );
+
+			$id = LLMS_Unit_Test_Util::call_method( $this->main, 'create_course', array( $raw ) );
+
+			$this->assertEquals( sprintf( $message, $id ), llms_get_post( $id )->get( 'course_opens_message' ) );
+
+		}
+
+		// Longer IDs, text outside shortcodes, and other attributes are left alone.
+		$raw                         = $this->get_raw();
+		$raw['course_opens_message'] = sprintf( '[lifterlms_course_info id="%1$d0"] id=%1$d ?page_id=%1$d [gallery post_id=%1$d excluded_course_id=%1$d]', $raw['id'] );
+
+		$id = LLMS_Unit_Test_Util::call_method( $this->main, 'create_course', array( $raw ) );
+
+		$this->assertEquals( $raw['course_opens_message'], llms_get_post( $id )->get( 'course_opens_message' ) );
 
 	}
 

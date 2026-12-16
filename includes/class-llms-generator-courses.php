@@ -728,14 +728,16 @@ class LLMS_Generator_Courses extends LLMS_Abstract_Generator_Posts {
 
 		if ( $generated_from_id ) {
 			$replace_id_props = array(
+				'content_restricted_message',
 				'course_closed_message',
 				'course_opens_message',
 				'enrollment_closed_message',
 				'enrollment_opens_message',
 			);
 
-			$find    = '#(.*id=["\'])' . $generated_from_id . '(["\'].*)#';
-			$replace = '${1}' . $post->get( 'id' ) . '${2}';
+			// Only shortcode `id` and `course_id` attributes, with plain, encoded, or no quotes. Other text is left alone.
+			$find    = '~(\[[\w-]+\s(?:[^\]]*?\s)?(?:course_)?id=(?:["\']|&(?:#0?3[49]|quot);)?)' . $generated_from_id . '(?=["\'\s\]]|/\]|&(?:#0?3[49]|quot);)~';
+			$replace = '${1}' . $post->get( 'id' );
 
 			/**
 			 * Replace old post ID with new cloned post ID in course/enrollment
