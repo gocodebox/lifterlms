@@ -86,6 +86,29 @@ class LLMS_Test_Student_Dashboard extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test that only subscriptions which can switch source link to the payment method form.
+	 *
+	 * @return void
+	 */
+	public function test_subscriptions_update_payment_method_link() {
+
+		$student = $this->get_mock_student();
+		$active  = $this->create_order_for_student( $student, true );
+		$active->set( 'status', 'llms-active' );
+		$cancelled = $this->create_order_for_student( $student, true );
+		$cancelled->set( 'status', 'llms-cancelled' );
+
+		wp_set_current_user( $student->get( 'id' ) );
+
+		ob_start();
+		LLMS_Student_Dashboard::output_subscriptions_content();
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( esc_url( $active->get_view_link() . '#llms_update_payment_method' ), $html );
+		$this->assertStringNotContainsString( esc_url( $cancelled->get_view_link() . '#llms_update_payment_method' ), $html );
+	}
+
+	/**
 	 * Test that the "My Subscriptions" endpoint is always registered (reachable by direct URL).
 	 *
 	 * @since 11.0.0
