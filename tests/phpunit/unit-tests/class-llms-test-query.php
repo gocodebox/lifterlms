@@ -197,20 +197,23 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 			$post = $this->factory->post->create_and_get( compact( 'post_type', 'post_author' ) );
 			$wp_query->init();
 
-			// Logged out user.
-			if ( 'llms_my_certificate' === $post_type ) {
-				$wp_query->is_feed     = true;
-				$wp_query->posts       = array( $post );
-				$wp_query->post_count  = 1;
-				$wp_query->found_posts = 4;
-			}
-			$this->main->maybe_404_certificate();
-			$this->assertEquals( $expect, $wp_query->is_404(), $post_type );
-			if ( $expect ) {
-				$this->assertFalse( $wp_query->is_feed );
-				$this->assertEmpty( $wp_query->posts );
-				$this->assertSame( 0, $wp_query->post_count );
-				$this->assertSame( 0, $wp_query->found_posts );
+			// Logged out user, on a feed and on an embed request.
+			foreach ( array( 'is_feed', 'is_embed' ) as $request ) {
+				$wp_query->init();
+				if ( 'llms_my_certificate' === $post_type ) {
+					$wp_query->$request    = true;
+					$wp_query->posts       = array( $post );
+					$wp_query->post_count  = 1;
+					$wp_query->found_posts = 4;
+				}
+				$this->main->maybe_404_certificate();
+				$this->assertEquals( $expect, $wp_query->is_404(), $post_type );
+				if ( $expect ) {
+					$this->assertFalse( $wp_query->is_feed );
+					$this->assertEmpty( $wp_query->posts, $request );
+					$this->assertSame( 0, $wp_query->post_count );
+					$this->assertSame( 0, $wp_query->found_posts );
+				}
 			}
 
 			// Logged in admin can always see.
@@ -224,6 +227,63 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 		}
 
 		$post = $temp;
+
+	}
+
+	/**
+	 * Listings of several posts never output an awarded certificate the current user cannot view.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_exclude_unviewable_certificates_from_listings() {
+
+		$student_a = $this->factory->student->create();
+		$student_b = $this->factory->student->create();
+
+		$cert_a = $this->factory->post->create(
+			array(
+				'post_type'    => 'llms_my_certificate',
+				'post_author'  => $student_a,
+				'post_content' => 'CERT_A_BODY',
+				'post_date'    => '2026-01-01 00:00:00',
+			)
+		);
+		$cert_b = $this->factory->post->create(
+			array(
+				'post_type'   => 'llms_my_certificate',
+				'post_author' => $student_b,
+				'post_date'   => '2026-02-01 00:00:00',
+			)
+		);
+		$public = $this->factory->post->create( array( 'post_date' => '2026-03-01 00:00:00' ) );
+
+		// Logged out, a public post sorts first.
+		wp_set_current_user( 0 );
+		$this->go_to( add_query_arg( 'post_type', array( 'post', 'llms_my_certificate' ), home_url( '/' ) ) );
+		$ids = wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' );
+		$this->assertContains( $public, $ids );
+		$this->assertNotContains( $cert_a, $ids );
+		$this->assertNotContains( $cert_b, $ids );
+
+		// Logged in, the student's own certificate sorts first.
+		wp_set_current_user( $student_b );
+		$this->go_to( add_query_arg( 'post_type', 'llms_my_certificate', home_url( '/' ) ) );
+		$this->assertSame( array( $cert_b ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+
+		// Logged out, a shared certificate sorts first.
+		wp_set_current_user( 0 );
+		( new LLMS_User_Certificate( $cert_b ) )->set( 'allow_sharing', 'yes' );
+		$this->go_to( add_query_arg( 'post_type', 'llms_my_certificate', home_url( '/' ) ) );
+		$this->assertSame( array( $cert_b ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+
+		// The owner still sees their own certificate in a listing.
+		wp_set_current_user( $student_a );
+		$this->go_to( add_query_arg( 'post_type', 'llms_my_certificate', home_url( '/' ) ) );
+		$this->assertSame( array( $cert_b, $cert_a ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+
+		wp_set_current_user( 0 );
 
 	}
 
@@ -522,6 +582,78 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 		$this->main->maybe_redirect_certificate();
 
 		$this->set_permalink_structure( false );
+
+	}
+
+	/**
+	 * Test that searches do not match restricted content for users who cannot read it.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_exclude_restricted_posts_from_search() {
+
+		$phrase = 'zebraphrase91';
+		$course = $this->factory->post->create( array( 'post_type' => 'course' ) );
+		$lesson = $this->factory->post->create( array( 'post_type' => 'lesson', 'post_content' => $phrase ) );
+		$free   = $this->factory->post->create( array( 'post_type' => 'lesson', 'post_content' => $phrase ) );
+		$quiz   = $this->factory->post->create( array( 'post_type' => 'llms_quiz', 'post_content' => $phrase ) );
+		update_post_meta( $lesson, '_llms_parent_course', $course );
+		update_post_meta( $free, '_llms_parent_course', $course );
+		update_post_meta( $free, '_llms_free_lesson', 'yes' );
+
+		$membership = $this->factory->post->create( array( 'post_type' => 'llms_membership' ) );
+		$members    = $this->factory->post->create( array( 'post_title' => 'Okapi Members Post', 'post_content' => $phrase ) );
+		$public     = $this->factory->post->create( array( 'post_content' => $phrase ) );
+		update_post_meta( $members, '_llms_is_restricted', 'yes' );
+		update_post_meta( $members, '_llms_restricted_levels', array( $membership ) );
+
+		$search = function( $post_type, $s = null ) use ( $phrase ) {
+			$ids = ( new WP_Query(
+				array(
+					's'         => $s ? $s : $phrase,
+					'post_type' => $post_type,
+					'fields'    => 'ids',
+				)
+			) )->posts;
+			sort( $ids );
+			return $ids;
+		};
+
+		// Visitor.
+		wp_set_current_user( 0 );
+		$this->assertSame( array( $free ), $search( 'lesson' ) );
+		$this->assertSame( array(), $search( 'llms_quiz' ) );
+		$this->assertSame( array( $public ), $search( 'post' ) );
+
+		// The public title of a members-only post still matches, but not with a term only in its content.
+		$this->assertSame( array( $members ), $search( 'post', 'okapi members' ) );
+		$this->assertSame( array(), $search( 'post', 'okapi ' . $phrase ) );
+		$this->assertSame( array(), $search( 'post', 'okapi -nothere' ) );
+
+		// Student who is not enrolled.
+		$student = $this->factory->student->create_and_get();
+		wp_set_current_user( $student->get_id() );
+		$this->assertSame( array( $free ), $search( 'lesson' ) );
+		$this->assertSame( array( $public ), $search( 'post' ) );
+
+		// Enrolled in the course and the membership.
+		$student->enroll( $course );
+		$student->enroll( $membership );
+		$this->assertSame( array( $lesson, $free ), $search( 'lesson' ) );
+		$this->assertSame( array(), $search( 'llms_quiz' ) );
+		$this->assertSame( array( $members, $public ), $search( 'post' ) );
+
+		// Administrator.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( array( $lesson, $free ), $search( 'lesson' ) );
+		$this->assertSame( array( $quiz ), $search( 'llms_quiz' ) );
+		$this->assertSame( array( $members, $public ), $search( 'post' ) );
+
+		// Queries without a search are untouched.
+		wp_set_current_user( 0 );
+		$this->assertCount( 2, ( new WP_Query( array( 'post_type' => 'lesson', 'fields' => 'ids' ) ) )->posts );
 
 	}
 

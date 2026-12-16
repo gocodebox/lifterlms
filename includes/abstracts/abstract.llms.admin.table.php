@@ -1071,7 +1071,8 @@ abstract class LLMS_Admin_Table extends LLMS_Abstract_Exportable_Admin_Table {
 		if ( ! $text ) {
 			$text = $post_id;
 		}
-		return '<a href="' . esc_url( get_edit_post_link( $post_id ) ) . '">' . $text . '</a>';
+		// get_edit_post_link() returns null when the current user cannot edit the post.
+		return '<a href="' . esc_url( get_edit_post_link( $post_id ) ?? '' ) . '">' . $text . '</a>';
 	}
 
 	/**

@@ -644,6 +644,68 @@ class LLMS_REST_Sections_Controller extends LLMS_REST_Posts_Controller {
 	}
 
 	/**
+	 * Checks if a section can be edited.
+	 *
+	 * The `section` post type has no capabilities of its own, so the generic post
+	 * capabilities alone do not tell who may manage a section: the user must also
+	 * be able to edit the section's course.
+	 *
+	 * @since 1.1.7
+	 *
+	 * @param LLMS_Section $object Optional. The section. Default null.
+	 * @return bool Whether the section can be edited.
+	 */
+	protected function check_update_permission( $object = null ) {
+
+		$can_update = parent::check_update_permission( $object );
+
+		return ( $can_update && ! is_null( $object ) ) ? $this->can_edit_parent_course( $object ) : $can_update;
+	}
+
+	/**
+	 * Checks if a section can be deleted.
+	 *
+	 * @since 1.1.7
+	 *
+	 * @param LLMS_Section $object The section.
+	 * @return bool Whether the section can be deleted.
+	 */
+	protected function check_delete_permission( $object ) {
+		return parent::check_delete_permission( $object ) && $this->can_edit_parent_course( $object );
+	}
+
+	/**
+	 * Determine if the current user's role grants editing every section.
+	 *
+	 * @since 1.1.7
+	 *
+	 * @return bool
+	 */
+	protected function can_edit_others_posts() {
+		return parent::can_edit_others_posts() && ( is_super_admin() || ! empty( wp_get_current_user()->allcaps['edit_others_courses'] ) );
+	}
+
+	/**
+	 * Determine if the current user can edit the course a section belongs to.
+	 *
+	 * @since 1.1.7
+	 *
+	 * @param LLMS_Section $section The section.
+	 * @return bool
+	 */
+	private function can_edit_parent_course( $section ) {
+
+		$course_id = (int) $section->get( 'parent_course' );
+
+		// A section whose course is gone can only be managed by LMS managers.
+		if ( ! $course_id || 'course' !== get_post_type( $course_id ) ) {
+			return current_user_can( 'manage_lifterlms' );
+		}
+
+		return current_user_can( 'edit_course', $course_id );
+	}
+
+	/**
 	 * Retrieve the IDs of the sections the current user can read.
 	 *
 	 * Pagination totals come from the collection query, before the per-item

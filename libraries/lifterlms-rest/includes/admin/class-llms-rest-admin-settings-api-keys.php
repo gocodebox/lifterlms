@@ -237,6 +237,13 @@ class LLMS_Rest_Admin_Settings_API_Keys {
 
 		$ret = null;
 
+		// The settings page only requires `manage_lifterlms`; managing keys has its own capability.
+		if ( ! current_user_can( 'manage_lifterlms_api_keys' ) ) {
+			$ret = new WP_Error( 'llms_rest_key_forbidden', __( 'You are not allowed to manage API keys.', 'lifterlms' ) );
+			LLMS_Admin_Settings::set_error( $ret->get_error_message() );
+			return $ret;
+		}
+
 		$key_id = llms_filter_input( INPUT_GET, 'edit-key', FILTER_SANITIZE_NUMBER_INT );
 		if ( $key_id ) {
 			$ret = self::save_update( $key_id );
@@ -303,6 +310,11 @@ class LLMS_Rest_Admin_Settings_API_Keys {
 			return new WP_Error( 'llms_rest_api_key_not_found', sprintf( __( '"%s" is not a valid API Key.', 'lifterlms' ), $key_id ) );
 		}
 
+		// A key may only be changed by a user who is allowed to edit its current owner, as when revoking it.
+		if ( ! current_user_can( 'edit_user', (int) $key->get( 'user_id' ) ) ) {
+			return new WP_Error( 'llms_rest_key_forbidden', __( 'You are not allowed to edit an API key owned by this user.', 'lifterlms' ) );
+		}
+
 		$user_id = llms_filter_input( INPUT_POST, 'llms_rest_key_user_id', FILTER_SANITIZE_NUMBER_INT );
 
 		$authorized = self::authorize_key_owner( $user_id );
@@ -310,14 +322,18 @@ class LLMS_Rest_Admin_Settings_API_Keys {
 			return $authorized;
 		}
 
-		$update = LLMS_REST_API()->keys()->update(
-			array(
-				'id'          => $key_id,
-				'description' => llms_filter_input_sanitize_string( INPUT_POST, 'llms_rest_key_description' ),
-				'user_id'     => $user_id,
-				'permissions' => llms_filter_input_sanitize_string( INPUT_POST, 'llms_rest_key_permissions' ),
-			)
+		$data = array(
+			'id'          => $key_id,
+			'description' => llms_filter_input_sanitize_string( INPUT_POST, 'llms_rest_key_description' ),
+			'permissions' => llms_filter_input_sanitize_string( INPUT_POST, 'llms_rest_key_permissions' ),
 		);
+
+		// Only change the owner when one was submitted.
+		if ( null !== $user_id ) {
+			$data['user_id'] = $user_id;
+		}
+
+		$update = LLMS_REST_API()->keys()->update( $data );
 
 		return $update;
 

@@ -20,15 +20,118 @@ defined( 'ABSPATH' ) || exit;
 class LLMS_Blocks_Visibility {
 
 	/**
+	 * Posts whose excerpts are being retrieved, innermost last.
+	 *
+	 * A `null` entry marks an excerpt that must not be rebuilt.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @var array<WP_Post|null>
+	 */
+	private $excerpt_posts = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.0.0
 	 * @since 1.6.0 Adjusted priority of `render_block` filter to 20.
+	 * @since 11.1.3 Apply block visibility to automatically generated excerpts.
 	 *
 	 * @return void
 	 */
 	public function __construct() {
 		add_filter( 'render_block', array( $this, 'maybe_filter_block' ), 20, 2 );
+		add_filter( 'get_the_excerpt', array( $this, 'start_excerpt' ), 9, 2 );
+		add_filter( 'wp_trim_excerpt', array( $this, 'maybe_filter_excerpt' ), 10, 2 );
+		add_filter( 'get_the_excerpt', array( $this, 'end_excerpt' ), 11 );
+	}
+
+	/**
+	 * Remember the post whose excerpt is being retrieved.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param string           $excerpt The post excerpt.
+	 * @param WP_Post|int|null $post    The post object.
+	 * @return string The unmodified excerpt.
+	 */
+	public function start_excerpt( $excerpt, $post = null ) {
+		$post                  = get_post( $post );
+		$this->excerpt_posts[] = ( $post && false !== strpos( $post->post_content, 'llms_visibility' ) ) ? $post : null;
+		return $excerpt;
+	}
+
+	/**
+	 * Forget the post whose excerpt was retrieved.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param string $excerpt The post excerpt.
+	 * @return string The unmodified excerpt.
+	 */
+	public function end_excerpt( $excerpt ) {
+		array_pop( $this->excerpt_posts );
+		return $excerpt;
+	}
+
+	/**
+	 * Rebuild an automatically generated excerpt without the blocks hidden from the current user.
+	 *
+	 * When WordPress generates an excerpt it renders the inner blocks of group and columns blocks
+	 * on their own, so the `render_block` filter never sees visibility settings on those wrappers.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param string $text        The trimmed excerpt.
+	 * @param string $raw_excerpt The excerpt before it was trimmed, empty when it was generated from the content.
+	 * @return string
+	 */
+	public function maybe_filter_excerpt( $text, $raw_excerpt ) {
+
+		$post = end( $this->excerpt_posts );
+		if ( ! $post || '' !== trim( (string) $raw_excerpt ) ) {
+			return $text;
+		}
+
+		$filtered               = clone $post;
+		$filtered->post_content = serialize_blocks( $this->remove_hidden_blocks( parse_blocks( $post->post_content ) ) );
+
+		// Let the excerpt generated below through unchanged.
+		$this->excerpt_posts[] = null;
+		$text                  = wp_trim_excerpt( '', $filtered );
+		array_pop( $this->excerpt_posts );
+
+		return $text;
+
+	}
+
+	/**
+	 * Remove blocks hidden from the current user, at any depth.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param array[] $blocks Parsed blocks.
+	 * @return array[]
+	 */
+	private function remove_hidden_blocks( $blocks ) {
+
+		foreach ( $blocks as $i => $block ) {
+			if ( ! empty( $block['attrs']['llms_visibility'] ) && '' === $this->maybe_filter_block( $block['innerHTML'], $block ) ) {
+				// Keep an empty freeform block so the indexes of `innerContent` still match `innerBlocks`.
+				$blocks[ $i ] = array(
+					'blockName'    => null,
+					'attrs'        => array(),
+					'innerBlocks'  => array(),
+					'innerHTML'    => '',
+					'innerContent' => array(),
+				);
+			} elseif ( ! empty( $block['innerBlocks'] ) ) {
+				$blocks[ $i ]['innerBlocks'] = $this->remove_hidden_blocks( $block['innerBlocks'] );
+			}
+		}
+
+		return $blocks;
+
 	}
 
 	/**
@@ -58,13 +161,13 @@ class LLMS_Blocks_Visibility {
 	}
 
 	/**
-	 * Get the number of enrollments for a user by post type.
+	 * Determine whether a user is currently enrolled in any product of a post type.
 	 *
 	 * @since 1.0.0
 	 *
 	 * @param int    $uid  WP_User ID.
 	 * @param string $type Post type.
-	 * @return int
+	 * @return int `1` when the user's latest status in a published product of the type is `enrolled`, otherwise `0`.
 	 */
 	private function get_enrollment_count_by_type( $uid, $type ) {
 
@@ -74,8 +177,17 @@ class LLMS_Blocks_Visibility {
 		$type = str_replace( 'any_', '', $type );
 
 		if ( 'course' === $type || 'membership' === $type ) {
-			$enrollments = $student->get_enrollments( $type, array( 'limit' => 1 ) );
-			$found       = $enrollments['found'];
+			$args        = array(
+				'limit'  => 1,
+				'status' => 'enrolled',
+			);
+			$enrollments = $student->get_enrollments( $type, $args );
+			if ( $enrollments['found'] ) {
+				// The query can't order status rows recorded in the same second, so confirm with the status check used by the other settings.
+				$args['limit'] = $enrollments['found'];
+				$enrollments   = $student->get_enrollments( $type, $args );
+				$found         = (int) llms_is_user_enrolled( $uid, $enrollments['results'], 'any' );
+			}
 		} elseif ( 'any' === $type ) {
 			$found = $this->get_enrollment_count_by_type( $uid, 'course' );
 			if ( ! $found ) {
@@ -235,7 +347,9 @@ class LLMS_Blocks_Visibility {
 		// Always filter unless explicitly told not to.
 		$should_filter = true;
 
-		if ( llms_is_rest() ) {
+		// Only skip filtering for the block that core's block renderer route was asked to render, not for other content rendered during the request.
+		global $wp;
+		if ( llms_is_rest() && llms_is_editor_block_rendering() && ! empty( $block['blockName'] ) && str_ends_with( untrailingslashit( $wp->query_vars['rest_route'] ), '/block-renderer/' . $block['blockName'] ) ) {
 
 			$context = llms_filter_input( INPUT_GET, 'context' );
 			$post_id = llms_filter_input( INPUT_GET, 'post_id', FILTER_SANITIZE_NUMBER_INT );

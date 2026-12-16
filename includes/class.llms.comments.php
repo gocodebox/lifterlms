@@ -41,6 +41,11 @@ class LLMS_Comments {
 		add_action( 'comment_feed_join', array( __CLASS__, 'exclude_order_comments_from_feed_join' ) );
 		add_action( 'comment_feed_where', array( __CLASS__, 'exclude_order_comments_from_feed_where' ) );
 
+		// Hide comments on restricted content.
+		add_action( 'comment_feed_where', array( __CLASS__, 'exclude_feed_excluded_post_types_comments_from_feed_where' ) );
+		add_action( 'wp', array( __CLASS__, 'exclude_restricted_comments_from_feed' ) );
+		add_filter( 'rest_prepare_comment', array( __CLASS__, 'maybe_restrict_rest_comment' ), 10, 2 );
+
 		// Delete comments count cache whenever there is a new comment or a comment status changes.
 		add_action( 'wp_insert_comment', array( __CLASS__, 'delete_comments_count_cache' ) );
 		add_action( 'wp_set_comment_status', array( __CLASS__, 'delete_comments_count_cache' ) );
@@ -137,6 +142,107 @@ class LLMS_Comments {
 		}
 		$where .= " $wpdb->posts.post_type NOT IN ('" . implode( "','", array( 'llms_order' ) ) . "') ";
 		return $where;
+	}
+
+	/**
+	 * Exclude comments on post types that are never output in feeds, such as lessons, from comment feeds.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param string $where SQL where clause.
+	 * @return string
+	 */
+	public static function exclude_feed_excluded_post_types_comments_from_feed_where( $where ) {
+		global $wpdb;
+		$post_types = array_map( 'esc_sql', LLMS_Query::get_feed_excluded_post_types() );
+		if ( ! $post_types ) {
+			return $where;
+		}
+		if ( $where ) {
+			$where .= ' AND ';
+		}
+		$where .= " $wpdb->posts.post_type NOT IN ('" . implode( "','", $post_types ) . "') ";
+		return $where;
+	}
+
+	/**
+	 * Remove comments on posts restricted by a membership from comment feeds.
+	 *
+	 * Core loads the comments of a comment feed into the main query and the comment feed templates print every
+	 * loaded comment. Feeds are commonly cached for everyone, so the restriction is evaluated as it applies to a
+	 * logged out visitor, whoever is logged in.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public static function exclude_restricted_comments_from_feed() {
+
+		global $wp_query;
+
+		if ( ! is_comment_feed() || empty( $wp_query->comments ) ) {
+			return;
+		}
+
+		$comments = array();
+		foreach ( $wp_query->comments as $comment ) {
+			if ( ! self::is_post_restricted( (int) $comment->comment_post_ID, 0 ) ) {
+				$comments[] = $comment;
+			}
+		}
+
+		$wp_query->comments      = $comments;
+		$wp_query->comment_count = count( $comments );
+	}
+
+	/**
+	 * Hide the content and author of a comment in REST responses when the current user cannot access the commented post.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param WP_REST_Response $response The response object.
+	 * @param WP_Comment       $comment  The comment object.
+	 * @return WP_REST_Response
+	 */
+	public static function maybe_restrict_rest_comment( $response, $comment ) {
+
+		$post_id = (int) $comment->comment_post_ID;
+		if ( current_user_can( 'edit_post', $post_id ) || ! self::is_post_restricted( $post_id, get_current_user_id() ) ) {
+			return $response;
+		}
+
+		$data = $response->get_data();
+		foreach ( array( 'author', 'author_name', 'author_url', 'author_avatar_urls' ) as $key ) {
+			if ( array_key_exists( $key, $data ) ) {
+				$data[ $key ] = is_array( $data[ $key ] ) ? array() : ( 'author' === $key ? 0 : '' );
+			}
+		}
+		if ( isset( $data['content'] ) ) {
+			$data['content'] = array_merge( $data['content'], array( 'rendered' => '' ), isset( $data['content']['raw'] ) ? array( 'raw' => '' ) : array() );
+		}
+		$response->set_data( $data );
+
+		return $response;
+	}
+
+	/**
+	 * Determines whether a post is restricted by a membership, or by the sitewide membership, for a user.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param int $post_id WP_Post ID.
+	 * @param int $user_id WP_User ID, or `0` for a logged out visitor.
+	 * @return bool
+	 */
+	private static function is_post_restricted( $post_id, $user_id ) {
+
+		foreach ( array( llms_is_post_restricted_by_sitewide_membership( $post_id, $user_id ), llms_is_post_restricted_by_membership( $post_id, $user_id ) ) as $membership_id ) {
+			if ( $membership_id && ( ! $user_id || ! llms_is_user_enrolled( $user_id, $membership_id ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

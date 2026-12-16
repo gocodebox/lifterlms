@@ -141,7 +141,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 		$can_create = parent::create_item_permissions_check( $request );
 
 		// If current user cannot create the item because of authorization, check if the current user can edit the "parent" course/membership.
-		$can_create = $this->related_product_permissions_check( $can_create, $request );
+		$can_create = $this->related_product_permissions_check( $can_create, $request, 'create' );
 
 		return is_wp_error( $can_create ) ? $can_create : $this->allow_request_when_access_plan_limit_not_reached( $request );
 	}
@@ -178,7 +178,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 		$can_delete = parent::delete_item_permissions_check( $request );
 
 		// If current user cannot delete the item because of authorization, check if the current user can edit the "parent" course/membership.
-		return $this->related_product_permissions_check( $can_delete, $request );
+		return $this->related_product_permissions_check( $can_delete, $request, 'delete' );
 	}
 
 	/**
@@ -206,6 +206,73 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 		}
 
 		return parent::check_read_permission( $access_plan );
+	}
+
+	/**
+	 * Checks if an access plan can be edited.
+	 *
+	 * The `llms_access_plan` post type has no capabilities of its own, so the generic
+	 * post capabilities do not tell who may manage a plan: only users who can manage the
+	 * access plans of the plan's course or membership can edit the plan.
+	 * See {@see llms_current_user_can_manage_access_plans()}.
+	 *
+	 * @since 1.1.7
+	 *
+	 * @param LLMS_Access_Plan $object Optional. The access plan. Default null.
+	 * @return bool Whether the access plan can be edited.
+	 */
+	protected function check_update_permission( $object = null ) {
+
+		if ( is_null( $object ) ) {
+			return parent::check_update_permission();
+		}
+
+		$product_id = (int) $object->get( 'product_id' );
+
+		// A plan whose course or membership is gone can only be managed by LMS managers.
+		if ( ! llms_rest_validate_products( $product_id ) ) {
+			return current_user_can( 'manage_lifterlms' );
+		}
+
+		return llms_current_user_can_manage_access_plans( $product_id );
+	}
+
+	/**
+	 * Checks if an access plan can be deleted.
+	 *
+	 * @since 1.1.7
+	 *
+	 * @param LLMS_Access_Plan $object The access plan.
+	 * @return bool Whether the access plan can be deleted.
+	 */
+	protected function check_delete_permission( $object ) {
+
+		$product_id = (int) $object->get( 'product_id' );
+
+		// A plan whose course or membership is gone can only be managed by LMS managers.
+		if ( ! llms_rest_validate_products( $product_id ) ) {
+			return current_user_can( 'manage_lifterlms' );
+		}
+
+		return llms_current_user_can_manage_access_plans( $product_id, 'delete' );
+	}
+
+	/**
+	 * Determine if the current user's role grants editing every access plan.
+	 *
+	 * @since 1.1.7
+	 *
+	 * @return bool
+	 */
+	protected function can_edit_others_posts() {
+
+		if ( is_super_admin() ) {
+			return true;
+		}
+
+		$caps = wp_get_current_user()->allcaps;
+
+		return ! empty( $caps['edit_others_courses'] ) && ! empty( $caps['edit_others_memberships'] );
 	}
 
 	/**
@@ -560,6 +627,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 	 * Prepares a single post for create or update
 	 *
 	 * @since 1.0.0-beta.18
+	 * @since 1.1.5 Give new plans the next `menu_order` among the product's plans when none is requested.
 	 *
 	 * @param WP_REST_Request $request Request object.
 	 * @return array|WP_Error Array of llms post args or WP_Error.
@@ -580,7 +648,12 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 
 		// Post id.
 		if ( ! empty( $schema['properties']['post_id'] ) && isset( $request['post_id'] ) ) {
-			if ( ! current_user_can( 'edit_post', absint( $request['post_id'] ) ) ) {
+			$post_id = absint( $request['post_id'] );
+
+			// Moving a plan to another product is the same as creating it there.
+			$is_same_product = ! empty( $request['id'] ) && $post_id === absint( $this->get_object( (int) $request['id'] )->get( 'product_id' ) );
+
+			if ( ! llms_current_user_can_manage_access_plans( $post_id, $is_same_product ? 'edit' : 'create' ) ) {
 				return llms_rest_authorization_required_error( __( 'Sorry, you are not allowed to manage access plans for the requested product.', 'lifterlms' ) );
 			}
 
@@ -590,6 +663,12 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 		// SKU.
 		if ( ! empty( $schema['properties']['sku'] ) && isset( $request['sku'] ) ) {
 			$prepared_item['sku'] = $request['sku'];
+		}
+
+		// Place new plans after the product's existing plans unless a positive menu_order was requested.
+		// The shared posts schema defaults menu_order to 0, so treat 0 as "unset" here.
+		if ( empty( $request['id'] ) && ! empty( $prepared_item['product_id'] ) && empty( $prepared_item['menu_order'] ) ) {
+			$prepared_item['menu_order'] = $this->get_next_menu_order( $prepared_item['product_id'] );
 		}
 
 		/**
@@ -604,6 +683,39 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 		$prepared_item = apply_filters( 'llms_rest_pre_insert_access_plan', $prepared_item, $request, $schema );
 
 		return $prepared_item;
+	}
+
+	/**
+	 * Retrieve the next menu_order for a new access plan of a product.
+	 *
+	 * @since 1.1.5
+	 *
+	 * @param int $product_id Course or membership post ID.
+	 * @return int
+	 */
+	protected function get_next_menu_order( $product_id ) {
+
+		$query = new WP_Query(
+			array(
+				'post_type'              => 'llms_access_plan',
+				'post_status'            => 'any',
+				'posts_per_page'         => 1,
+				'orderby'                => 'menu_order',
+				'order'                  => 'DESC',
+				'fields'                 => 'ids',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'meta_key'               => '_llms_product_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'             => absint( $product_id ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			)
+		);
+
+		if ( empty( $query->posts ) ) {
+			return 1;
+		}
+
+		return absint( get_post_field( 'menu_order', $query->posts[0] ) ) + 1;
 	}
 
 	/**
@@ -887,9 +999,10 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 	 *
 	 * @param boolean|WP_Error $has_permissions Whether or not the current user has the permission to manipulate the resource.
 	 * @param WP_REST_Request  $request         Full details about the request.
+	 * @param string           $action          Optional. Action to check: "create", "edit", or "delete". Default "edit".
 	 * @return boolean|WP_Error
 	 */
-	private function related_product_permissions_check( $has_permissions, $request ) {
+	private function related_product_permissions_check( $has_permissions, $request, $action = 'edit' ) {
 
 		if ( llms_rest_is_authorization_required_error( $has_permissions ) ) {
 
@@ -900,9 +1013,7 @@ class LLMS_REST_Access_Plans_Controller extends LLMS_REST_Posts_Controller {
 
 			$product_id = isset( $request['id'] ) /* not creation */ ? $this->get_object( (int) $request['id'] )->get( 'product_id' ) : (int) $request['post_id'];
 
-			$product_post_type_object = get_post_type_object( get_post_type( $product_id ) );
-
-			if ( current_user_can( $product_post_type_object->cap->edit_post, $product_id ) ) {
+			if ( llms_current_user_can_manage_access_plans( $product_id, $action ) ) {
 				$has_permissions = true;
 			}
 		}

@@ -44,8 +44,13 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 		$this->assertFalse( llms_can_gateway_be_used_for_plan_or_order( 'fake', $plan_id ) );
 
 		// Manual not available.
+		$this->setManualGatewayStatus( 'no' );
+		$this->assertWPErrorCodeEquals( 'gateway-disabled', llms_can_gateway_be_used_for_plan( 'manual', $plan ) );
 		$this->assertWPErrorCodeEquals( 'gateway-disabled', llms_can_gateway_be_used_for_plan_or_order( 'manual', $plan, true ) );
 		$this->assertFalse( llms_can_gateway_be_used_for_plan_or_order( 'manual', $plan_id ) );
+
+		// The plan requires payment, so the manual gateway must be enabled.
+		$this->setManualGatewayStatus( 'yes' );
 
 		// Recurring plan without support.
 		$plan->set( 'frequency', 1 );
@@ -101,6 +106,67 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test that the disabled manual gateway can only be used for orders that don't require payment.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_llms_can_gateway_be_used_for_plan_disabled_manual_gateway() {
+
+		LLMS_Forms::instance()->install( true );
+		$this->setManualGatewayStatus( 'no' );
+
+		// A recurring plan with a free trial: nothing is charged at checkout but later payments are required.
+		$plan = $this->get_mock_plan( 25.99, 1, 'lifetime', false, true );
+		$plan->set( 'trial_price', 0 );
+		$this->assertTrue( $plan->requires_payment() );
+
+		$this->assertWPErrorCodeEquals( 'gateway-disabled', llms_can_gateway_be_used_for_plan( 'manual', $plan ) );
+
+		// Checkout is refused before an account is created.
+		$email = 'manual-trial@example.com';
+		$setup = llms_setup_pending_order(
+			array(
+				'plan_id'         => $plan->get( 'id' ),
+				'payment_gateway' => 'manual',
+				'customer'        => array(
+					'email_address'          => $email,
+					'email_address_confirm'  => $email,
+					'password'               => '12345678',
+					'password_confirm'       => '12345678',
+					'first_name'             => 'Test',
+					'last_name'              => 'Person',
+					'llms_billing_address_1' => '123',
+					'llms_billing_city'      => 'City',
+					'llms_billing_state'     => 'CA',
+					'llms_billing_zip'       => '91231',
+					'llms_billing_country'   => 'US',
+				),
+			)
+		);
+		$this->assertWPErrorCodeEquals( 'gateway-disabled', $setup );
+		$this->assertFalse( get_user_by( 'email', $email ) );
+
+		// A coupon that removes every payment lets the disabled manual gateway record the order.
+		$coupon = new LLMS_Coupon( 'new', 'free-everything' );
+		$coupon->set( 'discount_type', 'percent' );
+		$coupon->set( 'coupon_amount', 100 );
+		$coupon->set( 'enable_trial_discount', 'yes' );
+		$coupon->set( 'trial_amount', 100 );
+		$this->assertFalse( $plan->requires_payment( $coupon->get( 'id' ) ) );
+		$this->assertTrue( llms_can_gateway_be_used_for_plan( 'manual', $plan, $coupon->get( 'id' ) ) );
+
+		// Free plans can always use the disabled manual gateway.
+		$this->assertTrue( llms_can_gateway_be_used_for_plan( 'manual', $this->get_mock_plan( 0 ) ) );
+
+		// Once enabled, the manual gateway can be used for plans that require payment.
+		$this->setManualGatewayStatus( 'yes' );
+		$this->assertTrue( llms_can_gateway_be_used_for_plan( 'manual', $plan ) );
+
+	}
+
+	/**
 	 * Test llms_can_gateway_be_used_for_plan_or_order() for an order. 
 	 *
 	 * @since 7.0.0
@@ -109,8 +175,11 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 	 */
 	public function test_llms_can_gateway_be_used_for_plan_or_order() {
 
+		// The order's plan requires payment, so it can only be created while the manual gateway is enabled.
+		$this->setManualGatewayStatus( 'yes' );
 		$order    = $this->factory->order->create_and_get();
 		$order_id = $order->get( 'id' );
+		$this->setManualGatewayStatus( 'no' );
 
 		$gateway           = llms()->payment_gateways()->get_gateway_by_id( 'manual' );
 		$orig_supports     = $gateway->supports;
@@ -401,6 +470,82 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Databases that can't provide a checkout lock.
+	 *
+	 * @since 11.1.1
+	 *
+	 * @return array[]
+	 */
+	public function provider_locks_unavailable() {
+		return array(
+			'not supported, the query fails' => array( 'SELECT GET_LOCK_UNSUPPORTED()' ),
+			'refused, the query returns NULL' => array( 'SELECT NULL' ),
+			'held elsewhere until the timeout' => array( 'SELECT 0' ),
+		);
+	}
+
+	/**
+	 * Test llms_setup_pending_order() still registers and sets up the order when checkout locks are unavailable.
+	 *
+	 * @since 11.1.1
+	 *
+	 * @dataProvider provider_locks_unavailable
+	 *
+	 * @param string $replacement SQL run in place of the lock queries.
+	 * @return void
+	 */
+	public function test_llms_setup_pending_order_without_locks( $replacement ) {
+
+		LLMS_Forms::instance()->install( true );
+
+		$plan = $this->get_mock_plan( 0 );
+
+		$lock_queries = 0;
+		$unavailable  = function ( $query ) use ( $replacement, &$lock_queries ) {
+			if ( false === strpos( $query, 'GET_LOCK' ) ) {
+				return $query;
+			}
+			++$lock_queries;
+			return $replacement;
+		};
+		add_filter( 'query', $unavailable );
+
+		$email = 'no-locks-' . $lock_queries . wp_generate_password( 6, false ) . '@test.net';
+
+		global $wpdb;
+		$show = $wpdb->show_errors();
+		ob_start();
+		$setup = llms_setup_pending_order(
+			array(
+				'plan_id'  => $plan->get( 'id' ),
+				'customer' => array(
+					'email_address'          => $email,
+					'email_address_confirm'  => $email,
+					'password'               => '12345678',
+					'password_confirm'       => '12345678',
+					'first_name'             => 'Test',
+					'last_name'              => 'Person',
+					'llms_billing_address_1' => '123',
+					'llms_billing_city'      => 'City',
+					'llms_billing_state'     => 'CA',
+					'llms_billing_zip'       => '91231',
+					'llms_billing_country'   => 'US',
+				),
+			)
+		);
+		$output = ob_get_clean();
+		$wpdb->show_errors( $show );
+
+		remove_filter( 'query', $unavailable );
+
+		// Both checkout locks were asked for, and neither was available.
+		$this->assertSame( 2, $lock_queries );
+		$this->assertSame( '', $output );
+		$this->assertEquals( array( 'person', 'plan', 'gateway', 'coupon' ), array_keys( $setup ) );
+		$this->assertEquals( $email, get_userdata( $setup['person']->get( 'id' ) )->user_email );
+	}
+
+	/**
 	 * Test llms_setup_pending_order()
 	 *
 	 * @since 3.27.0
@@ -471,8 +616,13 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 		$order_data['payment_gateway'] = 'fakeway';
 		$this->setup_pending_order_fail( $order_data, 'gateway-invalid' );
 
-		// Real payment gateway.
+		// Real payment gateway, disabled.
 		$order_data['payment_gateway'] = 'manual';
+		$this->setManualGatewayStatus( 'no' );
+		$this->setup_pending_order_fail( $order_data, 'gateway-disabled' );
+
+		// Real payment gateway, enabled.
+		$this->setManualGatewayStatus( 'yes' );
 
 		// No customer data.
 		$this->setup_pending_order_fail( $order_data, 'missing-customer' );
@@ -503,6 +653,16 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 		$order_data['customer']['email_address_confirm'] = 'arstinhasrteinharst@test.net';
 		$order_data['customer']['user_id'] = $uid;
 		llms_enroll_student( $uid, $course_id );
+		$this->setup_pending_order_fail( $order_data, 'already-enrolled' );
+
+		// Enrolled by an overlapping request, so this request's cached enrollment status is stale.
+		$uid_2 = $this->factory->user->create( array( 'role' => 'student' ) );
+		wp_set_current_user( $uid_2 );
+		$order_data['customer']['user_id']               = $uid_2;
+		$order_data['customer']['email_address']         = 'second-student@test.net';
+		$order_data['customer']['email_address_confirm'] = 'second-student@test.net';
+		$this->assertFalse( llms_is_user_enrolled( $uid_2, $course_id ) );
+		llms_update_user_postmeta( $uid_2, $course_id, '_status', 'enrolled' );
 		$this->setup_pending_order_fail( $order_data, 'already-enrolled' );
 
 		// This should return an array of details we need to create a new order!
@@ -614,6 +774,35 @@ class LLMS_Test_Functions_Order extends LLMS_UnitTestCase {
 		$setup = llms_setup_pending_order( $order_data );
 		$this->assertTrue( is_wp_error( $setup ) );
 		$this->assertEquals( $expected_code, $setup->get_error_code() );
+
+	}
+
+	/**
+	 * Test llms_get_already_enrolled_message().
+	 *
+	 * @return void
+	 */
+	public function test_llms_get_already_enrolled_message() {
+
+		$course_id = $this->factory->post->create( array( 'post_type' => 'course' ) );
+		$plan      = llms_insert_access_plan( array(
+			'price'      => 10,
+			'product_id' => $course_id,
+		) );
+
+		$message = llms_get_already_enrolled_message( $plan );
+		$this->assertStringContainsString( 'href="' . get_permalink( $course_id ) . '"', $message );
+		$this->assertStringNotContainsString( 'dashboard', $message );
+
+		// Filter can change the message.
+		$handler = function( $message, $filtered_plan, $product ) use ( $plan, $course_id ) {
+			$this->assertSame( $plan, $filtered_plan );
+			$this->assertSame( $course_id, $product->get( 'id' ) );
+			return 'Custom';
+		};
+		add_filter( 'llms_checkout_enrolled_notice', $handler, 10, 3 );
+		$this->assertSame( 'Custom', llms_get_already_enrolled_message( $plan ) );
+		remove_filter( 'llms_checkout_enrolled_notice', $handler, 10 );
 
 	}
 

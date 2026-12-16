@@ -67,16 +67,26 @@ class LLMS_Instructor extends LLMS_Abstract_User_Data {
 	public function get_assistants() {
 
 		global $wpdb;
+		$id      = absint( $this->get_id() );
 		$results = $wpdb->get_col(
 			$wpdb->prepare(
 				"SELECT user_id FROM {$wpdb->usermeta}
 			 WHERE meta_key = 'llms_parent_instructors'
 			   AND meta_value LIKE %s;",
-				'%i:' . $this->get_id() . ';%'
+				'%i:' . $id . ';%'
 			)
 		); // db call ok; no-cache ok.
 
-		return $results;
+		// The query also matches the keys of the serialized list, so only keep users that list the instructor as a parent.
+		$assistants = array();
+		foreach ( $results as $user_id ) {
+			$parents = get_user_meta( $user_id, 'llms_parent_instructors', true );
+			if ( is_array( $parents ) && in_array( $id, array_map( 'absint', $parents ), true ) ) {
+				$assistants[] = $user_id;
+			}
+		}
+
+		return $assistants;
 
 	}
 

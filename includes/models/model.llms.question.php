@@ -586,8 +586,16 @@ class LLMS_Question extends LLMS_Post_Model {
 				 */
 				if ( false === apply_filters( 'llms_quiz_grading_case_sensitive', false, $answer, $correct, $this ) ) {
 
-					$answer  = array_map( 'strtolower', $answer );
-					$correct = array_map( 'strtolower', $correct );
+					// strtolower() only lowercases ASCII letters. Unicode simple case folding also covers other scripts
+					// (including Greek final sigma), and keeps "ß" and "ss" apart. mbstring is optional, and WordPress
+					// has no fallback for it.
+					$fold    = function_exists( 'mb_convert_case' )
+						? function ( $value ) {
+							return mb_convert_case( $value, MB_CASE_FOLD_SIMPLE ); // phpcs:ignore PHPCompatibility.Constants.NewConstants.mb_case_fold_simpleFound -- Added in PHP 7.3; LifterLMS requires PHP 7.4.
+						}
+						: 'strtolower';
+					$answer  = array_map( $fold, $answer );
+					$correct = array_map( $fold, $correct );
 
 				}
 

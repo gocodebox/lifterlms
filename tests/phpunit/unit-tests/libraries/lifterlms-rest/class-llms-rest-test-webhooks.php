@@ -339,6 +339,68 @@ class LLMS_REST_Test_Webhooks extends LLMS_REST_Unit_Test_Case_Base {
 	}
 
 	/**
+	 * Delivery URLs must be well-formed http or https URLs.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_is_data_valid_delivery_url_format() {
+
+		$data = array(
+			'topic'  => 'course.created',
+			'status' => 'disabled',
+		);
+
+		foreach ( array( 'https://e.test/#<svg/onload=window.x=1>', 'https://e.test/?a="b"', 'javascript:alert(1)', 'ftp://e.test' ) as $val ) {
+			$data['delivery_url'] = $val;
+			$ret = LLMS_Unit_Test_Util::call_method( $this->webhooks, 'is_data_valid', array( $data ) );
+			$this->assertWPErrorCodeEquals( 'llms_rest_webhook_invalid_delivery_url', $ret, $val );
+		}
+
+		foreach ( array( 'https://e.test', 'http://e.test:8080/hook?a=1&b=2#frag' ) as $val ) {
+			$data['delivery_url'] = $val;
+			$this->assertTrue( LLMS_Unit_Test_Util::call_method( $this->webhooks, 'is_data_valid', array( $data ) ), $val );
+		}
+
+	}
+
+	/**
+	 * The webhooks table escapes stored values.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_table_escapes_stored_values() {
+
+		global $wpdb;
+
+		$hook = $this->webhooks->create( array(
+			'topic'        => 'course.created',
+			'delivery_url' => 'https://mock.com',
+		) );
+
+		// Rows saved before delivery URLs were validated may hold markup.
+		$wpdb->update(
+			"{$wpdb->prefix}lifterlms_webhooks",
+			array(
+				'delivery_url' => 'https://e.test/#<svg/onload=window.x=1>',
+				'topic'        => 'action.<b>x</b>',
+			),
+			array( 'id' => $hook->get( 'id' ) )
+		);
+		$hook = $this->webhooks->get( $hook->get( 'id' ) );
+
+		require_once LLMS_REST_API_PLUGIN_DIR . 'includes/admin/tables/class-llms-rest-table-webhooks.php';
+		$table = new LLMS_REST_Table_Webhooks();
+
+		$this->assertEquals( 'https://e.test/#&lt;svg/onload=window.x=1&gt;', $table->get_data( 'delivery_url', $hook ) );
+		$this->assertEquals( 'action.&lt;b&gt;x&lt;/b&gt;', $table->get_data( 'topic', $hook ) );
+
+	}
+
+	/**
 	 * Test default column values getter
 	 *
 	 * @since 1.0.0-beta.1

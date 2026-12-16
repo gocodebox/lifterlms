@@ -169,6 +169,8 @@
 			height: 40px;
 			position: sticky;
 			top: 32px;
+			// Stay above the editor tools (z-index 1) and toggle dots (z-index 3) when scrolling.
+			z-index: 10;
 		}
 		.llms-nav-tab-wrapper.llms-nav-secondary {
 			margin: 0 -20px 20px -22px;

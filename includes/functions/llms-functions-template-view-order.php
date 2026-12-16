@@ -23,7 +23,7 @@ if ( ! function_exists( 'llms_template_view_order' ) ) {
 	function llms_template_view_order( $order ) {
 
 		// Validate order object and only allow the order's user to view the order.
-		if ( ! $order instanceof LLMS_Order || get_current_user_id() !== $order->get( 'user_id' ) ) {
+		if ( ! get_current_user_id() || ! $order instanceof LLMS_Order || get_current_user_id() !== $order->get( 'user_id' ) ) {
 			esc_html_e( 'Invalid Order.', 'lifterlms' );
 			return;
 		}

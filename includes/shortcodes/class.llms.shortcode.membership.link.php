@@ -40,11 +40,14 @@ class LLMS_Shortcode_Membership_Link extends LLMS_Shortcode {
 	 * @version  3.4.3
 	 */
 	protected function get_output() {
-		if ( 'publish' !== get_post_status( $this->get_attribute( 'id' ) ) ) {
+		$id = absint( $this->get_attribute( 'id' ) );
+
+		// Only link to a published post of a publicly viewable post type.
+		if ( ! $id || ! is_post_publicly_viewable( $id ) ) {
 			return '';
 		}
 
-		return '<a href="' . get_permalink( $this->get_attribute( 'id' ) ) . '">' . $this->get_content() . '</a>';
+		return '<a href="' . esc_url( get_permalink( $id ) ) . '">' . $this->get_content() . '</a>';
 	}
 
 	/**
@@ -69,7 +72,8 @@ class LLMS_Shortcode_Membership_Link extends LLMS_Shortcode {
 	 * @version  3.4.3
 	 */
 	protected function get_default_content( $atts = array() ) {
-		$default_content = 'publish' === get_post_status( $this->get_attribute( 'id' ) ) ? get_the_title( $this->get_attribute( 'id' ) ) : '';
+		$id              = absint( $this->get_attribute( 'id' ) );
+		$default_content = ( $id && is_post_publicly_viewable( $id ) ) ? get_the_title( $id ) : '';
 		return apply_filters( 'lifterlms_membership_link_text', $default_content, $this->get_attribute( 'id' ) );
 	}
 }

@@ -247,6 +247,9 @@ class LLMS_Form_Handler {
 
 		if ( 'registration' === $action ) {
 
+			// A registration always creates a new user.
+			unset( $prepared['users']['ID'] );
+
 			$defaults = array(
 				'role'                 => 'student',
 				'show_admin_bar_front' => false,
@@ -524,7 +527,7 @@ class LLMS_Form_Handler {
 		$protected = apply_filters(
 			'llms_form_protected_user_fields',
 			array(
-				'users'    => array( 'role', 'user_level' ),
+				'users'    => array( 'ID', 'role', 'user_level' ),
 				'usermeta' => array(
 					'role',
 					$wpdb->prefix . 'capabilities',
@@ -536,6 +539,11 @@ class LLMS_Form_Handler {
 		$keys = isset( $protected[ $store ] ) ? (array) $protected[ $store ] : array();
 
 		if ( in_array( $key, $keys, true ) ) {
+			return true;
+		}
+
+		// The user's ID selects the user to update, so it can never be stored from a form field.
+		if ( 'users' === $store && 'id' === strtolower( $key ) ) {
 			return true;
 		}
 

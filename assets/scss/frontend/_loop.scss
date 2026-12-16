@@ -75,6 +75,14 @@
 			}
 		}
 
+		// The title link takes the heading's color, so title color rules reach the text.
+		.llms-loop-title .llms-loop-link {
+			&,
+			&:visited {
+				color: inherit;
+			}
+		}
+
 		.llms-featured-image {
 			display: block;
 			max-width: 100%;

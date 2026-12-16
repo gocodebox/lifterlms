@@ -10,7 +10,8 @@
  * @since 7.0.0 Use {@see LLMS_Order::get_switch_source_action()} to determine the switch source action input value.
  * @since 7.5.0 Pass the `LLMS_Order` instance to the form-gateways template.
  * @since 11.1.0 Display the form when the order's access plan has been deleted.
- * @version 11.1.0
+ * @since 11.1.3 Show a pending order's initial price as the amount due now.
+ * @version 11.1.3
  *
  * @var string     $confirm The ID of the payment gateway when confirming a switch.
  * @var LLMS_Order $order   The order object.
@@ -71,8 +72,10 @@ if ( 'llms-active' === $status ) {
 				<ul class="llms-order-summary">
 					<li>
 						<?php
+						// A pending order owes its initial payment (the trial price when the order has a trial); an on-hold order owes its recurring total.
+						$due_now = 'llms-pending' === $status ? $order->get_initial_price() : $order->get_price( 'total' );
 						// Translators: %s = formatted price / amount due.
-						echo wp_kses( sprintf( __( 'Due Now: %s', 'lifterlms' ), '<span class="price-regular">' . $order->get_price( 'total' ) . '</span>' ), LLMS_ALLOWED_HTML_PRICES );
+						echo wp_kses( sprintf( __( 'Due Now: %s', 'lifterlms' ), '<span class="price-regular">' . $due_now . '</span>' ), LLMS_ALLOWED_HTML_PRICES );
 						?>
 					</li>
 				</ul>

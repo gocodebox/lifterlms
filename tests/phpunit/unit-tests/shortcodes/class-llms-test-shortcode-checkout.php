@@ -9,6 +9,22 @@
 class LLMS_Test_Shortcode_Checkout extends LLMS_ShortcodeTestCase {
 
 	/**
+	 * Setup the test case.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function set_up() {
+
+		parent::set_up();
+
+		// Orders for plans that require payment can only use the manual gateway while it's enabled.
+		$this->setManualGatewayStatus( 'yes' );
+
+	}
+
+	/**
 	 * Test shortcode registration.
 	 *
 	 * @since 5.1.0

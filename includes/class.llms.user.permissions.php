@@ -111,6 +111,17 @@ class LLMS_User_Permissions {
 	 */
 	public function filter_rest_user_query( $args, $request ) {
 
+		/**
+		 * The block editor loads the author list with `who=authors`, which only matches users with a user level.
+		 * LifterLMS roles have no user level, so check the `edit_posts` capability instead, like core does since WP 5.9.
+		 *
+		 * @link https://github.com/gocodebox/lifterlms/issues/1953
+		 */
+		if ( isset( $args['who'] ) && 'authors' === $args['who'] ) {
+			unset( $args['who'] );
+			$args['capability'] = 'edit_posts';
+		}
+
 		$user = wp_get_current_user();
 
 		if ( ! $user ) {
@@ -403,6 +414,20 @@ class LLMS_User_Permissions {
 
 		if ( ! $edit_user ) {
 			return false;
+		}
+
+		/**
+		 * Don't allow managing a user who holds a non-LMS role granting capabilities the requesting user doesn't have,
+		 * eg: an Administrator or Editor who also has the student role. Legacy user levels are ignored.
+		 */
+		foreach ( array_diff( $edit_user->roles, $lms_roles ) as $role ) {
+			$role_obj = get_role( $role );
+			$caps     = $role_obj ? array_keys( array_filter( $role_obj->capabilities ) ) : array();
+			foreach ( $caps as $cap ) {
+				if ( 0 !== strpos( $cap, 'level_' ) && empty( $user->allcaps[ $cap ] ) ) {
+					return false;
+				}
+			}
 		}
 
 		$edit_roles = array_intersect( $edit_user->roles, $lms_roles );

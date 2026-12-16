@@ -112,6 +112,11 @@ class LLMS_View_Manager {
 	 */
 	public function enable_open_reg( $status ) {
 
+		// Only a verified "visitor" view by a user who can use the view manager previews the form.
+		if ( 'visitor' !== $this->get_view() ) {
+			return $status;
+		}
+
 		if ( ! llms_parse_bool( $status ) ) {
 			add_action( 'lifterlms_register_form_start', array( $this, 'open_reg_notice' ) );
 		}
@@ -221,6 +226,12 @@ class LLMS_View_Manager {
 	private function get_view() {
 
 		if ( ! isset( $_REQUEST['view_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['view_nonce'] ) ), 'llms-view-as' ) ) {
+			return 'self';
+		}
+
+		// Only users who can bypass restrictions on the requested content can view it as another user.
+		$post_id = get_queried_object_id();
+		if ( ! $post_id || ! llms_can_user_bypass_restrictions( get_current_user_id(), $post_id ) ) {
 			return 'self';
 		}
 

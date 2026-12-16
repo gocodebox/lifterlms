@@ -77,18 +77,18 @@ class LLMS_REST_Table_Webhooks extends LLMS_Admin_Table {
 			case 'status':
 				$statuses = LLMS_REST_API()->webhooks()->get_statuses();
 				$value    = $webhook->get( $key );
-				$value    = isset( $statuses[ $value ] ) ? $statuses[ $value ] : $value;
+				$value    = esc_html( isset( $statuses[ $value ] ) ? $statuses[ $value ] : $value );
 				if ( $webhook->is_disabled_by_delivery_failures() ) {
 					$value .= '<br><small>' . esc_html__( 'Too many failed deliveries', 'lifterlms' ) . '</small>';
 				}
 				break;
 
 			case 'delivery_url':
-				$value = llms_trim_string( $webhook->get( $key ), 40 );
+				$value = esc_html( llms_trim_string( $webhook->get( $key ), 40 ) );
 				break;
 
 			default:
-				$value = $webhook->get( $key );
+				$value = esc_html( $webhook->get( $key ) );
 
 		}
 

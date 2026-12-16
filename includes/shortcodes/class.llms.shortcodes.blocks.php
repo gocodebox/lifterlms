@@ -77,7 +77,7 @@ class LLMS_Shortcodes_Blocks {
 				'render' => array( 'LLMS_Shortcode_Course_Author', 'output' ),
 			),
 			'course-continue'      => array(
-				'render' => array( 'LLMS_Shortcode_Course_Continue', 'output' ),
+				'render' => array( $this, 'render_course_continue' ),
 			),
 			'course-meta-info'     => array(
 				'render' => array( 'LLMS_Shortcode_Course_Meta_Info', 'output' ),
@@ -247,6 +247,38 @@ class LLMS_Shortcodes_Blocks {
 	}
 
 	/**
+	 * Renders the course progress with continue button block.
+	 *
+	 * The progress and button are only displayed to enrolled students, so in the editor
+	 * preview a sample is returned when the current user is not enrolled.
+	 *
+	 * @since [version]
+	 *
+	 * @param array $attributes The block attributes.
+	 * @return string
+	 */
+	public function render_course_continue( array $attributes ): string {
+
+		$html = LLMS_Shortcode_Course_Continue::instance()->output( $attributes );
+
+		if ( $html || ! llms_is_editor_block_rendering() ) {
+			return $html;
+		}
+
+		$post_id = ! empty( $attributes['course_id'] ) ? absint( $attributes['course_id'] ) : get_the_ID();
+
+		if ( ! $post_id || ( 'course' !== get_post_type( $post_id ) && ! llms_get_post_parent_course( $post_id ) ) ) {
+			return '';
+		}
+
+		return sprintf(
+			'<div class="llms-course-progress">%1$s<a class="llms-button-primary llms-course-continue-button wp-element-button" href="#">%2$s</a></div>',
+			llms_get_progress_bar_html( 50 ),
+			esc_html__( 'Continue', 'lifterlms' )
+		);
+	}
+
+	/**
 	 * Renders a shortcode block.
 	 *
 	 * @since 7.2.0
@@ -302,6 +334,19 @@ class LLMS_Shortcodes_Blocks {
 		if ( llms_is_editor_block_rendering() ) {
 			$html = $this->strip_core_ui_button_class( $html );
 		}
+
+		// Core parses block output for shortcodes again on `the_content`, so encode brackets (outside scripts and styles) to keep visitor input, like re-filled form values, from running as shortcodes.
+		$html = preg_replace_callback(
+			'#<(script|style)\b.*?</\1\s*>|[\[\]]#is',
+			static function ( $matches ) {
+				if ( '[' === $matches[0] ) {
+					return '&#91;';
+				}
+
+				return ']' === $matches[0] ? '&#93;' : $matches[0];
+			},
+			$html
+		);
 
 		return sprintf(
 			'<div %1$s>%2$s</div>',

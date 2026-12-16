@@ -322,7 +322,7 @@ abstract class LLMS_Abstract_Email_Provider {
 
 		$ret = $this->do_remote_install();
 
-		if ( is_wp_error( $ret ) ) {
+		if ( empty( $ret['success'] ) ) {
 			return $ret;
 		}
 

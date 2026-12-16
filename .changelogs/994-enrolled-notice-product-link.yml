@@ -1,0 +1,3 @@
+significance: minor
+type: changed
+entry: "The notice shown to students already enrolled in a product now links to the course or membership instead of the dashboard, and can be changed with the new `llms_checkout_enrolled_notice` filter."

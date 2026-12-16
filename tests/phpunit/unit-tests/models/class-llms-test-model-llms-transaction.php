@@ -10,6 +10,22 @@
 class LLMS_Test_LLMS_Transaction extends LLMS_PostModelUnitTestCase {
 
 	/**
+	 * Setup the test case.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function set_up() {
+
+		parent::set_up();
+
+		// Orders for plans that require payment can only use the manual gateway while it's enabled.
+		$this->setManualGatewayStatus( 'yes' );
+
+	}
+
+	/**
 	 * Class name for the model being tested by the class.
 	 *
 	 * @var  string
@@ -70,7 +86,7 @@ class LLMS_Test_LLMS_Transaction extends LLMS_PostModelUnitTestCase {
 
 		$this->assertEquals( $id, $test->get( 'id' ) );
 		$this->assertEquals( 'llms_transaction', $test->get( 'type' ) );
-		$this->assertEquals( 'Transaction for Order #123 &ndash; Mar 05, 2021 @ 01:05 AM', $test->get( 'title' ) );
+		$this->assertEqualHTML( 'Transaction for Order #123 &ndash; Mar 05, 2021 @ 01:05 AM', $test->get( 'title' ) );
 
 		$this->assertEquals( '2021-03-05 01:05:23', $test->get( 'date' ) );
 		$this->assertEquals( 'llms-txn-pending', $test->get( 'status' ) );

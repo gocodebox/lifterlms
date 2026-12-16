@@ -1786,4 +1786,82 @@ class LLMS_REST_Test_Courses extends LLMS_REST_Unit_Test_Case_Posts {
 
 	}
 
+
+	/**
+	 * The rendered content of a course with a sales page is only output to users who are enrolled or can edit it.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_rendered_content_follows_sales_page() {
+
+		$course = $this->factory->course->create_and_get( array( 'sections' => 0 ) );
+		wp_update_post(
+			array(
+				'ID'           => $course->get( 'id' ),
+				'post_content' => 'ENROLLED-ONLY-MARKER',
+				'post_excerpt' => 'SALES-PAGE-MARKER',
+			)
+		);
+		$course->set( 'sales_page_content_type', 'content' );
+
+		$redirecting = $this->factory->course->create_and_get( array( 'sections' => 0 ) );
+		wp_update_post(
+			array(
+				'ID'           => $redirecting->get( 'id' ),
+				'post_content' => 'ENROLLED-ONLY-MARKER',
+				'post_excerpt' => '', // The excerpt is then generated from the content.
+			)
+		);
+		$redirecting->set( 'sales_page_content_type', 'page' );
+		$redirecting->set( 'sales_page_content_page_id', $this->factory->post->create( array( 'post_type' => 'page' ) ) );
+
+		$enrolled = $this->factory->student->create();
+		llms_enroll_student( $enrolled, $course->get( 'id' ) );
+		llms_enroll_student( $enrolled, $redirecting->get( 'id' ) );
+
+		$cases = array(
+			'anonymous'     => array( 0, false ),
+			'not enrolled'  => array( $this->factory->student->create(), false ),
+			'enrolled'      => array( $enrolled, true ),
+			'administrator' => array( $this->user_allowed, true ),
+		);
+
+		// A real request parses the route into the main WP object, which the template loader reads.
+		$GLOBALS['wp']->query_vars['rest_route'] = $this->route;
+
+		foreach ( $cases as $who => $case ) {
+
+			list( $user_id, $full ) = $case;
+			wp_set_current_user( $user_id );
+
+			$item = $this->perform_mock_request( 'GET', $this->route . '/' . $course->get( 'id' ) )->get_data()['content']['rendered'];
+			$list = wp_list_pluck( $this->perform_mock_request( 'GET', $this->route, array(), array( 'include' => array( $course->get( 'id' ) ) ) )->get_data(), 'content', 'id' );
+			$redirect = $this->perform_mock_request( 'GET', $this->route . '/' . $redirecting->get( 'id' ) )->get_data();
+			$excerpt  = $redirect['excerpt']['rendered'];
+			$redirect = $redirect['content']['rendered'];
+
+			foreach ( array( $item, $list[ $course->get( 'id' ) ]['rendered'] ) as $rendered ) {
+				if ( $full ) {
+					$this->assertStringContainsString( 'ENROLLED-ONLY-MARKER', $rendered, $who );
+				} else {
+					$this->assertStringNotContainsString( 'ENROLLED-ONLY-MARKER', $rendered, $who );
+					$this->assertStringContainsString( 'SALES-PAGE-MARKER', $rendered, $who );
+				}
+			}
+
+			if ( $full ) {
+				$this->assertStringContainsString( 'ENROLLED-ONLY-MARKER', $redirect, $who );
+				$this->assertStringContainsString( 'ENROLLED-ONLY-MARKER', $excerpt, $who );
+			} else {
+				$this->assertSame( '', $redirect, $who );
+				$this->assertSame( '', $excerpt, $who );
+			}
+		}
+
+		unset( $GLOBALS['wp']->query_vars['rest_route'] );
+
+	}
+
 }

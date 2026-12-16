@@ -105,6 +105,24 @@ function llms_page_restricted( $post_id, $user_id = null ) {
 
 	}
 
+	/*
+	 * A membership the student holds doesn't lift restrictions added by integrations, such as private course forums.
+	 * Lessons, courses and memberships keep their existing behavior.
+	 */
+	if (
+		in_array( $reason, array( 'sitewide_membership', 'membership' ), true ) &&
+		$student && $student->is_enrolled( $restriction_id ) &&
+		! in_array( $post_type, array( 'lesson', 'course', 'llms_membership' ), true )
+	) {
+
+		/* This filter is documented above. */
+		$integration_results = apply_filters( 'llms_page_restricted_before_check_access', $results, $post_id );
+		if ( ! empty( $integration_results['restriction_id'] ) && ! empty( $integration_results['reason'] ) ) {
+			$restriction_id = $integration_results['restriction_id'];
+			$reason         = $integration_results['reason'];
+		}
+	}
+
 	/**
 	 * Content should be restricted, so we'll do the restriction checks
 	 * and return restricted results.
@@ -408,6 +426,10 @@ function llms_is_post_restricted_by_prerequisite( $post_id, $user_id = null ) {
 	}
 
 	$lesson = llms_get_post( $lesson_id );
+	if ( ! $lesson ) {
+		return false;
+	}
+
 	$course = $lesson->get_course();
 
 	if ( ! $course ) {
@@ -488,7 +510,7 @@ function llms_is_post_restricted_by_time_period( $post_id, $user_id = null ) {
 				return false;
 			}
 			$lesson = llms_get_post( $lesson_id );
-			if ( ! $lesson_id ) {
+			if ( ! $lesson ) {
 				return false;
 			}
 			$course_id = $lesson->get( 'parent_course' );

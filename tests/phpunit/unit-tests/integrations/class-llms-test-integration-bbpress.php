@@ -9,6 +9,7 @@
  *
  * @since 3.37.11
  * @since 3.38.1 Added test on forum values saved as array of strings.
+ * @since 11.1.2 Added tests on forum permissions when saving course forums and on private course forums combined with membership restrictions.
  */
 class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 
@@ -171,6 +172,32 @@ class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 		if ( ! function_exists( 'bbp_get_forum_post_type' ) ) {
 			function bbp_get_forum_post_type() {
 				return 'mock_forum_post_type';
+			}
+		}
+		if ( ! function_exists( 'bbp_is_forum' ) ) {
+			function bbp_is_forum( $post_id = 0 ) {
+				return bbp_get_forum_post_type() === get_post_type( $post_id );
+			}
+		}
+		if ( ! function_exists( 'bbp_is_topic' ) ) {
+			function bbp_is_topic( $post_id = 0 ) {
+				return 'mock_topic_post_type' === get_post_type( $post_id );
+			}
+		}
+		if ( ! function_exists( 'bbp_get_topic_forum_id' ) ) {
+			function bbp_get_topic_forum_id( $topic_id = 0 ) {
+				return wp_get_post_parent_id( $topic_id );
+			}
+		}
+		if ( ! function_exists( 'bbp_is_forum_archive' ) ) {
+			function bbp_is_forum_archive() {
+				return false;
+			}
+		}
+
+		foreach ( array( 'mock_forum_post_type', 'mock_topic_post_type' ) as $post_type ) {
+			if ( ! post_type_exists( $post_type ) ) {
+				register_post_type( $post_type, array( 'public' => true ) );
 			}
 		}
 
@@ -583,10 +610,11 @@ class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 	 */
 	public function test_save_course_settings_save_strings() {
 
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
 		$id = $this->factory->post->create( array( 'post_type' => 'course' ) );
-		$expect = array( 1, 2, 3 );
+		$expect = array_map( 'strval', $this->create_forums( 3 ) );
 
-		$this->mockPostRequest( array( 'action' => '', '_llms_bbp_forum_ids' => $expect ) );
+		$this->mock_course_options_request( array( 'action' => '', '_llms_bbp_forum_ids' => $expect ) );
 		$this->main->save_course_settings( $id );
 
 		$this->assertEquals( $expect, array_filter( get_post_meta( $id, '_llms_bbp_forum_ids', true ), 'is_string' ) );
@@ -602,8 +630,10 @@ class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 	 */
 	public function test_save_course_settings_not_set() {
 
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
 		$id = $this->factory->post->create( array( 'post_type' => 'course' ) );
 		update_post_meta( $id, '_llms_bbp_forum_ids', array( 1 ) );
+		$this->mock_course_options_request();
 
 		$this->assertEquals( array(), $this->main->save_course_settings( $id ) );
 		$this->assertEquals( array(), get_post_meta( $id, '_llms_bbp_forum_ids', true ) );
@@ -619,9 +649,10 @@ class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 	 */
 	public function test_save_course_settings() {
 
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
 		$id = $this->factory->post->create( array( 'post_type' => 'course' ) );
-		$expect = array( 1, 2, 3 );
-		$this->mockPostRequest( array( '_llms_bbp_forum_ids' => $expect ) );
+		$expect = $this->create_forums( 3 );
+		$this->mock_course_options_request( array( '_llms_bbp_forum_ids' => $expect ) );
 
 		$this->assertEquals( $expect, $this->main->save_course_settings( $id ) );
 		$this->assertEquals( $expect, get_post_meta( $id, '_llms_bbp_forum_ids', true ) );
@@ -637,12 +668,240 @@ class LLMS_Test_Integration_BBPress extends LLMS_Unit_Test_Case {
 	 */
 	public function test_save_course_settings_delete() {
 
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
 		$id = $this->factory->post->create( array( 'post_type' => 'course' ) );
-		update_post_meta( $id, '_llms_bbp_forum_ids', array( 1 ) );
-		$this->mockPostRequest( array( '_llms_bbp_forum_ids' => array() ) );
+		update_post_meta( $id, '_llms_bbp_forum_ids', $this->create_forums( 1 ) );
+		$this->mock_course_options_request( array( '_llms_bbp_forum_ids' => array() ) );
 
 		$this->assertEquals( array(), $this->main->save_course_settings( $id ) );
 		$this->assertEquals( array(), get_post_meta( $id, '_llms_bbp_forum_ids', true ) );
+
+	}
+
+
+	/**
+	 * Mock a submission of the course options metabox by the current user.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param array $vars Submitted fields.
+	 * @return void
+	 */
+	private function mock_course_options_request( $vars = array() ) {
+		$this->mockPostRequest( array_merge( array( 'lifterlms_meta_nonce' => wp_create_nonce( 'lifterlms_save_data' ) ), $vars ) );
+	}
+
+	/**
+	 * Test that saves of a course without an authorized course options form keep its forum list.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_course_save_without_course_options_form_keeps_forums() {
+
+		LLMS_Unit_Test_Util::call_method( $this->main, 'configure' );
+
+		$admin     = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$student   = $this->factory->student->create();
+		$course_id = $this->factory->post->create( array( 'post_type' => 'course' ) );
+		$forum_id  = $this->create_forums( 1 )[0];
+		$expect    = array( (string) $forum_id );
+		update_post_meta( $course_id, '_llms_bbp_forum_ids', $expect );
+
+		$save = function() use ( $course_id ) {
+			$metabox = new LLMS_Meta_Box_Course_Options();
+			$metabox->save_actions( $course_id );
+			return get_post_meta( $course_id, '_llms_bbp_forum_ids', true );
+		};
+
+		// No nonce, such as trash and restore, bulk edit, or a programmatic update.
+		wp_set_current_user( $admin );
+		$this->mockPostRequest( array() );
+		$this->assertSame( $expect, $save() );
+
+		// Logged out.
+		wp_set_current_user( 0 );
+		$this->assertSame( $expect, $save() );
+
+		// A valid nonce from a user who can't edit the course.
+		wp_set_current_user( $student );
+		$this->mock_course_options_request();
+		$this->assertSame( $expect, $save() );
+
+		// AJAX requests, such as the instructors metabox store.
+		wp_set_current_user( $admin );
+		$this->mock_course_options_request( array( 'action' => 'llms_instructors_mb_store' ) );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		$ajax = $save();
+		remove_filter( 'wp_doing_ajax', '__return_true' );
+		$this->assertSame( $expect, $ajax );
+
+		// Trash and restore through WordPress core.
+		$this->mockPostRequest( array() );
+		new LLMS_Meta_Box_Course_Options();
+		wp_trash_post( $course_id );
+		new LLMS_Meta_Box_Course_Options();
+		wp_untrash_post( $course_id );
+		$this->assertSame( $expect, get_post_meta( $course_id, '_llms_bbp_forum_ids', true ) );
+
+		// An authorized submission of the form still changes the list.
+		$this->mock_course_options_request();
+		$this->assertSame( array(), $this->main->save_course_settings( $course_id ) );
+
+	}
+
+	/**
+	 * Create mock forums.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @param int   $count Number of forums to create.
+	 * @param array $args  Post arguments.
+	 * @return int[]
+	 */
+	private function create_forums( $count, $args = array() ) {
+		return $this->factory->post->create_many( $count, array_merge( array( 'post_type' => 'mock_forum_post_type' ), $args ) );
+	}
+
+	/**
+	 * Test save_course_settings() only lets a course editor add or remove forums they can manage.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_save_course_settings_forum_permissions() {
+
+		$admin        = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$instructor_a = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$instructor_b = $this->factory->user->create( array( 'role' => 'instructor' ) );
+
+		$course_a = $this->factory->post->create( array( 'post_type' => 'course', 'post_author' => $instructor_a ) );
+		$course_b = $this->factory->post->create( array( 'post_type' => 'course', 'post_author' => $instructor_b ) );
+
+		list( $private_forum, $public_forum ) = $this->create_forums( 2, array( 'post_author' => $admin ) );
+		$own_forum = $this->create_forums( 1, array( 'post_author' => $instructor_a ) )[0];
+
+		// Let instructor A edit their own forum, like a bbPress role would.
+		$user = get_user_by( 'id', $instructor_a );
+		$user->add_cap( 'edit_posts' );
+		$user->add_cap( 'edit_published_posts' );
+		$page      = $this->factory->post->create( array( 'post_type' => 'page' ) );
+
+		// The administrator lists a forum on course B.
+		wp_set_current_user( $admin );
+		$this->mock_course_options_request( array( '_llms_bbp_forum_ids' => array( $private_forum ) ) );
+		$this->main->save_course_settings( $course_b );
+		$this->assertEquals( array( $course_b ), $this->main->get_forum_course_restrictions( $private_forum ) );
+
+		// Instructor A can't list forums they can't edit, non-forums or non-existent posts.
+		wp_set_current_user( $instructor_a );
+		$this->mock_course_options_request( array( '_llms_bbp_forum_ids' => array( $private_forum, $public_forum, $page, 999999 ) ) );
+		$this->assertSame( array(), $this->main->save_course_settings( $course_a ) );
+		$this->assertSame( array(), get_post_meta( $course_a, '_llms_bbp_forum_ids', true ) );
+		$this->assertEquals( array( $course_b ), $this->main->get_forum_course_restrictions( $private_forum ) );
+		$this->assertEquals( array(), $this->main->get_forum_course_restrictions( $public_forum ) );
+
+		// Instructor A can list a forum they can edit.
+		$this->mock_course_options_request( array( '_llms_bbp_forum_ids' => array( $own_forum ) ) );
+		$this->assertSame( array( (string) $own_forum ), $this->main->save_course_settings( $course_a ) );
+
+		// The administrator adds a forum to course A.
+		wp_set_current_user( $admin );
+		$this->mock_course_options_request( array( '_llms_bbp_forum_ids' => array( $own_forum, $public_forum ) ) );
+		$this->assertSame( array( (string) $own_forum, (string) $public_forum ), $this->main->save_course_settings( $course_a ) );
+
+		// Instructor A can't remove it, but can remove their own forum.
+		wp_set_current_user( $instructor_a );
+		$this->mock_course_options_request( array( '_llms_bbp_forum_ids' => array() ) );
+		$this->assertSame( array( (string) $public_forum ), $this->main->save_course_settings( $course_a ) );
+
+		// The administrator can remove it.
+		wp_set_current_user( $admin );
+		$this->mock_course_options_request( array( '_llms_bbp_forum_ids' => array() ) );
+		$this->assertSame( array(), $this->main->save_course_settings( $course_a ) );
+
+	}
+
+	/**
+	 * Test save_course_settings() is the only writer of the forum list when the course options metabox is saved.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_course_options_metabox_save_forum_permissions() {
+
+		LLMS_Unit_Test_Util::call_method( $this->main, 'configure' );
+
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$course_id  = $this->factory->post->create( array( 'post_type' => 'course', 'post_author' => $instructor ) );
+		$forum_id   = $this->create_forums( 1 )[0];
+
+		wp_set_current_user( $instructor );
+		$this->mockPostRequest(
+			array(
+				'lifterlms_meta_nonce' => wp_create_nonce( 'lifterlms_save_data' ),
+				'_llms_bbp_forum_ids'  => array( $forum_id ),
+			)
+		);
+
+		$metabox = new LLMS_Meta_Box_Course_Options();
+		$metabox->save_actions( $course_id );
+
+		$this->assertSame( array(), get_post_meta( $course_id, '_llms_bbp_forum_ids', true ) );
+
+	}
+
+	/**
+	 * Test that a private course forum stays restricted to members who aren't enrolled in the course.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_private_course_forum_with_membership_restrictions() {
+
+		LLMS_Unit_Test_Util::call_method( $this->main, 'configure' );
+
+		$membership_id = $this->factory->post->create( array( 'post_type' => 'llms_membership' ) );
+		$course_id     = $this->factory->post->create( array( 'post_type' => 'course' ) );
+		$forum_id      = $this->create_forums( 1 )[0];
+		$topic_id      = $this->factory->post->create( array( 'post_type' => 'mock_topic_post_type', 'post_parent' => $forum_id ) );
+		update_post_meta( $course_id, '_llms_bbp_forum_ids', array( $forum_id ) );
+
+		$member = $this->factory->student->create();
+		llms_enroll_student( $member, $membership_id );
+
+		$both = $this->factory->student->create();
+		llms_enroll_student( $both, $membership_id );
+		llms_enroll_student( $both, $course_id );
+
+		$check = function( $post_id, $user_id ) {
+			wp_set_current_user( $user_id );
+			$this->go_to( get_permalink( $post_id ) );
+			$res = llms_page_restricted( $post_id );
+			return array( $res['is_restricted'], $res['reason'], $res['restriction_id'] );
+		};
+
+		// Control: no membership restriction.
+		$this->assertSame( array( true, 'bbp_course_forum', $course_id ), $check( $forum_id, $member ) );
+
+		// Sitewide membership.
+		update_option( 'lifterlms_membership_required', $membership_id );
+		$this->assertSame( array( true, 'bbp_course_forum', $course_id ), $check( $forum_id, $member ) );
+		$this->assertSame( array( true, 'bbp_course_forum', $course_id ), $check( $topic_id, $member ) );
+		$this->assertSame( array( false, 'accessible', 0 ), $check( $forum_id, $both ) );
+		$this->assertSame( array( true, 'sitewide_membership', $membership_id ), $check( $forum_id, 0 ) );
+		update_option( 'lifterlms_membership_required', '' );
+
+		// Forum restricted to the membership.
+		update_post_meta( $forum_id, '_llms_is_restricted', 'yes' );
+		update_post_meta( $forum_id, '_llms_restricted_levels', array( $membership_id ) );
+		$this->assertSame( array( true, 'bbp_course_forum', $course_id ), $check( $forum_id, $member ) );
+		$this->assertSame( array( false, 'accessible', 0 ), $check( $forum_id, $both ) );
+		$this->assertSame( array( true, 'membership', $membership_id ), $check( $forum_id, 0 ) );
 
 	}
 

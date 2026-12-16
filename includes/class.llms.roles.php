@@ -72,6 +72,7 @@ class LLMS_Roles {
 			array(
 				'lifterlms_instructor',
 				'manage_lifterlms',
+				'manage_access_plans',
 				self::MANAGE_EARNED_ENGAGEMENT_CAP,
 				'view_lifterlms_reports',
 				'view_others_lifterlms_reports',
@@ -113,6 +114,7 @@ class LLMS_Roles {
 					$caps['enroll'],
 					$caps['unenroll'],
 					$caps['manage_lifterlms'],
+					$caps['manage_access_plans'],
 					$caps[ self::MANAGE_EARNED_ENGAGEMENT_CAP ],
 					$caps['view_others_lifterlms_reports'],
 					$caps['create_students'],

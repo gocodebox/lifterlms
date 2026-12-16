@@ -11,7 +11,8 @@
  * @since 7.8.0 Hide answers if resumable attempt is incomplete.
  * @since 10.1.0 Use a div wrapper and HTML question text so multi-line titles render as paragraphs.
  *                     Use an accessible expand/collapse control for answer details.
- * @version 10.1.0
+ * @since 11.1.2 Hide answers while any attempt is incomplete.
+ * @version 11.1.2
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -19,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
 ?>
 
 <ol class="llms-quiz-attempt-results">
-<?php if ( ! $attempt->can_be_resumed() ) : ?>
+<?php if ( ! $attempt->are_results_hidden() ) : ?>
 	<?php
 	foreach ( $attempt->get_question_objects() as $attempt_question ) :
 		$quiz_question = $attempt_question->get_question();
@@ -127,8 +128,10 @@ defined( 'ABSPATH' ) || exit;
 <?php else : ?>
 	<?php if ( is_admin() ) : ?>
 		<p><?php esc_html_e( 'The quiz is still ongoing.', 'lifterlms' ); ?></p>
-	<?php else : ?>
+	<?php elseif ( $attempt->can_be_resumed() ) : ?>
 		<p><?php esc_html_e( "The quiz is still ongoing. You can resume your attempt by clicking the 'Resume Quiz' button.", 'lifterlms' ); ?></p>
+	<?php else : ?>
+		<p><?php esc_html_e( 'This attempt has not been completed, so its results are not available.', 'lifterlms' ); ?></p>
 	<?php endif; ?>
 <?php endif; ?>
 </ol>

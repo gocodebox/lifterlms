@@ -42,6 +42,24 @@ class LLMS_Meta_Box_Product extends LLMS_Admin_Metabox {
 	}
 
 	/**
+	 * Register the metabox only for users who can manage the product's access plans.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function register() {
+
+		global $post;
+
+		if ( empty( $post ) || ! llms_current_user_can_manage_access_plans( $post->ID ) ) {
+			return;
+		}
+
+		parent::register();
+	}
+
+	/**
 	 * Return an empty array because the metabox fields here are completely custom
 	 *
 	 * @return array
