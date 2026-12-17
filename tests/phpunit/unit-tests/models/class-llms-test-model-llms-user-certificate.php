@@ -734,6 +734,41 @@ class LLMS_Test_LLMS_User_Certificate extends LLMS_PostModelUnitTestCase {
 	}
 
 	/**
+	 * Shortcodes in user data shown with [llms-user] are not run when the certificate is awarded and saved.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_merge_content_does_not_run_shortcodes_in_user_info_shortcode_output() {
+
+		add_shortcode(
+			'llms_test_probe',
+			function () {
+				return 'PROBE-EXECUTED';
+			}
+		);
+
+		$user = $this->factory->student->create_and_get(
+			array(
+				'first_name' => 'Eve [llms_test_probe]',
+			)
+		);
+
+		$template = $this->create_certificate_template( 'Title', '[llms-user first_name] | {first_name} | [llms_test_probe]' );
+		$earned   = $this->earn_certificate( $user->get( 'id' ), $template, $this->factory->post->create() );
+		$cert     = new LLMS_User_Certificate( $earned[1] );
+
+		// Saving an awarded certificate merges its stored content again.
+		wp_update_post( array( 'ID' => $earned[1] ) );
+		$content = $cert->get( 'content', true );
+
+		remove_shortcode( 'llms_test_probe' );
+
+		$this->assertSame( 'Eve [llms_test_probe] | Eve [llms_test_probe] | PROBE-EXECUTED', html_entity_decode( $content ) );
+	}
+
+	/**
 	 * Test merge_content()
 	 *
 	 * @since 6.0.0

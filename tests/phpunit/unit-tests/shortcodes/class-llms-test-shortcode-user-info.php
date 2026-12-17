@@ -107,6 +107,10 @@ class LLMS_Test_Shortcode_User_Info extends LLMS_ShortcodeTestCase {
 		update_user_meta( $user->ID, 'llms_phone', '123456789' );
 		$this->assertShortcodeOutputEquals( '123456789', '[llms-user llms_phone]' );
 
+		// User data is never output as shortcode syntax.
+		update_user_meta( $user->ID, 'first_name', 'Eve [llms-user user_email]' );
+		$this->assertShortcodeOutputEquals( 'Eve &#x5B;llms-user user_email&#x5D;', '[llms-user first_name]' );
+
 	}
 
 	/**
