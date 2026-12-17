@@ -417,22 +417,33 @@ class LLMS_User_Permissions {
 		}
 
 		/**
-		 * Don't allow managing a user who holds a non-LMS role granting capabilities the requesting user doesn't have,
-		 * eg: an Administrator or Editor who also has the student role. Legacy user levels are ignored.
+		 * Don't allow managing a user who holds a non-LMS role, or was individually granted capabilities,
+		 * the requesting user doesn't have, eg: an Administrator or Editor who also has the student role.
+		 * Legacy user levels are ignored.
 		 */
+		$caps = array_keys( array_filter( $edit_user->caps ) );
 		foreach ( array_diff( $edit_user->roles, $lms_roles ) as $role ) {
 			$role_obj = get_role( $role );
-			$caps     = $role_obj ? array_keys( array_filter( $role_obj->capabilities ) ) : array();
-			foreach ( $caps as $cap ) {
-				if ( 0 !== strpos( $cap, 'level_' ) && empty( $user->allcaps[ $cap ] ) ) {
-					return false;
-				}
+			$caps     = array_merge( $caps, $role_obj ? array_keys( array_filter( $role_obj->capabilities ) ) : array() );
+		}
+		foreach ( $caps as $cap ) {
+			if ( 0 !== strpos( $cap, 'level_' ) && ! wp_roles()->is_role( $cap ) && empty( $user->allcaps[ $cap ] ) ) {
+				return false;
 			}
 		}
 
 		$edit_roles = array_intersect( $edit_user->roles, $lms_roles );
 
 		$editable_roles = self::get_editable_roles();
+
+		// Don't allow managing a user who holds an LMS role the requesting user's roles can't manage, eg: an LMS Manager who is also an instructor's assistant.
+		$manageable_roles = array();
+		foreach ( $user_roles as $role ) {
+			$manageable_roles = array_merge( $manageable_roles, $editable_roles[ $role ] ?? array() );
+		}
+		if ( array_diff( $edit_roles, $manageable_roles ) ) {
+			return false;
+		}
 
 		foreach ( $user_roles as $role ) {
 
