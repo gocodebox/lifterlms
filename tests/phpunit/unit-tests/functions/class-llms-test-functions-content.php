@@ -456,4 +456,49 @@ class LLMS_Test_Functions_Content extends LLMS_UnitTestCase {
 
 	}
 
+	/**
+	 * Shortcodes quoted in a notice are not run on a course page, while shortcodes in the course opens message are.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_llms_get_post_content_does_not_run_shortcodes_in_notices() {
+
+		add_shortcode(
+			'llms_test_probe',
+			function ( $atts ) {
+				return 'PROBE-RAN-' . ( $atts['from'] ?? '' );
+			}
+		);
+
+		llms_post_content_init();
+
+		global $post;
+		$post = $this->factory->post->create_and_get(
+			array(
+				'post_type'    => 'course',
+				// A shortcode in the content makes both shortcode passes do work.
+				'post_content' => '<p>[llms_test_probe from="content"]</p>',
+			)
+		);
+
+		$course = llms_get_post( $post );
+		$course->set( 'time_period', 'yes' );
+		$course->set( 'start_date', gmdate( 'm/d/Y', strtotime( '+10 days' ) ) );
+		$course->set( 'course_opens_message', 'Opens soon [llms_test_probe from="opens"]' );
+
+		llms_add_notice( 'Coupon code "[llms_test_probe from="visitor"]" not found.', 'error' );
+
+		$res = $this->get_post_content( $post );
+
+		remove_shortcode( 'llms_test_probe' );
+
+		$this->assertStringContainsString( 'PROBE-RAN-content', $res );
+		$this->assertStringContainsString( 'Opens soon PROBE-RAN-opens', $res );
+		$this->assertStringNotContainsString( 'PROBE-RAN-visitor', $res );
+		$this->assertStringContainsString( '[llms_test_probe from=', html_entity_decode( $res ) );
+
+	}
+
 }

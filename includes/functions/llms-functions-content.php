@@ -48,9 +48,18 @@ if ( ! function_exists( 'llms_get_post_content' ) ) {
 				}
 			}
 
+			/*
+			 * The course opens/closed messages are admin-written and support shortcodes, but the template adds them as
+			 * notices, whose brackets are encoded. Run their shortcodes when they're read, so this also works when a
+			 * theme overrides the template.
+			 */
+			add_filter( 'llms_get_course_course_opens_message', 'do_shortcode' );
+			add_filter( 'llms_get_course_course_closed_message', 'do_shortcode' );
 			ob_start();
 			load_template( llms_get_template_part_contents( 'content', $template_before ), false );
 			$before = ob_get_clean();
+			remove_filter( 'llms_get_course_course_opens_message', 'do_shortcode' );
+			remove_filter( 'llms_get_course_course_closed_message', 'do_shortcode' );
 
 			ob_start();
 			load_template( llms_get_template_part_contents( 'content', $template_after ), false );

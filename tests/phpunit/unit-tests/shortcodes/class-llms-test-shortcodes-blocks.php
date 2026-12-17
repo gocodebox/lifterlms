@@ -76,7 +76,7 @@ class LLMS_Test_Shortcodes_Blocks extends LLMS_UnitTestCase {
 
 		$this->assertSame( array(), $this->runs );
 		$this->assertStringContainsString( 'value="&#91;llms_test_marker field=1&#93;"', $html );
-		$this->assertStringContainsString( '&#91;llms_test_marker notice=1&#93;', $html );
+		$this->assertStringContainsString( '&#x5B;llms_test_marker notice=1&#x5D;', $html );
 
 	}
 
