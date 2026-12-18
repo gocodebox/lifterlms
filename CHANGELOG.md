@@ -7,7 +7,7 @@ v11.1.6 - 2026-12-18
 ##### Security Fixes
 
 + Additional checks on user information shortcode output.
-+ Additional checks on notice output.
++ Additional checks on notice output. Thanks [@alepacheco](https://github.com/alepacheco)!
 + Additional checks on user management.
 + Additional checks on course, membership, lesson, and quiz content output.
 + Additional checks on quiz answer output.
