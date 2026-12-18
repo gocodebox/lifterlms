@@ -500,6 +500,48 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Canonical redirects keep /page/N on a singular post that outputs a courses listing.
+	 *
+	 * @medium
+	 *
+	 * @return void
+	 */
+	public function test_listing_canonical_redirect() {
+
+		$contents = array(
+			'shortcode' => '[lifterlms_courses posts_per_page="3"]',
+			'block'     => '<!-- wp:llms/courses {"limit":3} /-->',
+		);
+
+		foreach ( $contents as $type => $content ) {
+			$course = $this->factory->post->create_and_get(
+				array(
+					'post_type'    => 'course',
+					'post_content' => $content,
+				)
+			);
+
+			$this->go_to( add_query_arg( 'paged', 2, get_permalink( $course ) ) );
+			$this->assertFalse( $this->main->maybe_prevent_listing_canonical_redirect( get_permalink( $course ) ), $type );
+		}
+
+		$plain = $this->factory->post->create_and_get(
+			array(
+				'post_type'    => 'course',
+				'post_content' => 'No listing here.',
+			)
+		);
+
+		$this->go_to( add_query_arg( 'paged', 2, get_permalink( $plain ) ) );
+		$this->assertSame( get_permalink( $plain ), $this->main->maybe_prevent_listing_canonical_redirect( get_permalink( $plain ) ) );
+
+		// The first page is never touched.
+		$this->go_to( get_permalink( $course ) );
+		$this->assertSame( get_permalink( $course ), $this->main->maybe_prevent_listing_canonical_redirect( get_permalink( $course ) ) );
+
+	}
+
+	/**
 	 * Test maybe_redirect_certificates() when a redirect is not expected.
 	 *
 	 * @since 6.0.0

@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed pagination of the Courses block and shortcode when used on a single course, lesson, or membership page."
