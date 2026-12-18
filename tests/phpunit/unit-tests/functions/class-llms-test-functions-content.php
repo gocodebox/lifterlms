@@ -501,4 +501,65 @@ class LLMS_Test_Functions_Content extends LLMS_UnitTestCase {
 
 	}
 
+	/**
+	 * Shortcodes in the content of LifterLMS post types run once and their output is not parsed again, as on a page.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_llms_get_post_content_runs_shortcodes_once() {
+
+		$runs = array();
+		add_shortcode(
+			'llms_test_marker',
+			function ( $atts ) use ( &$runs ) {
+				$runs[] = $atts['from'];
+				return 'MARKER-RAN-' . $atts['from'];
+			}
+		);
+		// Prints text it received, like a form re-filling a posted value.
+		add_shortcode(
+			'llms_test_echo',
+			function () {
+				return '[llms_test_marker from="echo"]';
+			}
+		);
+
+		llms_post_content_init();
+
+		$content = '<p>[llms_test_marker from="content"]</p><p>[llms_test_echo]</p><p>[[llms_test_marker from="escaped"]]</p>';
+
+		global $post;
+		foreach ( array( 'page', 'course', 'llms_membership' ) as $post_type ) {
+
+			$runs = array();
+			$post = $this->factory->post->create_and_get(
+				array(
+					'post_type'    => $post_type,
+					'post_content' => $content,
+				)
+			);
+
+			$res = $this->get_post_content( $post );
+
+			$this->assertSame( array( 'content' ), $runs, $post_type );
+			$this->assertStringContainsString( 'MARKER-RAN-content', $res, $post_type );
+			$this->assertStringContainsString( '[llms_test_marker from="echo"]', $res, $post_type );
+			$this->assertStringContainsString( '[llms_test_marker from="escaped"]', $res, $post_type );
+
+		}
+
+		// Called directly, outside of `the_content`, shortcodes still run.
+		$runs = array();
+		$res  = llms_get_post_content( $content );
+
+		remove_shortcode( 'llms_test_marker' );
+		remove_shortcode( 'llms_test_echo' );
+
+		$this->assertStringContainsString( 'MARKER-RAN-content', $res );
+		$this->assertContains( 'content', $runs );
+
+	}
+
 }

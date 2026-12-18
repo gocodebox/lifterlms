@@ -65,8 +65,18 @@ if ( ! function_exists( 'llms_get_post_content' ) ) {
 			load_template( llms_get_template_part_contents( 'content', $template_after ), false );
 			$after = ob_get_clean();
 
-			$content = do_shortcode( $before . $content . $after );
+			$content = $before . $content . $after;
 
+			/*
+			 * When this runs on `the_content` before core's do_shortcode() callback, core runs shortcodes afterwards.
+			 * Running them here too would parse the output of shortcodes in the content again, so text a shortcode
+			 * prints (such as a re-filled form field or a user's name) would run as a shortcode.
+			 */
+			global $wp_filter;
+			$core_priority = has_filter( 'the_content', 'do_shortcode' );
+			if ( 'the_content' !== current_filter() || false === $core_priority || $core_priority <= $wp_filter['the_content']->current_priority() ) {
+				$content = do_shortcode( $content );
+			}
 		}
 
 		/**
