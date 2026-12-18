@@ -1,6 +1,31 @@
 LifterLMS Changelog
 ===================
 
+v11.1.6 - 2026-12-18
+--------------------
+
+##### Security Fixes
+
++ Additional checks on user information shortcode output.
++ Additional checks on notice output. Thanks [@alepacheco](https://github.com/alepacheco)!
++ Additional checks on user management.
++ Additional checks on course, membership, lesson, and quiz content output.
++ Additional checks on quiz answer output.
+
+
+v11.1.5 - 2026-12-14
+--------------------
+
+##### Bug Fixes
+
++ Fixed a PHP warning on the LifterLMS settings screen when the URL names a settings tab that doesn't exist.
+
+##### Security Fixes
+
++ Additional checks on email delivery provider AJAX requests.
++ Improved escaping of LifterLMS block output.
+
+
 v11.1.4 - 2026-12-10
 --------------------
 

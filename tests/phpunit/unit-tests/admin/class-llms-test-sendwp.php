@@ -105,6 +105,35 @@ class LLMS_Test_SendWP extends LLMS_Unit_Test_Case {
 	}
 
 	/**
+	 * Test do_remote_install_verify() returns the authorization errors from do_remote_install().
+	 *
+	 * @since 11.1.5
+	 *
+	 * @return void
+	 * @throws ReflectionException
+	 */
+	public function test_do_remote_install_verify_unauthorized() {
+
+		// Invalid nonce.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->mockPostRequest( array(
+			'_llms_sendwp_nonce' => 'junk',
+		) );
+		$res = LLMS_Unit_Test_Util::call_method( $this->sendwp, 'do_remote_install_verify' );
+		$this->assertEquals( 'llms_sendwp_install_nonce_failure', $res['code'] );
+		$this->assertEquals( 401, $res['status'] );
+
+		// Valid nonce, missing capability.
+		$this->mockPostRequest( array(
+			'_llms_sendwp_nonce' => wp_create_nonce( 'llms-sendwp-install' ),
+		) );
+		$res = LLMS_Unit_Test_Util::call_method( $this->sendwp, 'do_remote_install_verify' );
+		$this->assertEquals( 'llms_sendwp_install_unauthorized', $res['code'] );
+		$this->assertEquals( 403, $res['status'] );
+
+	}
+
+	/**
 	 * Test do_remote_install() error for no user.
 	 *
 	 * @since 3.36.1
