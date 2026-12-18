@@ -1,0 +1,3 @@
+significance: minor
+type: added
+entry: "Added an Instructors field to the bulk edit screen for courses and memberships, to add, remove, or set an instructor on many posts at once."
