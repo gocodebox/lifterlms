@@ -150,6 +150,50 @@ class LLMS_Elementor_Migrate {
 	}
 
 	/**
+	 * Retrieve the Elementor data template for lessons.
+	 *
+	 * @since [version]
+	 *
+	 * @return array
+	 */
+	public function get_lesson_elementor_data_template() {
+		$content = array();
+
+		$content[] = array(
+			'id'       => uniqid(),
+			'elType'   => 'container',
+			'settings' => array(),
+			'elements' => array(
+				array(
+					'id'         => uniqid(),
+					'elType'     => 'widget',
+					'settings'   => array(),
+					'elements'   => array(),
+					'widgetType' => 'llms_lesson_progression_widget',
+				),
+			),
+			'isInner'  => false,
+		);
+		$content[] = array(
+			'id'       => uniqid(),
+			'elType'   => 'container',
+			'settings' => array(),
+			'elements' => array(
+				array(
+					'id'         => uniqid(),
+					'elType'     => 'widget',
+					'settings'   => array(),
+					'elements'   => array(),
+					'widgetType' => 'llms_lesson_navigation_widget',
+				),
+			),
+			'isInner'  => false,
+		);
+
+		return $content;
+	}
+
+	/**
 	 * Migrate posts created prior to the elementor updates to have default LifterLMS widgets.
 	 *
 	 * @since 7.7.0
@@ -174,7 +218,7 @@ class LLMS_Elementor_Migrate {
 
 		$post = get_post( $post_id );
 
-		if ( ! $post || ! isset( $_REQUEST['action'] ) || 'elementor' !== $_REQUEST['action'] || ! $this->should_migrate_post( $post_id ) || 'course' !== get_post_type( $post_id ) ) {
+		if ( ! $post || ! isset( $_REQUEST['action'] ) || 'elementor' !== $_REQUEST['action'] || ! $this->should_migrate_post( $post_id ) || ! in_array( get_post_type( $post_id ), array( 'course', 'lesson' ), true ) ) {
 			return;
 		}
 
@@ -194,7 +238,17 @@ class LLMS_Elementor_Migrate {
 			return;
 		}
 
-		$decoded_content = array_merge( $decoded_content, $this->get_elementor_data_template() );
+		$post_type = get_post_type( $post_id );
+
+		if ( 'course' === $post_type ) {
+			$template = $this->get_elementor_data_template();
+		} elseif ( 'lesson' === $post_type ) {
+			$template = $this->get_lesson_elementor_data_template();
+		} else {
+			return;
+		}
+
+		$decoded_content = array_merge( $decoded_content, $template );
 
 		$this->update_elementor_data( $post_id, $decoded_content );
 		$this->update_migration_status( $post_id );
@@ -226,6 +280,9 @@ class LLMS_Elementor_Migrate {
 		remove_action( 'lifterlms_single_course_after_summary', 'lifterlms_template_single_syllabus', 90 );
 		remove_action( 'lifterlms_single_course_after_summary', 'lifterlms_template_course_author', 40 );
 		remove_action( 'lifterlms_single_course_after_summary', 'lifterlms_template_pricing_table', 60 );
+
+		remove_action( 'lifterlms_single_lesson_after_summary', 'lifterlms_template_complete_lesson_link', 10 );
+		remove_action( 'lifterlms_single_lesson_after_summary', 'lifterlms_template_lesson_navigation', 20 );
 	}
 
 	/**
