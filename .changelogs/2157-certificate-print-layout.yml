@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed certificates printing on two pages in Safari and Firefox."

@@ -152,6 +152,16 @@ body {
 		background: #fff none;
 	}
 
+	// Pin the certificate to the top of the page so hidden page content above it
+	// can't push it onto a second page. See: https://github.com/gocodebox/lifterlms/issues/2157.
+	.llms-certificate-wrapper {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		break-inside: avoid;
+	}
+
 	.llms-certificate-container.cert-template-v2 {
 		margin: 0 auto !important;
 		print-color-adjust: exact !important;
