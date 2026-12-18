@@ -10,6 +10,9 @@
     "category": {
       "type": "string"
     },
+    "columns": {
+      "type": "integer"
+    },
     "hidden": {
       "type": "boolean",
       "default": true

@@ -1,0 +1,5 @@
+significance: minor
+type: added
+entry: "Added a `columns` option to the Courses and Memberships shortcodes and blocks."
+links:
+  - "#2846"

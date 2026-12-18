@@ -208,6 +208,47 @@ class LLMS_Shortcodes {
 	}
 
 	/**
+	 * Temporarily filter the number of loop columns while rendering a callback.
+	 *
+	 * Empty or invalid values leave the existing filter and default behavior unchanged.
+	 *
+	 * @since [version]
+	 *
+	 * @param mixed    $columns  Requested number of columns.
+	 * @param callable $callback Callback used to render the loop.
+	 * @return mixed Return value of the callback.
+	 */
+	public static function render_with_loop_columns( $columns, $callback ) {
+
+		$columns = filter_var(
+			$columns,
+			FILTER_VALIDATE_INT,
+			array(
+				'options' => array(
+					'min_range' => 1,
+					'max_range' => 6,
+				),
+			)
+		);
+
+		if ( ! $columns ) {
+			return call_user_func( $callback );
+		}
+
+		$filter = static function () use ( $columns ) {
+			return $columns;
+		};
+
+		add_filter( 'lifterlms_loop_columns', $filter, PHP_INT_MAX );
+
+		try {
+			return call_user_func( $callback );
+		} finally {
+			remove_filter( 'lifterlms_loop_columns', $filter, PHP_INT_MAX );
+		}
+	}
+
+	/**
 	 * Create a button for an Access Plan
 	 *
 	 * @since 3.2.5
@@ -352,58 +393,64 @@ class LLMS_Shortcodes {
 
 		$query = new WP_Query( $args );
 
-		ob_start();
+		return self::render_with_loop_columns(
+			isset( $atts['columns'] ) ? $atts['columns'] : '',
+			static function () use ( $query, $args ) {
 
-		if ( $query->have_posts() ) :
+				ob_start();
 
-			/**
-			 * lifterlms_before_loop hook
-			 *
-			 * @hooked lifterlms_loop_start - 10
-			 */
-			do_action( 'lifterlms_before_loop' );
+				if ( $query->have_posts() ) :
 
-			while ( $query->have_posts() ) :
-				$query->the_post();
+					/**
+					 * lifterlms_before_loop hook
+					 *
+					 * @hooked lifterlms_loop_start - 10
+					 */
+					do_action( 'lifterlms_before_loop' );
 
-				llms_get_template_part( 'loop/content', get_post_type() );
+					while ( $query->have_posts() ) :
+						$query->the_post();
 
-			endwhile;
+						llms_get_template_part( 'loop/content', get_post_type() );
 
-			/**
-			 * lifterlms_before_loop hook
-			 *
-			 * @hooked lifterlms_loop_end - 10
-			 */
-			do_action( 'lifterlms_after_loop' );
+					endwhile;
 
-			echo '<nav class="llms-pagination">';
-			$pagination = paginate_links(
-				array(
-					'base'      => str_replace( 999999, '%#%', esc_url( get_pagenum_link( 999999 ) ) ),
-					'format'    => '?page=%#%',
-					'total'     => $query->max_num_pages,
-					'current'   => max( 1, $args['paged'] ),
-					'prev_next' => true,
-					'prev_text' => '«' . __( 'Previous', 'lifterlms' ),
-					'next_text' => __( 'Next', 'lifterlms' ) . '»',
-					'type'      => 'list',
-				)
-			);
-			if ( ! empty( $pagination ) ) {
-				echo wp_kses_post( $pagination );
+					/**
+					 * lifterlms_before_loop hook
+					 *
+					 * @hooked lifterlms_loop_end - 10
+					 */
+					do_action( 'lifterlms_after_loop' );
+
+					echo '<nav class="llms-pagination">';
+					$pagination = paginate_links(
+						array(
+							'base'      => str_replace( 999999, '%#%', esc_url( get_pagenum_link( 999999 ) ) ),
+							'format'    => '?page=%#%',
+							'total'     => $query->max_num_pages,
+							'current'   => max( 1, $args['paged'] ),
+							'prev_next' => true,
+							'prev_text' => '«' . __( 'Previous', 'lifterlms' ),
+							'next_text' => __( 'Next', 'lifterlms' ) . '»',
+							'type'      => 'list',
+						)
+					);
+					if ( ! empty( $pagination ) ) {
+						echo wp_kses_post( $pagination );
+					}
+					echo '</nav>';
+
+				else :
+
+					llms_get_template( 'loop/none-found.php' );
+
+				endif;
+
+				wp_reset_postdata();
+
+				return ob_get_clean();
 			}
-			echo '</nav>';
-
-		else :
-
-			llms_get_template( 'loop/none-found.php' );
-
-		endif;
-
-		wp_reset_postdata();
-
-		return ob_get_clean();
+		);
 	}
 
 	/**

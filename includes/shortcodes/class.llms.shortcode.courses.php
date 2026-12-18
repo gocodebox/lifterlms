@@ -42,6 +42,7 @@ class LLMS_Shortcode_Courses extends LLMS_Shortcode {
 	protected function get_default_attributes() {
 		return array(
 			'category'       => '',
+			'columns'        => '',
 			'hidden'         => 'yes',
 			'id'             => '', // Allow comma-separated list of course ids.
 			'mine'           => 'no',
@@ -207,7 +208,13 @@ class LLMS_Shortcode_Courses extends LLMS_Shortcode {
 
 		} else {
 
-			lifterlms_loop( $this->get_wp_query() );
+			LLMS_Shortcodes::render_with_loop_columns(
+				$this->get_attribute( 'columns' ),
+				function () {
+					lifterlms_loop( $this->get_wp_query() );
+				}
+			);
+
 		}
 
 		return ob_get_clean();
