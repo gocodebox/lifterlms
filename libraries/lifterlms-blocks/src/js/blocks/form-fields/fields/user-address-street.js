@@ -13,6 +13,7 @@ import {
 	default as getDefaultSettings,
 	getSettingsFromBase,
 	getDefaultPostTypes,
+	addressFieldLock,
 } from '../settings';
 import icon from '../../../icons/address-card';
 
@@ -68,5 +69,8 @@ export const settings = getSettingsFromBase( getDefaultSettings( 'group' ), {
 			],
 		],
 	},
-	parent: [ 'llms/form-field-user-name' ],
+	attributes: {
+		lock: addressFieldLock,
+	},
+	parent: [ 'llms/form-field-user-address' ],
 } );

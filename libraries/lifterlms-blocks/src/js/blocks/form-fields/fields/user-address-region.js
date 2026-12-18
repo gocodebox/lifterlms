@@ -47,16 +47,18 @@ export const composed = true;
  * @type {Object}
  */
 export const settings = getSettingsFromBase( getDefaultSettings( 'group' ), {
-	title: __( 'User Street Address', 'lifterlms' ),
-	description: __( "Collect a user's street address.", 'lifterlms' ),
+	title: __( 'User State and Postal Code', 'lifterlms' ),
+	description: __( "Collect a user's state and postal code.", 'lifterlms' ),
 	icon: {
 		src: icon,
 	},
 	supports: {
 		multiple: false,
 	},
-	parent: [ 'llms/form-field-user-name' ],
+	parent: [ 'llms/form-field-user-address' ],
 	llmsInnerBlocks: {
+		lock: false,
+		removeWhenEmpty: true,
 		allowed: [
 			'llms/form-field-user-address-state',
 			'llms/form-field-user-address-postal-code',

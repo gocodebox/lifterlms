@@ -10,7 +10,7 @@ import { __ } from '@wordpress/i18n';
 
 // Internal Deps.
 import { settings as baseSettings, postTypes } from './select';
-import { getSettingsFromBase } from '../settings';
+import { getSettingsFromBase, addressFieldLock } from '../settings';
 import icon from "../../../icons/earth-americas";
 
 /**
@@ -82,6 +82,7 @@ export const settings = getSettingsFromBase(
 			placeholder: {
 				__default: __( 'Select a Country', 'lifterlms' ),
 			},
+			lock: addressFieldLock,
 		},
 		parent: [ 'llms/form-field-user-address' ],
 	},

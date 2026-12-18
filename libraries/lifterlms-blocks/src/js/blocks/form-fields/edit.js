@@ -16,9 +16,9 @@ import {
 	InspectorControls,
 	store as blockEditorStore,
 } from '@wordpress/block-editor';
-import { dispatch, select } from '@wordpress/data';
+import { dispatch, select, useSelect } from '@wordpress/data';
 import { PanelBody, Slot, Fill } from '@wordpress/components';
-import { useEffect } from '@wordpress/element';
+import { useEffect, useRef } from '@wordpress/element';
 import { addFilter } from '@wordpress/hooks';
 
 // Internal Deps.
@@ -51,6 +51,34 @@ addFilter(
 			template:
 				'function' === typeof template ? template( {} ) : template,
 		};
+	}
+);
+
+/**
+ * Apply a field group's custom child insertion rules.
+ *
+ * A child block's registered parent takes precedence over the block list's
+ * allowedBlocks setting, so this filter is required to stop offering a group
+ * once its fields are already direct children.
+ *
+ * @since [version]
+ */
+addFilter(
+	'blockEditor.__unstableCanInsertBlockType',
+	'llms/form-fields/can-insert-block',
+	( canInsert, blockType, rootClientId, { getBlock } ) => {
+		if ( ! canInsert || ! rootClientId ) {
+			return canInsert;
+		}
+
+		const rootBlock = getBlock( rootClientId );
+		const canInsertBlock =
+			rootBlock &&
+			getBlockType( rootBlock.name )?.llmsInnerBlocks?.canInsertBlock;
+
+		return 'function' === typeof canInsertBlock
+			? canInsertBlock( blockType.name, rootBlock )
+			: canInsert;
 	}
 );
 
@@ -262,6 +290,40 @@ export function EditField( props ) {
 }
 
 /**
+ * Remove a field group once its last inner block is moved out.
+ *
+ * An empty group gets its template inserted again when the form is opened,
+ * which would add duplicate fields.
+ *
+ * @since [version]
+ *
+ * @param {string}  clientId Block client ID.
+ * @param {boolean} enabled  Whether the group should remove itself when empty.
+ * @return {void}
+ */
+function useRemoveWhenEmpty( clientId, enabled ) {
+	const count = useSelect(
+		( selectStore ) =>
+			selectStore( blockEditorStore ).getBlockCount( clientId ),
+		[ clientId ]
+	);
+	const hadBlocks = useRef( false );
+
+	useEffect( () => {
+		if ( ! enabled ) {
+			return;
+		}
+
+		// A new group is empty until its template is inserted, so only remove it after it had blocks.
+		if ( count ) {
+			hadBlocks.current = true;
+		} else if ( hadBlocks.current ) {
+			dispatch( blockEditorStore ).removeBlock( clientId, false );
+		}
+	}, [ count, clientId, enabled ] );
+}
+
+/**
  * Edit action for a field group.
  *
  * @since 2.0.0
@@ -275,7 +337,7 @@ export function EditGroup( props ) {
 		{ getBlock } = select( blockEditorStore ),
 		block = getBlock( clientId ),
 		blockType = getBlockType( name ),
-		{ allowed, lock } = blockType.llmsInnerBlocks,
+		{ allowed, lock, removeWhenEmpty } = blockType.llmsInnerBlocks,
 		primaryBlock =
 			block &&
 			block.innerBlocks.length &&
@@ -294,6 +356,8 @@ export function EditGroup( props ) {
 		hasLayout =
 			blockType.providesContext &&
 			blockType.providesContext[ 'llms/fieldGroup/fieldLayout' ];
+
+	useRemoveWhenEmpty( clientId, removeWhenEmpty );
 
 	let orientation = 'columns' === fieldLayout ? 'horizontal' : 'vertical';
 	if ( ! hasLayout ) {
