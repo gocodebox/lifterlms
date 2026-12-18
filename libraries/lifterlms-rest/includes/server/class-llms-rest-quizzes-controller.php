@@ -208,6 +208,10 @@ class LLMS_REST_Quizzes_Controller extends LLMS_REST_Posts_Controller {
 			}
 		}
 
+		if ( ! empty( $schema['properties']['nav_button_order'] ) && isset( $request['nav_button_order'] ) ) {
+			$prepared_item['nav_button_order'] = sanitize_text_field( $request['nav_button_order'] );
+		}
+
 		// Don't persist companion values when their limit toggle is explicitly off.
 		if ( isset( $request['limit_attempts'] ) && ! $request['limit_attempts'] ) {
 			unset( $prepared_item['allowed_attempts'] );
@@ -345,6 +349,7 @@ class LLMS_REST_Quizzes_Controller extends LLMS_REST_Posts_Controller {
 		$data['random_questions']    = llms_parse_bool( $quiz->get( 'random_questions' ) );
 		$data['can_be_resumed']      = llms_parse_bool( $quiz->get( 'can_be_resumed' ) );
 		$data['disable_retake']      = llms_parse_bool( $quiz->get( 'disable_retake' ) );
+		$data['nav_button_order']    = $quiz->get_nav_button_order();
 
 		return $data;
 	}
@@ -431,6 +436,16 @@ class LLMS_REST_Quizzes_Controller extends LLMS_REST_Posts_Controller {
 				'type'        => 'boolean',
 				'default'     => false,
 				'context'     => array( 'view', 'edit' ),
+			),
+			'nav_button_order'    => array(
+				'description' => __( 'Order of the Previous and Next buttons while taking the quiz.', 'lifterlms' ),
+				'type'        => 'string',
+				'enum'        => array( 'next_prev', 'prev_next' ),
+				'default'     => 'next_prev',
+				'context'     => array( 'view', 'edit' ),
+				'arg_options' => array(
+					'sanitize_callback' => 'sanitize_text_field',
+				),
 			),
 		);
 

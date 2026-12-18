@@ -305,6 +305,72 @@ class LLMS_REST_Test_Quizzes_Controller extends LLMS_REST_Unit_Test_Case_Server 
 	}
 
 	/**
+	 * Test creating and updating a quiz with a navigation button order.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_create_update_item_nav_button_order() {
+
+		wp_set_current_user( $this->user_allowed );
+
+		$response = $this->perform_mock_request(
+			'POST',
+			$this->route,
+			array(
+				'title'            => 'Navigation Order Quiz',
+				'nav_button_order' => 'prev_next',
+			)
+		);
+
+		$this->assertResponseStatusEquals( 201, $response );
+
+		$data = $response->get_data();
+		$this->assertEquals( 'prev_next', $data['nav_button_order'] );
+
+		$quiz = llms_get_post( $data['id'] );
+		$this->assertEquals( 'prev_next', $quiz->get( 'nav_button_order' ) );
+
+		// Default when omitted.
+		$response = $this->perform_mock_request(
+			'POST',
+			$this->route,
+			array(
+				'title' => 'Default Navigation Order Quiz',
+			)
+		);
+
+		$this->assertResponseStatusEquals( 201, $response );
+		$this->assertEquals( 'next_prev', $response->get_data()['nav_button_order'] );
+
+		// Update the order.
+		$response = $this->perform_mock_request(
+			'POST',
+			$this->route . '/' . $data['id'],
+			array(
+				'nav_button_order' => 'next_prev',
+			)
+		);
+
+		$this->assertResponseStatusEquals( 200, $response );
+		$this->assertEquals( 'next_prev', $response->get_data()['nav_button_order'] );
+
+		// Invalid values are rejected.
+		$response = $this->perform_mock_request(
+			'POST',
+			$this->route,
+			array(
+				'title'            => 'Invalid Navigation Order Quiz',
+				'nav_button_order' => 'invalid',
+			)
+		);
+
+		$this->assertResponseStatusEquals( 400, $response );
+
+	}
+
+	/**
 	 * Search totals for a post type stay at zero for another instructor's post.
 	 *
 	 * @since 10.3.1

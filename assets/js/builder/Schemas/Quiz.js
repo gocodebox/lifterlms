@@ -93,6 +93,23 @@ define( [], function() {
 						tip: LLMS.l10n.translate( 'Prevent quiz retake after student passed the quiz.' ),
 						type: 'switch',
 			},
+					{
+						attribute: 'nav_button_order',
+						id: 'nav-button-order',
+						label: LLMS.l10n.translate( 'Navigation Button Order' ),
+						tip: LLMS.l10n.translate( 'Choose the order of the Previous and Next buttons while taking the quiz.' ),
+						type: 'select',
+						options: [
+							{
+								key: 'next_prev',
+								val: LLMS.l10n.translate( 'Next, Previous' ),
+							},
+							{
+								key: 'prev_next',
+								val: LLMS.l10n.translate( 'Previous, Next' ),
+							},
+						],
+			},
 				], [
 					{
 						id: 'question-bank',

@@ -100,3 +100,11 @@ properties:
     description: When enabled, students cannot retake the quiz after completing it.
     type: boolean
     default: false
+  nav_button_order:
+    description: Order of the Previous and Next buttons while taking the quiz.
+    type: string
+    enum:
+      - next_prev
+      - prev_next
+    default: next_prev
+    example: prev_next

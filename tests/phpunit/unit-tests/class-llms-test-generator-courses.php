@@ -553,9 +553,10 @@ HTML;
 		$quiz_actions     = did_action( 'llms_generator_new_quiz' );
 		$question_actions = did_action( 'llms_generator_new_question' );
 
-		$raw              = $this->get_raw()['sections'][0]['lessons'][0]['quiz'];
-		$lesson_id        = $this->factory->post->create( array( 'post_type' => 'lesson' ) );
-		$raw['lesson_id'] = $lesson_id;
+		$raw                     = $this->get_raw()['sections'][0]['lessons'][0]['quiz'];
+		$lesson_id               = $this->factory->post->create( array( 'post_type' => 'lesson' ) );
+		$raw['lesson_id']        = $lesson_id;
+		$raw['nav_button_order'] = 'prev_next';
 
 		$id   = LLMS_Unit_Test_Util::call_method( $this->main, 'create_quiz', array( $raw ) );
 		$quiz = llms_get_post( $id );

@@ -435,6 +435,44 @@ class LLMS_Test_LLMS_Quiz extends LLMS_PostModelUnitTestCase {
 	}
 
 	/**
+	 * Test get_nav_button_order().
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_get_nav_button_order() {
+
+		$this->create( 'test title' );
+
+		// Defaults to next then previous.
+		$this->assertEquals( 'next_prev', $this->obj->get( 'nav_button_order' ) );
+		$this->assertEquals( 'next_prev', $this->obj->get_nav_button_order() );
+
+		// Stored option.
+		$this->obj->set( 'nav_button_order', 'prev_next' );
+		$this->assertEquals( 'prev_next', $this->obj->get_nav_button_order() );
+
+		// Invalid stored values fall back to the default.
+		$this->obj->set( 'nav_button_order', 'invalid' );
+		$this->assertEquals( 'next_prev', $this->obj->get_nav_button_order() );
+
+		// Filter the order.
+		$filter = function() {
+			return 'prev_next';
+		};
+		add_filter( 'llms_quiz_nav_button_order', $filter );
+		$this->assertEquals( 'prev_next', $this->obj->get_nav_button_order() );
+		remove_filter( 'llms_quiz_nav_button_order', $filter );
+
+		// Invalid filtered values fall back to the default.
+		add_filter( 'llms_quiz_nav_button_order', '__return_empty_string' );
+		$this->assertEquals( 'next_prev', $this->obj->get_nav_button_order() );
+		remove_filter( 'llms_quiz_nav_button_order', '__return_empty_string' );
+
+	}
+
+	/**
 	 * Test the questions()->update_question() method.
 	 *
 	 * @since 3.16.0
