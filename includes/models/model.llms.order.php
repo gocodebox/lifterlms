@@ -187,6 +187,15 @@ class LLMS_Order extends LLMS_Post_Model {
 	);
 
 	/**
+	 * Date properties stored as local date strings which are paired with a GMT timestamp meta.
+	 *
+	 * @since [version]
+	 *
+	 * @var string[]
+	 */
+	protected $gmt_date_keys = array( 'date_next_payment', 'date_trial_end' );
+
+	/**
 	 * Add an admin-only note to the order visible on the admin panel
 	 * notes are recorded using the wp comments API & DB
 	 *
@@ -279,9 +288,9 @@ class LLMS_Order extends LLMS_Post_Model {
 			return apply_filters( 'llms_order_calculate_next_payment_date', '', $format, $this );
 		}
 
-		$start_time        = $this->get_date( 'date', 'U' );
+		$start_time        = $this->get_creation_timestamp();
 		$next_payment_time = $this->get_date( 'date_next_payment', 'U' );
-		$last_txn_time     = $this->get_last_transaction_date( 'llms-txn-succeeded', 'recurring', 'U' );
+		$last_txn_time     = $this->get_last_recurring_transaction_timestamp();
 
 		// If were on a trial and the trial hasn't ended yet next payment date is the date the trial ends.
 		if ( $this->has_trial() && ! $this->has_trial_ended() ) {
@@ -335,7 +344,7 @@ class LLMS_Order extends LLMS_Post_Model {
 			 * will never cause a 2nd renewal payment to be processed on the same day.
 			 */
 			$i = 1;
-			while ( $next_payment_time < ( llms_current_time( 'timestamp', true ) + 2 * HOUR_IN_SECONDS ) && $i < 3000 ) {
+			while ( $this->convert_local_to_gmt_timestamp( $next_payment_time ) < ( llms_current_time( 'timestamp', true ) + 2 * HOUR_IN_SECONDS ) && $i < 3000 ) {
 				$next_payment_time = strtotime( '+' . $frequency . ' ' . $period, $next_payment_time );
 				++$i;
 			}
@@ -363,7 +372,7 @@ class LLMS_Order extends LLMS_Post_Model {
 	 */
 	private function calculate_trial_end_date( $format = 'Y-m-d H:i:s' ) {
 
-		$start = $this->get_date( 'date', 'U' ); // Start with the date the order was initially created.
+		$start = $this->get_creation_timestamp(); // Start with the date the order was initially created.
 
 		$length = $this->get( 'trial_length' );
 		$period = $this->get( 'trial_period' );
@@ -686,6 +695,292 @@ class LLMS_Order extends LLMS_Post_Model {
 	}
 
 	/**
+	 * Convert a GMT timestamp to a local timestamp in the site's current timezone.
+	 *
+	 * The returned timestamp matches the format used by `llms_current_time( 'timestamp' )`
+	 * and the `U` format returned by `LLMS_Post_Model::get_date()`.
+	 *
+	 * @since [version]
+	 *
+	 * @param integer $timestamp GMT timestamp.
+	 * @return integer Local timestamp.
+	 */
+	protected function convert_gmt_to_local_timestamp( $timestamp ) {
+		$timestamp = (int) $timestamp;
+		return $timestamp + (int) wp_date( 'Z', $timestamp );
+	}
+
+	/**
+	 * Convert a local timestamp to a GMT timestamp.
+	 *
+	 * @since [version]
+	 *
+	 * @param integer $local_timestamp Local timestamp as returned by `llms_current_time( 'timestamp' )`.
+	 * @return integer GMT timestamp.
+	 */
+	protected function convert_local_to_gmt_timestamp( $local_timestamp ) {
+		return (int) get_gmt_from_date( gmdate( 'Y-m-d H:i:s', (int) $local_timestamp ), 'U' );
+	}
+
+	/**
+	 * Retrieve a GMT timestamp for a payment schedule date saved before the GMT companion meta existed.
+	 *
+	 * Uses the queued recurring payment action as the anchor for the next payment date.
+	 * The trial end date uses the next payment date's GMT timestamp while both point to the same local date,
+	 * otherwise the timezone offset the next payment date was saved with is used to estimate it.
+	 *
+	 * @since [version]
+	 *
+	 * @param string $key   Date property key. Either `date_next_payment` or `date_trial_end`.
+	 * @param string $local Stored local date string.
+	 * @return integer|false GMT timestamp or `false` when no anchor is available.
+	 */
+	protected function get_anchored_date_gmt_timestamp( $key, $local ) {
+
+		if ( 'date_next_payment' === $key ) {
+
+			$scheduled  = $this->get_scheduled_payment_timestamp();
+			$local_time = strtotime( $local );
+			if ( false === $scheduled || false === $local_time ) {
+				return false;
+			}
+
+			// The difference between the local date string and the queued timestamp must be a plausible timezone offset.
+			$offset = $local_time - $scheduled;
+			if ( $offset < -12 * HOUR_IN_SECONDS || $offset > 14 * HOUR_IN_SECONDS ) {
+				return false;
+			}
+
+			return $scheduled;
+		}
+
+		$next_local = get_post_meta( $this->id, $this->meta_prefix . 'date_next_payment', true );
+		if ( ! $next_local ) {
+			return false;
+		}
+
+		$next_gmt = $this->get_date_gmt_timestamp( 'date_next_payment' );
+		if ( false === $next_gmt ) {
+			return false;
+		}
+
+		// The trial end date is the next payment date while the trial is running.
+		if ( $next_local === $local ) {
+			return $next_gmt;
+		}
+
+		$next_time  = strtotime( $next_local );
+		$local_time = strtotime( $local );
+		if ( false === $next_time || false === $local_time ) {
+			return false;
+		}
+
+		// Estimate the timezone offset the next payment date was saved with.
+		$offset = $next_time - $next_gmt;
+		if ( $offset < -12 * HOUR_IN_SECONDS || $offset > 14 * HOUR_IN_SECONDS ) {
+			return false;
+		}
+
+		return (int) ( $local_time - $offset );
+	}
+
+	/**
+	 * Retrieve the local timestamp of the order's creation date.
+	 *
+	 * Uses the post's GMT date so the timestamp is the real creation instant converted to the
+	 * site's current timezone, even when the site timezone changed after the order was created.
+	 *
+	 * @since [version]
+	 *
+	 * @return integer Local timestamp.
+	 */
+	protected function get_creation_timestamp() {
+
+		$timestamp = $this->get_local_timestamp_from_gmt_date( get_post_field( 'post_date_gmt', $this->get( 'id' ) ) );
+
+		return false === $timestamp ? (int) $this->get_date( 'date', 'U' ) : $timestamp;
+	}
+
+	/**
+	 * Retrieve the GMT timestamp of a payment schedule date property.
+	 *
+	 * Payment schedule dates are stored as local date strings. A companion GMT timestamp is stored
+	 * so the date keeps pointing to the same point in time when the site timezone changes.
+	 *
+	 * The GMT timestamp is computed and stored when it's missing (orders saved before the companion
+	 * meta existed) or when the local date string was changed outside of the model.
+	 *
+	 * @since [version]
+	 *
+	 * @param string $key Date property key. Either `date_next_payment` or `date_trial_end`.
+	 * @return integer|false GMT timestamp or `false` when the date property is empty or invalid.
+	 */
+	protected function get_date_gmt_timestamp( $key ) {
+
+		$meta_key = $this->meta_prefix . $key . '_gmt';
+		$local    = get_post_meta( $this->id, $this->meta_prefix . $key, true );
+
+		if ( ! $local ) {
+			delete_post_meta( $this->id, $meta_key );
+			return false;
+		}
+
+		$stored = get_post_meta( $this->id, $meta_key, true );
+		if ( is_array( $stored ) && isset( $stored['gmt'], $stored['local'] ) && $stored['local'] === $local ) {
+			return (int) $stored['gmt'];
+		}
+
+		// No companion meta yet: orders saved before the companion meta existed.
+		if ( ! is_array( $stored ) || ! isset( $stored['gmt'], $stored['local'] ) ) {
+			$gmt = $this->get_anchored_date_gmt_timestamp( $key, $local );
+			if ( false !== $gmt ) {
+				update_post_meta(
+					$this->id,
+					$meta_key,
+					array(
+						'gmt'   => $gmt,
+						'local' => $local,
+					)
+				);
+				return $gmt;
+			}
+		}
+
+		return $this->update_date_gmt_timestamp( $key );
+	}
+
+	/**
+	 * Retrieve the local timestamp of the order's last successful recurring transaction.
+	 *
+	 * @since [version]
+	 *
+	 * @return integer|false Local timestamp or `false` when the order has no successful recurring transaction.
+	 */
+	protected function get_last_recurring_transaction_timestamp() {
+
+		$txn = $this->get_last_transaction( 'llms-txn-succeeded', 'recurring' );
+		if ( ! $txn ) {
+			return false;
+		}
+
+		$timestamp = $this->get_local_timestamp_from_gmt_date( $txn->get( 'date_gmt' ) );
+
+		return false === $timestamp ? (int) $txn->get_date( 'date', 'U' ) : $timestamp;
+	}
+
+	/**
+	 * Convert a GMT date string to a local timestamp in the site's current timezone.
+	 *
+	 * @since [version]
+	 *
+	 * @param string $gmt_date GMT date string in `Y-m-d H:i:s` format.
+	 * @return integer|false Local timestamp or `false` when the date is empty or invalid.
+	 */
+	protected function get_local_timestamp_from_gmt_date( $gmt_date ) {
+
+		if ( ! $gmt_date || 0 === strpos( $gmt_date, '0000-00-00' ) ) {
+			return false;
+		}
+
+		$timestamp = strtotime( $gmt_date . ' UTC' );
+		if ( false === $timestamp ) {
+			return false;
+		}
+
+		return $this->convert_gmt_to_local_timestamp( $timestamp );
+	}
+
+	/**
+	 * Retrieve the GMT timestamp of the order's queued recurring payment action.
+	 *
+	 * Returns the scheduled timestamp of the pending action, or of the action currently running.
+	 *
+	 * @since [version]
+	 *
+	 * @return integer|false GMT timestamp or `false` when no payment action is queued or running.
+	 */
+	protected function get_scheduled_payment_timestamp() {
+
+		$args      = $this->get_action_args();
+		$scheduled = as_next_scheduled_action( 'llms_charge_recurring_payment', $args );
+
+		if ( is_numeric( $scheduled ) && (int) $scheduled > 0 ) {
+			return (int) $scheduled;
+		}
+
+		if ( true !== $scheduled ) {
+			return false;
+		}
+
+		// The payment action is running: retrieve its scheduled date.
+		$actions = as_get_scheduled_actions(
+			array(
+				'hook'     => 'llms_charge_recurring_payment',
+				'args'     => $args,
+				'status'   => ActionScheduler_Store::STATUS_RUNNING,
+				'per_page' => 1,
+				'orderby'  => 'date',
+				'order'    => 'ASC',
+			)
+		);
+
+		if ( empty( $actions ) ) {
+			return false;
+		}
+
+		$action = reset( $actions );
+		$date   = $action->get_schedule()->get_date();
+
+		return $date ? (int) $date->format( 'U' ) : false;
+	}
+
+	/**
+	 * Update the GMT companion meta of a payment schedule date from its stored local date string.
+	 *
+	 * The companion meta is deleted when the local date string is empty or invalid.
+	 *
+	 * @since [version]
+	 *
+	 * @param string  $key   Date property key. Either `date_next_payment` or `date_trial_end`.
+	 * @param boolean $force Optional. Whether to recompute the GMT timestamp even when the stored companion matches
+	 *                       the local date string. Default is `false`.
+	 * @return integer|false GMT timestamp or `false` when the date property is empty or invalid.
+	 */
+	protected function update_date_gmt_timestamp( $key, $force = false ) {
+
+		$meta_key = $this->meta_prefix . $key . '_gmt';
+		$local    = get_post_meta( $this->id, $this->meta_prefix . $key, true );
+
+		if ( ! $local ) {
+			delete_post_meta( $this->id, $meta_key );
+			return false;
+		}
+
+		$stored = get_post_meta( $this->id, $meta_key, true );
+		if ( ! $force && is_array( $stored ) && isset( $stored['gmt'], $stored['local'] ) && $stored['local'] === $local ) {
+			return (int) $stored['gmt'];
+		}
+
+		if ( false === strtotime( $local ) ) {
+			delete_post_meta( $this->id, $meta_key );
+			return false;
+		}
+
+		$gmt = (int) get_gmt_from_date( $local, 'U' );
+
+		update_post_meta(
+			$this->id,
+			$meta_key,
+			array(
+				'gmt'   => $gmt,
+				'local' => $local,
+			)
+		);
+
+		return $gmt;
+	}
+
+	/**
 	 * Get the formatted coupon amount with a currency symbol or percentage
 	 *
 	 * @since 3.0.0
@@ -790,6 +1085,41 @@ class LLMS_Order extends LLMS_Post_Model {
 			),
 			$this
 		);
+	}
+
+	/**
+	 * Getter for date strings with optional date format conversion.
+	 *
+	 * Payment schedule dates are stored as local date strings paired with a GMT timestamp.
+	 * When the site timezone changes they are formatted from the GMT timestamp so they keep
+	 * pointing to the same point in time.
+	 *
+	 * @since [version]
+	 *
+	 * @param string $key    Property key.
+	 * @param string $format Any valid date format that can be passed to date().
+	 * @return string
+	 */
+	public function get_date( $key, $format = null ) {
+
+		if ( ! in_array( $key, $this->gmt_date_keys, true ) ) {
+			return parent::get_date( $key, $format );
+		}
+
+		$format = ( ! $format ) ? $this->get_date_format() : $format;
+		$raw    = $this->get( $key );
+		$date   = '';
+
+		// Only convert the date if we actually have something stored, otherwise we'll return the current date, which we probably aren't expecting.
+		if ( $raw ) {
+			// Use the GMT timestamp only when the value hasn't been altered by a get filter.
+			$gmt  = get_post_meta( $this->id, $this->meta_prefix . $key, true ) === $raw ? $this->get_date_gmt_timestamp( $key ) : false;
+			$time = false === $gmt ? strtotime( $raw ) : $this->convert_gmt_to_local_timestamp( $gmt );
+			$date = date_i18n( $format, $time );
+		}
+
+		// This filter is documented in includes/abstracts/abstract.llms.post.model.php.
+		return apply_filters( "llms_get_{$this->model_post_type}_{$key}_date", $date, $this );
 	}
 
 	/**
@@ -1937,6 +2267,56 @@ class LLMS_Order extends LLMS_Post_Model {
 	}
 
 	/**
+	 * Bulk setter.
+	 *
+	 * Keeps the GMT companion meta of the payment schedule dates in sync with their local date strings.
+	 *
+	 * @since [version]
+	 *
+	 * @param array   $model_array           Associative array of key/val pairs.
+	 * @param boolean $wp_error              Whether or not return a WP_Error.
+	 * @param boolean $allow_same_meta_value Whether or not updating a meta with the same value as stored in the db is allowed.
+	 * @return boolean|WP_Error True on success. If the param $wp_error is set to false this will be false on error or if there was nothing to update.
+	 *                          Otherwise, this will be a WP_Error object collecting all the errors encountered along the way.
+	 */
+	public function set_bulk( $model_array, $wp_error = false, $allow_same_meta_value = false ) {
+
+		$ret   = parent::set_bulk( $model_array, $wp_error, $allow_same_meta_value );
+		$error = is_wp_error( $ret ) ? $ret : null;
+
+		foreach ( $this->gmt_date_keys as $key ) {
+
+			if ( ! array_key_exists( $key, $model_array ) ) {
+				continue;
+			}
+
+			$gmt = $this->update_date_gmt_timestamp( $key );
+			if ( false === $gmt ) {
+				continue;
+			}
+
+			$stored = get_post_meta( $this->id, $this->meta_prefix . $key . '_gmt', true );
+			if ( is_array( $stored ) && isset( $stored['gmt'] ) && (int) $stored['gmt'] === $gmt ) {
+				continue;
+			}
+
+			if ( ! $wp_error ) {
+				return false;
+			}
+
+			if ( ! $error ) {
+				$error = new WP_Error();
+			}
+
+			/* translators: %s: Meta key. */
+			$error->add( 'invalid_meta', sprintf( __( 'Cannot insert/update the %s meta', 'lifterlms' ), $key . '_gmt' ) );
+
+		}
+
+		return $error ? $error : $ret;
+	}
+
+	/**
 	 * Date field setter for date fields that require things to be updated when their value changes
 	 *
 	 * This is mainly used to allow updating dates which are editable from the admin panel which
@@ -1957,7 +2337,14 @@ class LLMS_Order extends LLMS_Post_Model {
 			$date_val = strtotime( $date_val );
 		}
 
-		$this->set( 'date_' . $date_key, date( 'Y-m-d H:i:s', $date_val ) );
+		$property = 'date_' . $date_key;
+
+		$this->set( $property, date( 'Y-m-d H:i:s', $date_val ) );
+
+		// An explicit date update refreshes the GMT companion even when the local date string is unchanged.
+		if ( in_array( $property, $this->gmt_date_keys, true ) ) {
+			$this->update_date_gmt_timestamp( $property, true );
+		}
 
 		switch ( $date_key ) {
 
@@ -2226,6 +2613,14 @@ class LLMS_Order extends LLMS_Post_Model {
 		// Convert our date to Unix time and UTC before passing to the scheduler.
 		// No date parameter passed, or passed date parameter was not in gmt.
 		if ( ! $next_payment_date || ( $next_payment_date && ! $gmt ) ) {
+
+			// Use the stored GMT timestamp when the date matches the stored next payment date.
+			// This prevents ambiguous local times, like the end of daylight saving time, resolving to the wrong instant.
+			$gmt_timestamp = $this->get_date_gmt_timestamp( 'date_next_payment' );
+			if ( false !== $gmt_timestamp && date_i18n( 'Y-m-d H:i:s', $this->convert_gmt_to_local_timestamp( $gmt_timestamp ) ) === $date ) {
+				return (int) $gmt_timestamp;
+			}
+
 			$date = get_gmt_from_date( $date, 'U' );
 		} else {
 			// Get timestamp.
