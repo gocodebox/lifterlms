@@ -42,6 +42,8 @@ defined( 'ABSPATH' ) || exit;
  * @property string $require_assignment_passing_grade Whether of not students have to pass the assignment to advance to the next lesson [yes|no].
  * @property string $time_available                   Optional time to make lesson available on $date_available when $drip_method is "date".
  * @property string $video_embed                      URL to an oEmbed enable video URL.
+ * @property string $video_placement                  Where the featured video is output when the lesson content has no lesson video block or shortcode [course|top|bottom]. Empty or "course" uses the course setting.
+ * @property string $audio_placement                  Where the featured audio is output when the lesson content has no lesson audio block or shortcode [course|top|bottom]. Empty or "course" uses the course setting.
  * @property string $content_added_in_builder         Whether content was (at least initially) added within the page builder.
  * @property string $has_minimum_time                 Whether minimum time is enabled [yes|no].
  * @property int    $minimum_time                     Minimum time in seconds a student must spend on the lesson.
@@ -72,6 +74,10 @@ class LLMS_Lesson extends LLMS_Post_Model {
 		'points'                           => 'absint',
 
 		'content_added_in_builder'         => 'yesno',
+
+		// Featured media placement.
+		'audio_placement'                  => 'text',
+		'video_placement'                  => 'text',
 
 		// Quizzes.
 		'quiz'                             => 'absint',
@@ -123,6 +129,21 @@ class LLMS_Lesson extends LLMS_Post_Model {
 
 		$this->construct_audio_video_embed();
 		parent::__construct( $model, $args );
+	}
+
+	/**
+	 * Retrieve where the lesson's featured video or audio is output on the lesson page.
+	 *
+	 * A lesson video (or audio) block or shortcode in the lesson content always wins. Otherwise the
+	 * lesson's placement setting is used, falling back to the parent course's setting, then to "top".
+	 *
+	 * @since [version]
+	 *
+	 * @param string $type Media type, either "video" or "audio".
+	 * @return string Either "top" (before the content), "bottom" (after the content), or "inline" (where the block or shortcode is).
+	 */
+	public function get_media_placement( $type = 'video' ) {
+		return LLMS_Lesson_Media::get_placement( $this, $type );
 	}
 
 	/**

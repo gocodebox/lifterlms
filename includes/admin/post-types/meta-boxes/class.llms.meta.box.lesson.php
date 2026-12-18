@@ -77,6 +77,51 @@ class LLMS_Meta_Box_Lesson extends LLMS_Admin_Metabox {
 			unset( $methods['start'] );
 		}
 
+		$media_placement_labels = array(
+			'top'    => __( 'Top of lesson', 'lifterlms' ),
+			'bottom' => __( 'Bottom of lesson', 'lifterlms' ),
+		);
+		$media_placements       = array();
+		foreach ( array( 'video', 'audio' ) as $type ) {
+			$course_placement          = $course && 'bottom' === $course->get( "lesson_{$type}_placement" ) ? 'bottom' : 'top';
+			$media_placements[ $type ] = array_merge(
+				array(
+					// Translators: %s = The course's placement, e.g. "Top of lesson".
+					'course' => sprintf( __( 'Course setting (%s)', 'lifterlms' ), $media_placement_labels[ $course_placement ] ),
+				),
+				$media_placement_labels
+			);
+		}
+
+		// The placement setting is only relevant when the lesson has the matching embed URL.
+		$media_fields = array();
+		if ( $lesson->get( 'video_embed' ) ) {
+			$media_fields[ $this->prefix . 'video_embed' ] = array(
+				'allow_null' => false,
+				'class'      => 'input-full',
+				'desc'       => __( 'Where the video displays on the lesson. Defaults to the course setting. To place it anywhere else, add the Lesson Video block or [lifterlms_lesson_video] shortcode to the lesson content; it overrides this setting.', 'lifterlms' ),
+				'desc_class' => 'd-all',
+				'id'         => $this->prefix . 'video_placement',
+				'label'      => __( 'Video Placement', 'lifterlms' ),
+				'selected'   => $lesson->get( 'video_placement' ) ? $lesson->get( 'video_placement' ) : 'course',
+				'type'       => 'select',
+				'value'      => $media_placements['video'],
+			);
+		}
+		if ( $lesson->get( 'audio_embed' ) ) {
+			$media_fields[ $this->prefix . 'audio_embed' ] = array(
+				'allow_null' => false,
+				'class'      => 'input-full',
+				'desc'       => __( 'Where the audio displays on the lesson. Defaults to the course setting. To place it anywhere else, add the Lesson Audio block or [lifterlms_lesson_audio] shortcode to the lesson content; it overrides this setting.', 'lifterlms' ),
+				'desc_class' => 'd-all',
+				'id'         => $this->prefix . 'audio_placement',
+				'label'      => __( 'Audio Placement', 'lifterlms' ),
+				'selected'   => $lesson->get( 'audio_placement' ) ? $lesson->get( 'audio_placement' ) : 'course',
+				'type'       => 'select',
+				'value'      => $media_placements['audio'],
+			);
+		}
+
 		$fields = array(
 			array(
 				'title'  => __( 'General', 'lifterlms' ),
@@ -216,6 +261,14 @@ class LLMS_Meta_Box_Lesson extends LLMS_Admin_Metabox {
 				),
 			),
 		);
+
+		// Place each placement select right after its matching embed URL field.
+		for ( $index = count( $fields[0]['fields'] ) - 1; $index >= 0; $index-- ) {
+			$id = isset( $fields[0]['fields'][ $index ]['id'] ) ? $fields[0]['fields'][ $index ]['id'] : '';
+			if ( isset( $media_fields[ $id ] ) ) {
+				array_splice( $fields[0]['fields'], $index + 1, 0, array( $media_fields[ $id ] ) );
+			}
+		}
 
 		if ( ! $course || 'yes' !== $course->get( 'lesson_drip' ) || ! $course->get( 'drip_method' ) ) {
 			$fields['drip']['fields'][] = array(

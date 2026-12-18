@@ -66,6 +66,52 @@ class LLMS_Test_Meta_Box_Lesson extends LLMS_PostTypeMetaboxTestCase {
 	}
 
 	/**
+	 * Test placement fields are shown right after their embed URL field.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_get_fields_media_placement() {
+
+		$course = llms_get_post( $this->generate_mock_courses( 1, 1, 1, 0, 0 )[0] );
+		$lesson = llms_get_post( $course->get_lessons( 'ids' )[0] );
+		$this->metabox->post = $lesson->get( 'post' );
+
+		$get_ids = function () {
+			$ids = array();
+			foreach ( $this->metabox->get_fields() as $group ) {
+				if ( 'General' === $group['title'] ) {
+					foreach ( $group['fields'] as $field ) {
+						if ( isset( $field['id'] ) ) {
+							$ids[] = $field['id'];
+						}
+					}
+				}
+			}
+			return $ids;
+		};
+
+		// No embed URL, no placement setting.
+		$ids = $get_ids();
+		$this->assertNotContains( '_llms_video_placement', $ids );
+		$this->assertNotContains( '_llms_audio_placement', $ids );
+
+		// Video only: placement appears right after the video URL.
+		$lesson->set( 'video_embed', 'https://example.tld/video' );
+		$ids = $get_ids();
+		$this->assertSame( array_search( '_llms_video_embed', $ids, true ) + 1, array_search( '_llms_video_placement', $ids, true ) );
+		$this->assertNotContains( '_llms_audio_placement', $ids );
+
+		// Both: each placement appears right after its own URL.
+		$lesson->set( 'audio_embed', 'https://example.tld/audio' );
+		$ids = $get_ids();
+		$this->assertSame( array_search( '_llms_video_embed', $ids, true ) + 1, array_search( '_llms_video_placement', $ids, true ) );
+		$this->assertSame( array_search( '_llms_audio_embed', $ids, true ) + 1, array_search( '_llms_audio_placement', $ids, true ) );
+
+	}
+
+	/**
 	 * Test the drip date and time inputs show stored values in every stored format and save them in the builder's formats.
 	 *
 	 * @since 11.1.0

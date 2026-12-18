@@ -142,6 +142,13 @@ class LLMS_REST_Lessons_Controller extends LLMS_REST_Posts_Controller {
 			$prepared_item['video_embed'] = $request['video_embed'];
 		}
 
+		// Featured media placement.
+		foreach ( array( 'audio_placement', 'video_placement' ) as $media_placement ) {
+			if ( ! empty( $schema['properties'][ $media_placement ] ) && isset( $request[ $media_placement ] ) ) {
+				$prepared_item[ $media_placement ] = $request[ $media_placement ];
+			}
+		}
+
 		// Parent (section) id.
 		if ( ! empty( $schema['properties']['parent_id'] ) && isset( $request['parent_id'] ) ) {
 
@@ -555,6 +562,26 @@ class LLMS_REST_Lessons_Controller extends LLMS_REST_Posts_Controller {
 					'sanitize_callback' => 'esc_url_raw',
 				),
 			),
+			'audio_placement' => array(
+				'description' => __( 'Where the featured audio is displayed. The `course` value uses the parent course setting. A lesson audio block or shortcode in the content always takes precedence.', 'lifterlms' ),
+				'type'        => 'string',
+				'default'     => 'course',
+				'enum'        => array( 'course', 'top', 'bottom' ),
+				'context'     => array( 'view', 'edit' ),
+				'arg_options' => array(
+					'sanitize_callback' => 'sanitize_text_field',
+				),
+			),
+			'video_placement' => array(
+				'description' => __( 'Where the featured video is displayed. The `course` value uses the parent course setting. A lesson video block or shortcode in the content always takes precedence.', 'lifterlms' ),
+				'type'        => 'string',
+				'default'     => 'course',
+				'enum'        => array( 'course', 'top', 'bottom' ),
+				'context'     => array( 'view', 'edit' ),
+				'arg_options' => array(
+					'sanitize_callback' => 'sanitize_text_field',
+				),
+			),
 			'drip_date'    => array(
 				'description' => __(
 					'The date and time when the lesson becomes available. Applicable only when drip_method is date. Format: Y-m-d H:i:s.',
@@ -715,6 +742,12 @@ class LLMS_REST_Lessons_Controller extends LLMS_REST_Posts_Controller {
 
 		// Video Embed.
 		$data['video_embed'] = $lesson->get( 'video_embed' );
+
+		// Featured media placement.
+		foreach ( array( 'audio', 'video' ) as $media_type ) {
+			$media_placement             = $lesson->get( "{$media_type}_placement" );
+			$data[ "{$media_type}_placement" ] = in_array( $media_placement, array( 'top', 'bottom' ), true ) ? $media_placement : 'course';
+		}
 
 		// Parent section.
 		$data['parent_id'] = $lesson->get_parent_section();
