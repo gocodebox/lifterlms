@@ -4,7 +4,7 @@
  * @package LifterLMS/Scripts
  *
  * @since 3.0.0
- * @version 11.0.0
+ * @version [version]
  */
 
 $.extend( LLMS.PasswordStrength, {
@@ -36,6 +36,17 @@ $.extend( LLMS.PasswordStrength, {
 	 * @type {Object}
 	 */
 	$form: null,
+
+	/**
+	 * Selector for the form inputs whose values are used when checking the password for reuse.
+	 *
+	 * Revealed password fields are temporarily `type="text"` so they're excluded by class.
+	 *
+	 * @since [version]
+	 *
+	 * @type {String}
+	 */
+	user_input_selector: 'input[type="text"]:not(.llms-password-visible), input[type="email"], input[type="tel"], input[type="number"]',
 
 	/**
 	 * Init
@@ -92,7 +103,7 @@ $.extend( LLMS.PasswordStrength, {
 
 		// recheck the password strength when the values of other form fields
 		// change as their values are used when checking the password for reuse
-		self.$form.on( 'input change', 'input[type="text"], input[type="email"], input[type="tel"], input[type="number"]', function() {
+		self.$form.on( 'input change', self.user_input_selector, function() {
 			self.check_strength();
 		} );
 
@@ -198,7 +209,7 @@ $.extend( LLMS.PasswordStrength, {
 		var blocklist = wp.passwordStrength.userInputDisallowedList().concat( this.get_setting( 'blocklist', [] ) );
 
 		// Add values from all text fields in the form.
-		this.$form.find( 'input[type="text"], input[type="email"], input[type="tel"], input[type="number"]' ).each( function() {
+		this.$form.find( this.user_input_selector ).each( function() {
 			var val = $( this ).val();
 			if ( val ) {
 				blocklist.push( val );
@@ -215,13 +226,13 @@ $.extend( LLMS.PasswordStrength, {
 	 *
 	 * @since 11.0.0
 	 *
-	 * @return {String[]} Lowercased values of all text, email, tel, and number inputs in the form.
+	 * @return {String[]} Lowercased values of all text, email, tel, and number inputs in the form, excluding revealed password fields.
 	 */
 	get_form_field_values: function() {
 
 		var values = [];
 
-		this.$form.find( 'input[type="text"], input[type="email"], input[type="tel"], input[type="number"]' ).each( function() {
+		this.$form.find( this.user_input_selector ).each( function() {
 			var val = $( this ).val();
 			if ( val ) {
 				values.push( val.toLowerCase() );

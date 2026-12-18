@@ -45,7 +45,7 @@ class LLMS_Form_Field {
 	 *     @type string          $selected          Alias of `$default`.
 	 *     @type string          $type              Field type. Accepts any HTML5 input type (text, email, tel, etc...), radio, checkbox, select, textarea, button, reset, submit, and html.
 	 *     @type string          $value             Value of the field.
-	 *     @type string          $visibility_toggle Determines if the field should show a button to toggle field masking (for password fields).
+	 *     @type bool            $visibility_toggle Determines if the field should show a button to toggle field masking (for password fields). Defaults to `true` for password fields.
 	 *     @type string[]|string $wrapper_classes   Additional CSS classes to add to the field's wrapper element. Accepts a string or an array of strings.
 	 * }
 	 */
@@ -84,6 +84,11 @@ class LLMS_Form_Field {
 	 * @return void
 	 */
 	public function __construct( $settings = array(), $data_source = null ) {
+
+		// Password fields display a visibility toggle by default unless the setting is explicitly passed.
+		if ( ! array_key_exists( 'visibility_toggle', $settings ) && isset( $settings['type'] ) && 'password' === $settings['type'] ) {
+			$settings['visibility_toggle'] = true;
+		}
 
 		/**
 		 * Filters the settings of a LifterLMS Form Field
@@ -273,7 +278,22 @@ class LLMS_Form_Field {
 	 */
 	protected function get_visibility_toggle_html() {
 
-		return $this->settings['visibility_toggle'] ? '<div class="llms-visibility-toggle"><button type="button" class="llms-button-plain hide-if-no-js" data-toggle="1"><i class="fa fa-eye"></i> <span class="llms-visibility-toggle-state">' . esc_html__( 'Show Password', 'lifterlms' ) . '</span></button></div>' : '';
+		/**
+		 * Filters whether the visibility toggle button is displayed for a form field.
+		 *
+		 * @since [version]
+		 *
+		 * @param bool            $show     Whether to display the visibility toggle button. Default is the value of the field's `visibility_toggle` setting.
+		 * @param array           $settings Array of field settings.
+		 * @param LLMS_Form_Field $field    Form field object.
+		 */
+		$show = apply_filters( 'llms_form_field_visibility_toggle', ! empty( $this->settings['visibility_toggle'] ), $this->settings, $this );
+
+		if ( ! $show ) {
+			return '';
+		}
+
+		return '<div class="llms-visibility-toggle"><button type="button" class="llms-button-plain hide-if-no-js" data-toggle="1"><i class="fa fa-eye"></i> <span class="llms-visibility-toggle-state">' . esc_html__( 'Show Password', 'lifterlms' ) . '</span></button></div>';
 	}
 
 	/**

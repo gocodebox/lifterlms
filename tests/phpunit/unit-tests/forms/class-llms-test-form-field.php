@@ -1298,4 +1298,158 @@ class LLMS_Test_Form_Field extends LLMS_Unit_Test_Case {
 
 	}
 
+
+	/**
+	 * Test that password fields display a visibility toggle by default.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_visibility_toggle_enabled_by_default_for_password_fields() {
+
+		$field    = new LLMS_Form_Field(
+			array(
+				'id'   => 'password',
+				'type' => 'password',
+			)
+		);
+		$settings = $field->get_settings();
+
+		$this->assertTrue( $settings['visibility_toggle'] );
+		$this->assertStringContainsString( '<div class="llms-visibility-toggle">', $field->get_html() );
+
+	}
+
+	/**
+	 * Test that the visibility toggle can be disabled on a password field.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_visibility_toggle_disabled_for_password_field_when_setting_is_false() {
+
+		$field    = new LLMS_Form_Field(
+			array(
+				'id'                => 'password',
+				'type'              => 'password',
+				'visibility_toggle' => false,
+			)
+		);
+		$settings = $field->get_settings();
+
+		$this->assertFalse( $settings['visibility_toggle'] );
+		$this->assertStringNotContainsString( 'llms-visibility-toggle', $field->get_html() );
+
+	}
+
+	/**
+	 * Test that the visibility toggle is not enabled by default on non-password fields.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_visibility_toggle_not_enabled_for_non_password_fields() {
+
+		foreach ( array( 'text', 'email', 'tel', 'number', 'textarea', 'select' ) as $type ) {
+
+			$field    = new LLMS_Form_Field( array( 'type' => $type ) );
+			$settings = $field->get_settings();
+
+			$this->assertFalse( $settings['visibility_toggle'], $type );
+			$this->assertStringNotContainsString( 'llms-visibility-toggle', $field->get_html(), $type );
+
+		}
+
+	}
+
+	/**
+	 * Test that the visibility toggle can still be explicitly enabled on a non-password field.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_visibility_toggle_enabled_for_non_password_field_when_setting_is_true() {
+
+		$field    = new LLMS_Form_Field(
+			array(
+				'type'              => 'text',
+				'visibility_toggle' => true,
+			)
+		);
+		$settings = $field->get_settings();
+
+		$this->assertTrue( $settings['visibility_toggle'] );
+		$this->assertStringContainsString( 'llms-visibility-toggle', $field->get_html() );
+
+	}
+
+	/**
+	 * Test that the visibility toggle can be enabled or disabled with the `llms_form_field_visibility_toggle` filter.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_visibility_toggle_filter() {
+
+		$password = new LLMS_Form_Field( array( 'type' => 'password' ) );
+
+		add_filter( 'llms_form_field_visibility_toggle', '__return_false' );
+		$this->assertStringNotContainsString( 'llms-visibility-toggle', $password->get_html() );
+		remove_filter( 'llms_form_field_visibility_toggle', '__return_false' );
+
+		$text = new LLMS_Form_Field( array( 'type' => 'text' ) );
+
+		add_filter( 'llms_form_field_visibility_toggle', '__return_true' );
+		$this->assertStringContainsString( 'llms-visibility-toggle', $text->get_html() );
+		remove_filter( 'llms_form_field_visibility_toggle', '__return_true' );
+
+		$field = new LLMS_Form_Field(
+			array(
+				'id'   => 'mock_password',
+				'type' => 'password',
+			)
+		);
+
+		add_filter(
+			'llms_form_field_visibility_toggle',
+			function( $show, $settings, $field_obj ) {
+				$this->assertTrue( $show );
+				$this->assertSame( 'mock_password', $settings['id'] );
+				$this->assertInstanceOf( 'LLMS_Form_Field', $field_obj );
+				return $show;
+			},
+			10,
+			3
+		);
+
+		$field->get_html();
+		remove_all_filters( 'llms_form_field_visibility_toggle' );
+
+	}
+
+	/**
+	 * Test that hidden fields never display a visibility toggle.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_visibility_toggle_not_rendered_for_hidden_field() {
+
+		$field = new LLMS_Form_Field(
+			array(
+				'type'              => 'hidden',
+				'visibility_toggle' => true,
+			)
+		);
+
+		$this->assertStringNotContainsString( 'llms-visibility-toggle', $field->get_html() );
+
+	}
+
 }

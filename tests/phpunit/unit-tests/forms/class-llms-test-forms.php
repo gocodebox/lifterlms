@@ -865,6 +865,30 @@ class LLMS_Test_Forms extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test that password fields rendered in core forms display the visibility toggle.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_get_form_html_password_visibility_toggle() {
+
+		$expected = array(
+			'checkout'     => 2,
+			'registration' => 2,
+			'account'      => 3,
+		);
+
+		foreach ( $this->get_form_locs() as $loc ) {
+			$this->forms->create( $loc, true );
+			$html = $this->forms->get_form_html( $loc );
+
+			$this->assertSame( $expected[ $loc ], substr_count( $html, '<div class="llms-visibility-toggle">' ), $loc );
+		}
+
+	}
+
+	/**
 	 * Can't retrieve a post for an invalid location.
 	 *
 	 * @since 5.0.0

@@ -4,6 +4,7 @@
  * @package LifterLMS/Scripts
  *
  * @since TBD
+ * @version [version]
  */
 
 LLMS.PasswordVisibility = {
@@ -33,44 +34,66 @@ LLMS.PasswordVisibility = {
 		var self = this;
 
 		// Remove any previous click events and bind the new click event
-		this.$toggleButtons.off('click').on('click', function(event) {
-			self.toggleVisibility( $(this) );
-		});
+		this.$toggleButtons.off( 'click' ).on( 'click', function( event ) {
+			event.preventDefault();
+			self.toggleVisibility( $( this ) );
+		} );
 	},
 
 	/**
-	 * Toggle visibility of password fields
+	 * Toggle visibility of the password fields in the same form section
+	 *
+	 * All password fields in the section are toggled together and every toggle
+	 * button in the section is kept in sync.
 	 *
 	 * @since TBD
+	 * @since [version] Only revert fields revealed by the toggle and sync all toggle buttons in the section.
+	 *
 	 * @param {Object} $button The jQuery object of the clicked button
 	 * @return void
 	 */
 	toggleVisibility: function( $button ) {
-		var isVisible = parseInt( $button.attr('data-toggle'), 10 );
-		var $form = $button.closest( '.llms-form-fields' );
-		var $passwordFields = $form.find( 'input.llms-field-input' );
-		var $icon = $button.find( 'i' );
-		var $stateText = $button.find( '.llms-visibility-toggle-state' );
+		var $section = $button.closest( '.llms-form-fields' ),
+			$visible,
+			$masked,
+			reveal,
+			stateText;
 
-		// Toggle the visibility state
-		if ( isVisible === 1 ) {
-			// Show password
-			$passwordFields.filter('[type="password"]').attr('type', 'text');
-			$button.attr('data-toggle', 0);
-			$icon.removeClass('fa-eye').addClass('fa-eye-slash');
-			$stateText.text(LLMS.l10n.translate('Hide Password'));
-		} else {
-			// Hide password
-			$passwordFields.filter('[type="text"]').attr('type', 'password');
-			$button.attr('data-toggle', 1);
-			$icon.removeClass('fa-eye-slash').addClass('fa-eye');
-			$stateText.text(LLMS.l10n.translate('Show Password'));
+		// Some forms, like the password reset form, don't use a `.llms-form-fields` wrapper.
+		if ( ! $section.length ) {
+			$section = $button.closest( 'form' );
 		}
+
+		$visible = $section.find( 'input.llms-field-input.llms-password-visible' );
+		$masked  = $section.find( 'input.llms-field-input[type="password"]' );
+
+		if ( ! $visible.length && ! $masked.length ) {
+			return;
+		}
+
+		reveal = ! $visible.length;
+
+		if ( reveal ) {
+			// Show password.
+			$masked.attr( 'type', 'text' ).addClass( 'llms-password-visible' );
+		} else {
+			// Hide password.
+			$visible.attr( 'type', 'password' ).removeClass( 'llms-password-visible' );
+		}
+
+		stateText = reveal ? LLMS.l10n.translate( 'Hide Password' ) : LLMS.l10n.translate( 'Show Password' );
+
+		$section.find( '.llms-visibility-toggle button' ).each( function() {
+			var $toggle = $( this );
+			$toggle.attr( 'data-toggle', reveal ? 0 : 1 );
+			$toggle.find( 'i' ).removeClass( 'fa-eye fa-eye-slash' ).addClass( reveal ? 'fa-eye-slash' : 'fa-eye' );
+			$toggle.find( '.llms-visibility-toggle-state' ).text( stateText );
+		} );
 	}
 
 };
 
 // Initialize the Password Visibility module on document ready
-jQuery(document).ready(function($) {
+jQuery( document ).ready( function( $ ) {
 	LLMS.PasswordVisibility.init();
-});
+} );
