@@ -9,7 +9,8 @@
  * @package LifterLMS/Templates
  *
  * @since 11.0.0
- * @version 11.0.0
+ * @since [version] Added the "Update Payment Method" link.
+ * @version [version]
  *
  * @var array $subscriptions Result array from {@see LLMS_Student::get_subscriptions()}.
  */
@@ -52,6 +53,9 @@ defined( 'ABSPATH' ) || exit;
 					</td>
 					<td>
 						<a class="llms-button-primary small" href="<?php echo esc_url( $order->get_view_link() ); ?>"><?php esc_html_e( 'Manage', 'lifterlms' ); ?></a>
+						<?php if ( $order->can_switch_source() ) : ?>
+							<a class="llms-button-secondary small" href="<?php echo esc_url( $order->get_view_link() . '#llms_update_payment_method' ); ?>"><?php esc_html_e( 'Update Payment Method', 'lifterlms' ); ?></a>
+						<?php endif; ?>
 					</td>
 				</tr>
 			<?php endforeach; ?>

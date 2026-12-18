@@ -6,7 +6,7 @@
  * @since 3.7.0
  * @since 3.10.0 Bind events on the orders screen.
  * @since 5.0.0 Removed redundant password toggle logic for edit account screen.
- * @version 5.0.0
+ * @version [version]
  */
 LLMS.StudentDashboard = {
 
@@ -68,6 +68,17 @@ LLMS.StudentDashboard = {
 			$( 'input[name="llms_payment_gateway"]:checked' ).trigger( 'change' );
 			$( this ).closest( 'form' ).find( '.llms-switch-payment-source-main' ).slideToggle( '200' );
 		} );
+
+		// Open the form when arriving from a direct "Update Payment Method" link.
+		// Waits for window load so the gateway change handlers are already bound.
+		if ( '#llms_update_payment_method' === window.location.hash ) {
+			$( window ).on( 'load', function() {
+				// Skip when already open, a second click would close it.
+				if ( ! $( '.llms-switch-payment-source-main' ).is( ':visible' ) ) {
+					$( '#llms_update_payment_method' ).trigger( 'click' );
+				}
+			} );
+		}
 
 	},
 
