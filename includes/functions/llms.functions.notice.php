@@ -85,7 +85,12 @@ function llms_get_notices() {
 
 	add_action( 'shutdown', 'llms_clear_notices', 1 ); // Prior to shutdown functions executed by session manager.
 
-	return ob_get_clean();
+	/*
+	 * Notices can quote visitor input (e.g. a coupon code) and are often printed in content that is parsed for
+	 * shortcodes again, so encode brackets. Hex references are used because do_shortcode() turns `&#91;` and `&#93;`
+	 * back into brackets once it has run.
+	 */
+	return str_replace( array( '[', ']' ), array( '&#x5B;', '&#x5D;' ), ob_get_clean() );
 }
 
 
