@@ -161,4 +161,89 @@ class LLMS_Test_Shortcodes_Blocks extends LLMS_UnitTestCase {
 		$this->assertSame( '', $main->render_course_continue( array() ) );
 
 	}
+
+	/**
+	 * Test that the Courses block uses its columns attribute.
+	 *
+	 * @return void
+	 */
+	public function test_courses_block_columns() {
+
+		$this->factory->course->create( array( 'sections' => 0 ) );
+
+		$default = llms_get_loop_columns();
+		$html    = do_blocks( '<!-- wp:llms/courses {"columns":4} /-->' );
+
+		$this->assertStringContainsString( 'cols-4', $html );
+		$this->assertSame( $default, llms_get_loop_columns() );
+
+	}
+
+	/**
+	 * Test that the Memberships block uses its columns attribute.
+	 *
+	 * @return void
+	 */
+	public function test_memberships_block_columns() {
+
+		$this->factory->post->create(
+			array(
+				'post_type'  => 'llms_membership',
+				'post_title' => 'Test Membership',
+			)
+		);
+
+		$default = llms_get_loop_columns();
+		$html    = do_blocks( '<!-- wp:llms/memberships {"columns":2} /-->' );
+
+		$this->assertStringContainsString( 'cols-2', $html );
+		$this->assertSame( $default, llms_get_loop_columns() );
+
+	}
+
+	/**
+	 * Test that invalid block column values fall back to the existing filter and default.
+	 *
+	 * @return void
+	 */
+	public function test_block_invalid_columns_fallback() {
+
+		$this->factory->course->create( array( 'sections' => 0 ) );
+
+		$default = llms_get_loop_columns();
+		$html    = do_blocks( '<!-- wp:llms/courses {"columns":7} /-->' );
+
+		$this->assertStringContainsString( 'cols-' . $default, $html );
+
+	}
+
+	/**
+	 * Test that a block columns attribute overrides the global filter and restores it after rendering.
+	 *
+	 * @return void
+	 */
+	public function test_block_columns_overrides_and_restores_filter() {
+
+		$this->factory->course->create( array( 'sections' => 0 ) );
+
+		$filter = static function () {
+			return 2;
+		};
+
+		add_filter( 'lifterlms_loop_columns', $filter );
+
+		try {
+
+			$html = do_blocks( '<!-- wp:llms/courses {"columns":5} /-->' );
+			$this->assertStringContainsString( 'cols-5', $html );
+			$this->assertSame( 2, llms_get_loop_columns() );
+
+		} finally {
+
+			remove_filter( 'lifterlms_loop_columns', $filter );
+
+		}
+
+	}
+
 }

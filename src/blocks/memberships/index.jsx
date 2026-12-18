@@ -123,6 +123,16 @@ const Edit = ( props ) => {
 				</PanelRow>
 				<PanelRow>
 					<NumberControl
+						label={ __( 'Columns', 'lifterlms' ) }
+						value={ attributes.columns ?? '' }
+						min={ 1 }
+						max={ 6 }
+						onChange={ ( value ) => setAttributes( { columns: value ? parseInt( value, 10 ) : undefined } ) }
+						help={ __( 'Number of columns to display, from 1 to 6. Leave empty to use the default.', 'lifterlms' ) }
+					/>
+				</PanelRow>
+				<PanelRow>
+					<NumberControl
 						label={ __( 'Per Page', 'lifterlms' ) }
 						value={ attributes.posts_per_page }
 						min={ -1 }
