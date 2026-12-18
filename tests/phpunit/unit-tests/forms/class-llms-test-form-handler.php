@@ -217,6 +217,24 @@ class LLMS_Test_Form_Handler extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test submission is rejected when the password is the same as another field value.
+	 *
+	 * @return void
+	 */
+	public function test_submit_password_reuse_error() {
+
+		$args = $this->get_data_for_form_submit( array(
+			'password'         => 'Lebowski',
+			'password_confirm' => 'Lebowski',
+		) );
+
+		$ret = $this->handler->submit( $args, 'checkout' );
+		$this->assertIsWPError( $ret );
+		$this->assertWPErrorCodeEquals( 'llms-form-field-password-reuse', $ret );
+
+	}
+
+	/**
 	 * Test registration form submissions with an invalid voucher code.
 	 *
 	 * @since 5.0.0

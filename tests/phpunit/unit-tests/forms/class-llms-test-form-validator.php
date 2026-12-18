@@ -981,4 +981,121 @@ class LLMS_Test_Form_Validator extends LLMS_UnitTestCase {
 
 	}
 
+	/**
+	 * Get a list of fields for testing password reuse validation.
+	 *
+	 * @param string|false $min_strength Meter minimum strength, or `false` to leave the meter out.
+	 * @return array[]
+	 */
+	private function get_password_reuse_fields( $min_strength = 'weak' ) {
+
+		$fields = array(
+			array(
+				'id'   => 'first_name',
+				'name' => 'first_name',
+				'type' => 'text',
+			),
+			array(
+				'id'   => 'email_address',
+				'name' => 'email_address',
+				'type' => 'email',
+			),
+			array(
+				'id'   => 'password',
+				'name' => 'password',
+				'type' => 'password',
+			),
+			array(
+				'id'   => 'password_confirm',
+				'name' => 'password_confirm',
+				'type' => 'password',
+			),
+		);
+
+		if ( false !== $min_strength ) {
+			$fields[] = array(
+				'id'           => 'llms-password-strength-meter',
+				'type'         => 'html',
+				'min_strength' => $min_strength,
+			);
+		}
+
+		return $fields;
+
+	}
+
+	/**
+	 * Test validate_password_reuse() rejects a password equal to another field value.
+	 *
+	 * @return void
+	 */
+	public function test_validate_password_reuse_err() {
+
+		$posted = array(
+			'first_name'       => 'Jeffrey',
+			'email_address'    => 'jeff@lifterlms.com',
+			'password'         => ' jeffrey ',
+			'password_confirm' => ' jeffrey ',
+		);
+
+		$valid = $this->main->validate_password_reuse( $posted, $this->get_password_reuse_fields() );
+		$this->assertIsWPError( $valid );
+		$this->assertWPErrorCodeEquals( 'llms-form-field-password-reuse', $valid );
+
+		$posted['password'] = 'JEFF@lifterlms.com';
+		$this->assertIsWPError( $this->main->validate_password_reuse( $posted, $this->get_password_reuse_fields( 'strong' ) ) );
+
+		// Tags are stripped when the password is saved, so they are stripped before comparing too.
+		$posted['password'] = '<b>Jeffrey</b>';
+		$this->assertIsWPError( $this->main->validate_password_reuse( $posted, $this->get_password_reuse_fields() ) );
+
+		// Multibyte values are compared without case when mbstring is available.
+		if ( function_exists( 'mb_strtolower' ) ) {
+			$posted['first_name'] = 'Александр';
+			$posted['password']   = 'александр';
+			$this->assertIsWPError( $this->main->validate_password_reuse( $posted, $this->get_password_reuse_fields() ) );
+		}
+
+	}
+
+	/**
+	 * Test validate_password_reuse() accepts a password not equal to any other field value.
+	 *
+	 * @return void
+	 */
+	public function test_validate_password_reuse_valid() {
+
+		$posted = array(
+			'first_name'       => 'Jeffrey',
+			'email_address'    => 'jeff@lifterlms.com',
+			'password'         => 'Jeffrey#x9!Qz7Lm2',
+			'password_confirm' => 'Jeffrey#x9!Qz7Lm2',
+		);
+
+		$this->assertTrue( $this->main->validate_password_reuse( $posted, $this->get_password_reuse_fields() ) );
+
+		// The confirmation field is a password field and is never treated as reuse.
+		$this->assertTrue( $this->main->validate_password_reuse( array( 'password' => 'abc', 'password_confirm' => 'abc' ), $this->get_password_reuse_fields() ) );
+
+	}
+
+	/**
+	 * Test validate_password_reuse() is skipped when the meter is off or allows very weak passwords.
+	 *
+	 * @return void
+	 */
+	public function test_validate_password_reuse_skipped() {
+
+		$posted = array(
+			'first_name' => 'Jeffrey',
+			'password'   => 'Jeffrey',
+		);
+
+		$this->assertTrue( $this->main->validate_password_reuse( $posted, $this->get_password_reuse_fields( false ) ) );
+		$this->assertTrue( $this->main->validate_password_reuse( $posted, $this->get_password_reuse_fields( 'very-weak' ) ) );
+		$this->assertTrue( $this->main->validate_password_reuse( array( 'first_name' => 'Jeffrey' ), $this->get_password_reuse_fields() ) );
+		$this->assertTrue( $this->main->validate_password_reuse( array( 'first_name' => 'Jeffrey', 'password' => array( 'Jeffrey' ) ), $this->get_password_reuse_fields() ) );
+
+	}
+
 }
