@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "When protecting a file in the media library, the file URL now switches to the protected URL, the protection message updates to name the course or membership, and an error shows if the file could not be protected."

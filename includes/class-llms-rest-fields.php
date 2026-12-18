@@ -118,19 +118,7 @@ class LLMS_REST_Fields {
 					return get_post_meta( $object['id'], '_llms_media_protection_product_id', true );
 				},
 				'update_callback' => function ( $value, $object ) {
-					$settings = new LLMS_Admin_Media_Protection_Attachment_Settings();
-					$protector = new LLMS_Media_Protector();
-
-					if ( $protector->is_media_protected( $object->ID ) ) {
-						update_post_meta( $object->ID, '_llms_media_protection_product_id', absint( $value ) );
-
-						return;
-					}
-
-					if ( $settings->move_attachment_to_protected_dir( $object->ID ) ) {
-						update_post_meta( $object->ID, '_llms_media_protection_product_id', absint( $value ) );
-						$protector->invalidate_authorization_cache( $object->ID );
-					}
+					$this->update_media_protection_products( $object->ID, array( $value ) );
 				},
 				'schema'          => array(
 					'description' => __( 'The ID of the product that protects this media.', 'lifterlms' ),
@@ -139,6 +127,49 @@ class LLMS_REST_Fields {
 				),
 			)
 		);
+
+		register_rest_field(
+			'attachment',
+			'_llms_media_protection_product_ids',
+			array(
+				'get_callback'    => function ( $object ) {
+					return ( new LLMS_Media_Protector() )->get_protection_product_ids( $object['id'] );
+				},
+				'update_callback' => function ( $value, $object ) {
+					$this->update_media_protection_products( $object->ID, $value );
+				},
+				'schema'          => array(
+					'description' => __( 'The IDs of the products that protect this media.', 'lifterlms' ),
+					'type'        => 'array',
+					'items'       => array( 'type' => 'integer' ),
+					'context'     => array( 'view', 'edit' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Protect a media file for the given products.
+	 *
+	 * @since [version]
+	 *
+	 * @param int   $media_id    WP_Post ID of the attachment.
+	 * @param int[] $product_ids WP_Post IDs of the courses and memberships.
+	 * @return void
+	 */
+	private function update_media_protection_products( $media_id, $product_ids ) {
+		$protector   = new LLMS_Media_Protector();
+		$product_ids = array_filter( wp_parse_id_list( $product_ids ) );
+
+		if ( ! $protector->is_media_protected( $media_id ) ) {
+			// An empty list doesn't protect a file.
+			$settings = new LLMS_Admin_Media_Protection_Attachment_Settings();
+			if ( ! $product_ids || ! $settings->move_attachment_to_protected_dir( $media_id ) ) {
+				return;
+			}
+		}
+
+		$protector->set_protection_product_ids( $media_id, $product_ids );
 	}
 
 	/**

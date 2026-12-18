@@ -845,4 +845,31 @@ class LLMS_Test_Media_Protector extends LLMS_UnitTestCase {
 
 		$GLOBALS['wp_filesystem']->rmdir( $upload_path, true );
 	}
+
+	/**
+	 * Test that a student enrolled in any of the file's products can view it.
+	 *
+	 * @return void
+	 */
+	public function test_is_authorized_to_view_multiple_products() {
+
+		$first  = $this->factory->course->create( array( 'sections' => 0 ) );
+		$second = $this->factory->course->create( array( 'sections' => 0 ) );
+		$media  = $this->factory->post->create( array( 'post_type' => 'attachment' ) );
+
+		$protector = new LLMS_Media_Protector();
+		$protector->add_authorization_meta_to_media_post( $media );
+		$protector->set_protection_product_ids( $media, array( $first, $second ) );
+
+		$student  = $this->factory->student->create();
+		$outsider = $this->factory->student->create();
+		llms_enroll_student( $student, $second );
+
+		wp_set_current_user( $student );
+		$this->assertTrue( $protector->is_authorized_to_view( $student, $media ) );
+
+		wp_set_current_user( $outsider );
+		$this->assertFalse( $protector->is_authorized_to_view( $outsider, $media ) );
+	}
+
 }
