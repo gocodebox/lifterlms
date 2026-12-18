@@ -120,7 +120,18 @@ class LLMS_Quiz_Attempt_Question {
 			}
 		}
 
-		return wp_kses( $ret, $allowed_html );
+		$ret = wp_kses( $ret, $allowed_html );
+
+		/*
+		 * Answers to questions without choices are typed by the student, and quiz results are printed in content that
+		 * is parsed for shortcodes, so encode brackets. Hex references are used because do_shortcode() turns `&#91;`
+		 * and `&#93;` back into brackets once it has run.
+		 */
+		if ( ! $question || ! $question->supports( 'choices' ) ) {
+			$ret = str_replace( array( '[', ']' ), array( '&#x5B;', '&#x5D;' ), $ret );
+		}
+
+		return $ret;
 	}
 
 	/**

@@ -456,4 +456,110 @@ class LLMS_Test_Functions_Content extends LLMS_UnitTestCase {
 
 	}
 
+	/**
+	 * Shortcodes quoted in a notice are not run on a course page, while shortcodes in the course opens message are.
+	 *
+	 * @since 11.1.6
+	 *
+	 * @return void
+	 */
+	public function test_llms_get_post_content_does_not_run_shortcodes_in_notices() {
+
+		add_shortcode(
+			'llms_test_probe',
+			function ( $atts ) {
+				return 'PROBE-RAN-' . ( $atts['from'] ?? '' );
+			}
+		);
+
+		llms_post_content_init();
+
+		global $post;
+		$post = $this->factory->post->create_and_get(
+			array(
+				'post_type'    => 'course',
+				// A shortcode in the content makes both shortcode passes do work.
+				'post_content' => '<p>[llms_test_probe from="content"]</p>',
+			)
+		);
+
+		$course = llms_get_post( $post );
+		$course->set( 'time_period', 'yes' );
+		$course->set( 'start_date', gmdate( 'm/d/Y', strtotime( '+10 days' ) ) );
+		$course->set( 'course_opens_message', 'Opens soon [llms_test_probe from="opens"]' );
+
+		llms_add_notice( 'Coupon code "[llms_test_probe from="visitor"]" not found.', 'error' );
+
+		$res = $this->get_post_content( $post );
+
+		remove_shortcode( 'llms_test_probe' );
+
+		$this->assertStringContainsString( 'PROBE-RAN-content', $res );
+		$this->assertStringContainsString( 'Opens soon PROBE-RAN-opens', $res );
+		$this->assertStringNotContainsString( 'PROBE-RAN-visitor', $res );
+		$this->assertStringContainsString( '[llms_test_probe from=', html_entity_decode( $res ) );
+
+	}
+
+	/**
+	 * Shortcodes in the content of LifterLMS post types run once and their output is not parsed again, as on a page.
+	 *
+	 * @since 11.1.6
+	 *
+	 * @return void
+	 */
+	public function test_llms_get_post_content_runs_shortcodes_once() {
+
+		$runs = array();
+		add_shortcode(
+			'llms_test_marker',
+			function ( $atts ) use ( &$runs ) {
+				$runs[] = $atts['from'];
+				return 'MARKER-RAN-' . $atts['from'];
+			}
+		);
+		// Prints text it received, like a form re-filling a posted value.
+		add_shortcode(
+			'llms_test_echo',
+			function () {
+				return '[llms_test_marker from="echo"]';
+			}
+		);
+
+		llms_post_content_init();
+
+		$content = '<p>[llms_test_marker from="content"]</p><p>[llms_test_echo]</p><p>[[llms_test_marker from="escaped"]]</p>';
+
+		global $post;
+		foreach ( array( 'page', 'course', 'llms_membership' ) as $post_type ) {
+
+			$runs = array();
+			$post = $this->factory->post->create_and_get(
+				array(
+					'post_type'    => $post_type,
+					'post_content' => $content,
+				)
+			);
+
+			$res = $this->get_post_content( $post );
+
+			$this->assertSame( array( 'content' ), $runs, $post_type );
+			$this->assertStringContainsString( 'MARKER-RAN-content', $res, $post_type );
+			$this->assertStringContainsString( '[llms_test_marker from="echo"]', $res, $post_type );
+			$this->assertStringContainsString( '[llms_test_marker from="escaped"]', $res, $post_type );
+
+		}
+
+		// Called directly, outside of `the_content`, shortcodes still run.
+		$runs = array();
+		$res  = llms_get_post_content( $content );
+
+		remove_shortcode( 'llms_test_marker' );
+		remove_shortcode( 'llms_test_echo' );
+
+		$this->assertStringContainsString( 'MARKER-RAN-content', $res );
+		$this->assertContains( 'content', $runs );
+
+	}
+
 }

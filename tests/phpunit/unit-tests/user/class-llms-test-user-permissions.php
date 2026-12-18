@@ -280,6 +280,23 @@ class LLMS_Test_User_Permissions extends LLMS_UnitTestCase {
 		llms_get_instructor( $assistant )->add_parent( $instructor );
 		$this->assertTrue( LLMS_Unit_Test_Util::call_method( $this->obj, 'user_can_manage_user', array( $instructor, $assistant->ID ) ) );
 
+		// Instructors can't manage their own assistants who also hold an LMS role instructors can't manage.
+		foreach ( array( 'lms_manager', 'instructor' ) as $role ) {
+			$other = new WP_User( $this->factory->user->create( array( 'role' => 'instructors_assistant' ) ) );
+			$other->add_role( $role );
+			llms_get_instructor( $other )->add_parent( $instructor );
+			wp_set_current_user( $instructor );
+			$this->assertFalse( LLMS_Unit_Test_Util::call_method( $this->obj, 'user_can_manage_user', array( $instructor, $other->ID ) ), $role );
+			$this->assertFalse( current_user_can( 'edit_user', $other->ID ), $role );
+		}
+
+		// Users can't manage users granted capabilities they don't have, even without a role granting them.
+		$assistant->add_cap( 'manage_options' );
+		$this->assertFalse( LLMS_Unit_Test_Util::call_method( $this->obj, 'user_can_manage_user', array( $instructor, $assistant->ID ) ) );
+		$student = new WP_User( $student );
+		$student->add_cap( 'manage_options' );
+		$this->assertFalse( LLMS_Unit_Test_Util::call_method( $this->obj, 'user_can_manage_user', array( $lms_manager, $student->ID ) ) );
+
 	}
 
 	/**
