@@ -154,4 +154,60 @@ class LLMS_Test_Functions_Templates_Dashboard extends LLMS_UnitTestCase {
 
 	}
 
+	/**
+	 * Test lifterlms_student_dashboard() layout for a logged in user.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_lifterlms_student_dashboard_layout_logged_in() {
+
+		wp_set_current_user( $this->factory->user->create() );
+
+		$output = $this->get_output( 'lifterlms_student_dashboard' );
+
+		$this->assertStringContainsString( 'llms-sd-layout-columns', $output );
+
+	}
+
+	/**
+	 * Test lifterlms_student_dashboard() layout when showing the login and registration forms.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_lifterlms_student_dashboard_layout_logged_out() {
+
+		wp_set_current_user( null );
+
+		$output = $this->get_output( 'lifterlms_student_dashboard' );
+
+		$this->assertStringContainsString( 'llms-sd-layout-stacked', $output );
+		$this->assertStringNotContainsString( 'llms-sd-layout-columns', $output );
+
+	}
+
+	/**
+	 * Test lifterlms_student_dashboard() layout for a logged in user viewing the page as a visitor.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_lifterlms_student_dashboard_layout_view_as_visitor() {
+
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+
+		// This is how `LLMS_View_Manager` hides the dashboard for the visitor view.
+		add_filter( 'llms_display_student_dashboard', '__return_false' );
+
+		$output = $this->get_output( 'lifterlms_student_dashboard' );
+
+		$this->assertStringContainsString( 'llms-sd-layout-stacked', $output );
+		$this->assertStringNotContainsString( 'llms-sd-layout-columns', $output );
+
+	}
+
 }

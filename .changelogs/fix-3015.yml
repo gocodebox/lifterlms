@@ -1,0 +1,3 @@
+significance: patch
+type: fixed
+entry: "Fixed the login and registration forms overlapping when viewing the Register form."
