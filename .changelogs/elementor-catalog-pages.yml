@@ -1,0 +1,3 @@
+significance: patch
+type: changed
+entry: "The Course Catalog and Membership Catalog pages no longer offer \"Edit with Elementor\", which couldn't load on these pages. Their edit screens now explain how to change how the catalogs look."
