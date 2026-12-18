@@ -78,6 +78,7 @@ define( [
 				show_correct_answer: 'no',
 				can_be_resumed: 'no',
 				disable_retake: 'no',
+				nav_button_order: 'next_prev',
 
 				questions: [],
 

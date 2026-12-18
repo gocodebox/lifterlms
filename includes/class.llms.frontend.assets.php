@@ -219,7 +219,7 @@ class LLMS_Frontend_Assets {
 	 *
 	 * @return void
 	 */
-	 public static function enqueue_scripts() {
+	public static function enqueue_scripts() {
 
 		// I don't think we need these next 3 scripts.
 		wp_enqueue_script( 'jquery-ui-tooltip' );
@@ -294,6 +294,13 @@ class LLMS_Frontend_Assets {
 		$checkout_urls = self::get_checkout_urls();
 		if ( ! empty( $checkout_urls ) ) {
 			$scripts['llms-checkout-urls'] = "window.llms.checkoutUrls = JSON.parse( '" . wp_json_encode( $checkout_urls ) . "' );";
+		}
+
+		if ( is_singular( 'llms_quiz' ) ) {
+			$quiz = llms_get_post( get_queried_object_id() );
+			if ( $quiz && is_a( $quiz, 'LLMS_Quiz' ) ) {
+				$scripts['llms-quiz-data'] = 'window.llms.quiz = window.llms.quiz || {}; window.llms.quiz.navButtonOrder = ' . wp_json_encode( $quiz->get_nav_button_order() ) . ';';
+			}
 		}
 
 		// Enqueue them.

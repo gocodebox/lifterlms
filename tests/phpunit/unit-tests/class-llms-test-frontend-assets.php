@@ -121,6 +121,40 @@ class LLMS_Test_Frontend_Assets extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test quiz navigation button order data is enqueued on quiz pages.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_enqueue_inline_scripts_quiz_nav_button_order() {
+
+		$quiz_id = $this->factory->post->create(
+			array(
+				'post_type'   => 'llms_quiz',
+				'post_status' => 'publish',
+			)
+		);
+		$quiz = llms_get_post( $quiz_id );
+
+		$this->go_to( get_permalink( $quiz_id ) );
+		LLMS_Unit_Test_Util::call_method( 'LLMS_Frontend_Assets', 'enqueue_inline_scripts' );
+
+		$inline = $this->get_inline_scripts();
+		$this->assertArrayHasKey( 'llms-quiz-data', $inline );
+		$this->assertStringContainsString( 'window.llms.quiz.navButtonOrder = "next_prev";', $inline['llms-quiz-data']['asset'] );
+
+		$this->clear_inline_scripts();
+
+		$quiz->set( 'nav_button_order', 'prev_next' );
+		LLMS_Unit_Test_Util::call_method( 'LLMS_Frontend_Assets', 'enqueue_inline_scripts' );
+
+		$inline = $this->get_inline_scripts();
+		$this->assertStringContainsString( 'window.llms.quiz.navButtonOrder = "prev_next";', $inline['llms-quiz-data']['asset'] );
+
+	}
+
+	/**
 	 * Test loop title sizes come from a block theme's h4 styles.
 	 *
 	 * @since 11.0.0

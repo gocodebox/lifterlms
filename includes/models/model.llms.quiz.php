@@ -22,6 +22,7 @@ defined( 'ABSPATH' ) || exit;
  * @property $show_results (yesno) If yes, results will be shown to the student at the conclusion of the quiz.
  * @property $time_limit (int) Quiz time limit (in minutes), empty denotes unlimited (untimed) quiz.
  * @property $can_be_resumed (yesno) If yes, the latest incomplete quiz attempt can be resumed.
+ * @property $nav_button_order (string) Order of the Previous and Next buttons while taking the quiz. Accepts `next_prev` or `prev_next`.
  *
  * @since 3.3.0
  * @since 3.19.2 Unkwnown.
@@ -68,6 +69,18 @@ class LLMS_Quiz extends LLMS_Post_Model {
 		'time_limit'          => 'int',
 		'can_be_resumed'      => 'yesno',
 		'disable_retake'      => 'yesno',
+		'nav_button_order'    => 'string',
+	);
+
+	/**
+	 * Default property values.
+	 *
+	 * @since [version]
+	 *
+	 * @var array
+	 */
+	protected $property_defaults = array(
+		'nav_button_order' => 'next_prev',
 	);
 
 	/**
@@ -214,6 +227,32 @@ class LLMS_Quiz extends LLMS_Post_Model {
 	public function can_be_resumed() {
 
 		return llms_parse_bool( $this->get( 'can_be_resumed' ) ) && ! $this->has_time_limit();
+	}
+
+	/**
+	 * Retrieve the order of the Previous and Next navigation buttons.
+	 *
+	 * @since [version]
+	 *
+	 * @return string Button order. Either `next_prev` or `prev_next`.
+	 */
+	public function get_nav_button_order() {
+
+		$allowed = array( 'next_prev', 'prev_next' );
+		$order   = $this->get( 'nav_button_order' );
+		$order   = in_array( $order, $allowed, true ) ? $order : 'next_prev';
+
+		/**
+		 * Filters the order of the quiz navigation buttons.
+		 *
+		 * @since [version]
+		 *
+		 * @param string    $order Button order. Either `next_prev` or `prev_next`.
+		 * @param LLMS_Quiz $quiz  Current quiz object.
+		 */
+		$order = apply_filters( 'llms_quiz_nav_button_order', $order, $this );
+
+		return in_array( $order, $allowed, true ) ? $order : 'next_prev';
 	}
 
 	/**
