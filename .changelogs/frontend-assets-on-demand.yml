@@ -1,0 +1,3 @@
+significance: minor
+type: performance
+entry: "Stopped loading jQuery UI tooltip, datepicker and slider, the checkout script, the popover library, and an admin-only AJAX script on front-end pages that don't use them."

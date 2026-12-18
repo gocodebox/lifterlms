@@ -64,6 +64,19 @@ class LLMS_Frontend_Assets {
 		add_action( 'wp_print_footer_scripts', array( __CLASS__, 'output_footer_scripts' ), 1 );
 		add_action( 'wp', array( __CLASS__, 'enqueue_content_protection' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'maybe_start_lesson_time_tracking' ), 20 );
+		add_action( 'lifterlms_before_access_plans', array( __CLASS__, 'enqueue_pricing_table_assets' ) );
+	}
+
+	/**
+	 * Enqueue the popover used by members-only plans when a pricing table renders.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public static function enqueue_pricing_table_assets() {
+		llms()->assets->enqueue_style( 'webui-popover' );
+		llms()->assets->enqueue_script( 'webui-popover' );
 	}
 
 	/**
@@ -183,8 +196,8 @@ class LLMS_Frontend_Assets {
 		global $post_type;
 
 		llms()->assets->register_style( 'llms-iziModal' );
+		llms()->assets->register_style( 'webui-popover' );
 
-		llms()->assets->enqueue_style( 'webui-popover' );
 		llms()->assets->enqueue_style( 'lifterlms-styles' );
 		self::add_loop_title_styles();
 
@@ -221,12 +234,7 @@ class LLMS_Frontend_Assets {
 	 */
 	 public static function enqueue_scripts() {
 
-		// I don't think we need these next 3 scripts.
-		wp_enqueue_script( 'jquery-ui-tooltip' );
-		wp_enqueue_script( 'jquery-ui-datepicker' );
-		wp_enqueue_script( 'jquery-ui-slider' );
-
-		llms()->assets->enqueue_script( 'webui-popover' );
+		llms()->assets->register_script( 'webui-popover' );
 
 		llms()->assets->register_script( 'llms-jquery-matchheight' );
 		if ( is_llms_account_page() || is_course() || is_membership() || is_lesson() || is_memberships() || is_courses() || is_tax( array( 'course_cat', 'course_tag', 'course_difficulty', 'course_track', 'membership_tag', 'membership_cat' ) ) ) {
@@ -245,11 +253,14 @@ class LLMS_Frontend_Assets {
 			llms()->assets->enqueue_script( 'llms-dashboard-nav' );
 		}
 
-		// Doesn't seem like there's any reason to enqueue this script on the frontend.
-		wp_enqueue_script( 'llms-ajax', LLMS_PLUGIN_URL . 'assets/js/llms-ajax' . LLMS_ASSETS_SUFFIX . '.js', array( 'jquery' ), llms()->version, true );
+		// Registered so scripts that list it as a dependency still load.
+		wp_register_script( 'llms-ajax', LLMS_PLUGIN_URL . 'assets/js/llms-ajax' . LLMS_ASSETS_SUFFIX . '.js', array( 'jquery' ), llms()->version, true );
 
-		// I think we only need this on account and checkout pages.
-		llms()->assets->enqueue_script( 'llms-form-checkout' );
+		// Gateway scripts depend on this one, so it stays registered everywhere. The checkout shortcode also enqueues it.
+		llms()->assets->register_script( 'llms-form-checkout' );
+		if ( is_llms_checkout() || is_llms_account_page() ) {
+			llms()->assets->enqueue_script( 'llms-form-checkout' );
+		}
 
 		if ( is_singular( 'llms_quiz' ) ) {
 			llms()->assets->enqueue_script( 'llms-quiz' );
