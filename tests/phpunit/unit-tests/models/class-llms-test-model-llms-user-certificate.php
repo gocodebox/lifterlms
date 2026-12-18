@@ -736,7 +736,7 @@ class LLMS_Test_LLMS_User_Certificate extends LLMS_PostModelUnitTestCase {
 	/**
 	 * Shortcodes in user data shown with [llms-user] are not run when the certificate is awarded and saved.
 	 *
-	 * @since [version]
+	 * @since 11.1.6
 	 *
 	 * @return void
 	 */

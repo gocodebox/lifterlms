@@ -459,7 +459,7 @@ class LLMS_Test_Functions_Content extends LLMS_UnitTestCase {
 	/**
 	 * Shortcodes quoted in a notice are not run on a course page, while shortcodes in the course opens message are.
 	 *
-	 * @since [version]
+	 * @since 11.1.6
 	 *
 	 * @return void
 	 */
@@ -504,7 +504,7 @@ class LLMS_Test_Functions_Content extends LLMS_UnitTestCase {
 	/**
 	 * Shortcodes in the content of LifterLMS post types run once and their output is not parsed again, as on a page.
 	 *
-	 * @since [version]
+	 * @since 11.1.6
 	 *
 	 * @return void
 	 */

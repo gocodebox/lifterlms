@@ -113,7 +113,7 @@ class LLMS_Test_Model_Quiz_Attempt_Question extends LLMS_UnitTestCase {
 	/**
 	 * Typed answers don't run as shortcodes when the results are parsed for shortcodes twice, while choice text is unchanged.
 	 *
-	 * @since [version]
+	 * @since 11.1.6
 	 *
 	 * @return void
 	 */
