@@ -220,6 +220,32 @@ class LLMS_Test_LLMS_Access_Plan extends LLMS_PostModelUnitTestCase {
 	}
 
 	/**
+	 * Test get_checkout_url() returns an empty string when the checkout page is deleted or trashed.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_get_checkout_url_checkout_page_deleted() {
+
+		$this->set_obj_product();
+		LLMS_Install::create_pages();
+
+		$page_id = get_option( 'lifterlms_checkout_page_id' );
+		$this->assertNotEmpty( $this->obj->get_checkout_url( false ) );
+
+		// Trashed.
+		wp_trash_post( $page_id );
+		$this->assertSame( '', $this->obj->get_checkout_url( false ) );
+
+		// Permanently deleted, the option still holds the old ID.
+		wp_delete_post( $page_id, true );
+		$this->assertEquals( $page_id, get_option( 'lifterlms_checkout_page_id' ) );
+		$this->assertSame( '', $this->obj->get_checkout_url( false ) );
+
+	}
+
+	/**
 	 * Test get_checkout_url() with redirection.
 	 *
 	 * @since 7.0.0
