@@ -195,6 +195,28 @@ class LLMS_Test_Functions_Person extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test llms_get_password_meter_description() uses the minimum length.
+	 *
+	 * @return void
+	 */
+	public function test_llms_get_password_meter_description_min_length() {
+
+		$this->assertSame(
+			'A password with at least 12 characters is required. To make it stronger, use both upper and lower case letters, numbers, and symbols.',
+			llms_get_password_meter_description( 'weak', 12 )
+		);
+		$this->assertSame(
+			'A strong password is required with at least 10 characters. To make it stronger, use both upper and lower case letters, numbers, and symbols.',
+			llms_get_password_meter_description( 'strong', 10 )
+		);
+		$this->assertSame(
+			'A medium password is required with at least 6 characters. To make it stronger, use both upper and lower case letters, numbers, and symbols.',
+			llms_get_password_meter_description( 'medium', '6' )
+		);
+
+	}
+
+	/**
 	 * Test llms_enroll_student() refuses to enroll without a user.
 	 *
 	 * @since 11.1.0

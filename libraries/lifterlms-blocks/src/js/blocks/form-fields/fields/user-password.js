@@ -9,7 +9,7 @@
  */
 
 // WP Deps.
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import {
 	SelectControl,
 	TextControl,
@@ -50,6 +50,48 @@ function mergeHtmlAttrs( html_attrs, minlength ) {
 			minlength,
 		},
 	};
+}
+
+/**
+ * Get the default password strength meter description for the given settings
+ *
+ * Mirrors `llms_get_password_meter_description()` in PHP.
+ *
+ * @since [version]
+ *
+ * @param {string} strength  Minimum password strength.
+ * @param {number} minlength Minimum password length.
+ * @return {string} Meter description.
+ */
+export function getMeterDescription( strength, minlength ) {
+	// The front end never allows less than 6 characters.
+	const length = Math.max( 6, parseInt( minlength, 10 ) || 0 );
+
+	if ( 'weak' === strength ) {
+		return sprintf(
+			// Translators: %d = Minimum password length.
+			__(
+				'A password with at least %d characters is required. To make it stronger, use both upper and lower case letters, numbers, and symbols.',
+				'lifterlms'
+			),
+			length
+		);
+	}
+
+	const names = {
+		strong: __( 'strong', 'lifterlms' ),
+		medium: __( 'medium', 'lifterlms' ),
+	};
+
+	return sprintf(
+		// Translators: %1$s = Minimum password strength; %2$d = Minimum password length.
+		__(
+			'A %1$s password is required with at least %2$d characters. To make it stronger, use both upper and lower case letters, numbers, and symbols.',
+			'lifterlms'
+		),
+		names[ strength ] || strength,
+		length
+	);
 }
 
 /**
@@ -134,6 +176,7 @@ const fillInspectorControls = ( attributes, setAttributes ) => {
 			isConfirmationControlField,
 			isConfirmationField,
 			meter,
+			meter_description,
 			min_strength,
 			html_attrs,
 		} = attributes,
@@ -151,8 +194,36 @@ const fillInspectorControls = ( attributes, setAttributes ) => {
 	 * @param {number} minlength New minlength value.
 	 * @return {void}
 	 */
+	/**
+	 * Get a new meter description for the new settings, unless the current one was customized
+	 *
+	 * @since [version]
+	 *
+	 * @param {string} newStrength  New minimum password strength.
+	 * @param {number} newMinlength New minimum password length.
+	 * @return {Object} Attributes to merge, empty when the description was customized.
+	 */
+	const syncDescription = ( newStrength, newMinlength ) =>
+		// Older forms may still hold a default text for other settings, length 8 was the only default.
+		[ 'strong', 'medium', 'weak' ].some(
+			( strength ) =>
+				meter_description ===
+					getMeterDescription( strength, minlength ) ||
+				meter_description === getMeterDescription( strength, 8 )
+		)
+			? {
+					meter_description: getMeterDescription(
+						newStrength,
+						newMinlength
+					),
+			  }
+			: {};
+
 	const setMinLength = ( minlength ) => {
-		setAttributes( mergeHtmlAttrs( html_attrs, minlength ) );
+		setAttributes( {
+			...mergeHtmlAttrs( html_attrs, minlength ),
+			...syncDescription( min_strength, minlength ),
+		} );
 		if ( isConfirmationControlField ) {
 			updateConfirmationFieldMinLength( minlength );
 		}
@@ -181,8 +252,11 @@ const fillInspectorControls = ( attributes, setAttributes ) => {
 				<SelectControl
 					label={ __( 'Minimum Password Strength', 'lifterlms' ) }
 					value={ min_strength }
-					onChange={ ( min_strength ) =>
-						setAttributes( { min_strength } )
+					onChange={ ( newStrength ) =>
+						setAttributes( {
+							min_strength: newStrength,
+							...syncDescription( newStrength, minlength ),
+						} )
 					}
 					options={ [
 						{ value: 'strong', label: __( 'Strong', 'lifterlms' ) },
@@ -257,10 +331,7 @@ export const settings = getSettingsFromBase(
 			},
 			meter_description: {
 				type: 'string',
-				__default: __(
-					'A strong password is required with at least 8 characters. To make it stronger, use both upper and lower case letters, numbers, and symbols.',
-					'lifterlms'
-				),
+				__default: getMeterDescription( 'strong', 8 ),
 			},
 			min_strength: {
 				type: 'string',
