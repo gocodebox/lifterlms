@@ -75,6 +75,8 @@ class LLMS_Elementor_Widgets {
 		require_once LLMS_PLUGIN_DIR . 'includes/elementor/class-llms-elementor-widget-course-progress.php';
 		require_once LLMS_PLUGIN_DIR . 'includes/elementor/class-llms-elementor-widget-course-continue-button.php';
 		require_once LLMS_PLUGIN_DIR . 'includes/elementor/class-llms-elementor-widget-course-syllabus.php';
+		require_once LLMS_PLUGIN_DIR . 'includes/elementor/class-llms-elementor-widget-lesson-progression.php';
+		require_once LLMS_PLUGIN_DIR . 'includes/elementor/class-llms-elementor-widget-lesson-navigation.php';
 
 		\Elementor\Plugin::instance()->widgets_manager->register( new LLMS_Elementor_Widget_Course_Meta_Info() );
 		\Elementor\Plugin::instance()->widgets_manager->register( new LLMS_Elementor_Widget_Course_Instructors() );
@@ -82,6 +84,8 @@ class LLMS_Elementor_Widgets {
 		\Elementor\Plugin::instance()->widgets_manager->register( new LLMS_Elementor_Widget_Course_Progress() );
 		\Elementor\Plugin::instance()->widgets_manager->register( new LLMS_Elementor_Widget_Course_Continue_Button() );
 		\Elementor\Plugin::instance()->widgets_manager->register( new LLMS_Elementor_Widget_Course_Syllabus() );
+		\Elementor\Plugin::instance()->widgets_manager->register( new LLMS_Elementor_Widget_Lesson_Progression() );
+		\Elementor\Plugin::instance()->widgets_manager->register( new LLMS_Elementor_Widget_Lesson_Navigation() );
 	}
 
 	public function add_widget_categories( $elements_manager ) {
