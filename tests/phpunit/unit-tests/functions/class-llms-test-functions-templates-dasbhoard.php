@@ -154,4 +154,33 @@ class LLMS_Test_Functions_Templates_Dashboard extends LLMS_UnitTestCase {
 
 	}
 
+	/**
+	 * Test the login redirect of lifterlms_student_dashboard().
+	 *
+	 * @return void
+	 */
+	public function test_lifterlms_student_dashboard_login_redirect() {
+
+		LLMS_Install::create_pages();
+		wp_set_current_user( 0 );
+
+		$dashboard = llms_get_page_url( 'myaccount' );
+		$inside    = home_url( '/?llms_my_certificate=slug' );
+
+		$tests = array(
+			array( array(), $dashboard ),
+			array( array( 'redirect' => $inside ), $inside ),
+			array( array( 'redirect' => 'https://outside.tld/' ), $dashboard ),
+			array( array( 'redirect' => 'not-a-url' ), $dashboard ),
+			array( array( 'redirect' => array( $inside ) ), $dashboard ),
+		);
+
+		foreach ( $tests as $test ) {
+			$this->mockGetRequest( $test[0] );
+			$output = $this->get_output( 'lifterlms_student_dashboard' );
+			$this->assertStringContainsString( '<input type="hidden" name="redirect" value="' . esc_url( $test[1] ) . '" />', $output, wp_json_encode( $test ) );
+		}
+
+	}
+
 }

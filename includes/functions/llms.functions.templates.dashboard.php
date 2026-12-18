@@ -103,6 +103,11 @@ if ( ! function_exists( 'lifterlms_student_dashboard' ) ) {
 
 				llms_print_notices();
 
+				$redirect = llms_filter_input( INPUT_GET, 'redirect', FILTER_VALIDATE_URL );
+				if ( $redirect ) {
+					$options['login_redirect'] = wp_validate_redirect( $redirect, $options['login_redirect'] );
+				}
+
 				llms_get_login_form(
 					null,
 					/**

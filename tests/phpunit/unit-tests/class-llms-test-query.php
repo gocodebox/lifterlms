@@ -231,6 +231,153 @@ class LLMS_Test_Query extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Logged out visitors are sent to log in when they open a certificate which isn't shared.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_404_certificate_login_redirect() {
+
+		LLMS_Install::create_pages();
+		wp_set_current_user( 0 );
+
+		foreach ( array( '', '/%postname%/' ) as $structure ) {
+
+			$this->set_permalink_structure( $structure );
+
+			$permalink = get_permalink( $this->create_certificate() );
+			$expected  = llms_get_page_url( 'myaccount', array( 'redirect' => rawurlencode( $permalink ) ) );
+
+			$this->assertSame( $expected . ' [302] YES', $this->get_certificate_redirect( $permalink ), $structure );
+
+		}
+
+		$this->set_permalink_structure( '' );
+
+	}
+
+	/**
+	 * Logged out visitors are sent to the WordPress login page when there's no dashboard page.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_404_certificate_login_redirect_no_dashboard() {
+
+		update_option( 'lifterlms_myaccount_page_id', '' );
+		wp_set_current_user( 0 );
+
+		$permalink = get_permalink( $this->create_certificate() );
+
+		$this->assertSame( wp_login_url( $permalink ) . ' [302] YES', $this->get_certificate_redirect( $permalink ) );
+
+	}
+
+	/**
+	 * A certificate base with non-latin characters is encoded, otherwise the login form would reject the URL.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_404_certificate_login_redirect_non_latin_base() {
+
+		LLMS_Install::create_pages();
+		wp_set_current_user( 0 );
+
+		$permalink = get_permalink( $this->create_certificate() );
+		$handler   = function () {
+			return home_url( '/сертификат/slug/' );
+		};
+
+		add_filter( 'post_type_link', $handler );
+		$redirect = $this->get_certificate_redirect( $permalink );
+		remove_filter( 'post_type_link', $handler );
+
+		$encoded = home_url( '/%d1%81%d0%b5%d1%80%d1%82%d0%b8%d1%84%d0%b8%d0%ba%d0%b0%d1%82/slug/' );
+		wp_parse_str( wp_parse_url( str_replace( ' [302] YES', '', $redirect ), PHP_URL_QUERY ), $args );
+		$this->assertSame( strtolower( $encoded ), strtolower( $args['redirect'] ) );
+
+	}
+
+	/**
+	 * Requests which must keep the 404 or show the certificate, and never redirect.
+	 *
+	 * @return void
+	 */
+	public function test_maybe_404_certificate_no_login_redirect() {
+
+		LLMS_Install::create_pages();
+
+		$cert      = $this->create_certificate();
+		$permalink = get_permalink( $cert );
+
+		wp_set_current_user( 0 );
+
+		// Requests by ID must not reveal the certificate's URL.
+		$by_id = home_url( '/?p=' . $cert . '&post_type=llms_my_certificate' );
+		$urls  = array(
+			$by_id,
+			$by_id . '&name=wrong',
+			$by_id . '&llms_my_certificate=wrong',
+			add_query_arg( 'embed', 'true', $permalink ),
+			add_query_arg( 'feed', 'rss2', $permalink ),
+			home_url( '/?post_type=llms_my_certificate' ),
+			home_url( '/?llms_my_certificate=does-not-exist' ),
+		);
+		foreach ( $urls as $url ) {
+			$this->assertNull( $this->get_certificate_redirect( $url ), $url );
+		}
+
+		// Logged in, but the certificate belongs to someone else.
+		wp_set_current_user( $this->factory->user->create() );
+		$this->assertNull( $this->get_certificate_redirect( $permalink ) );
+		$this->assertTrue( is_404() );
+
+		// The student who earned it.
+		wp_set_current_user( get_post_field( 'post_author', $cert ) );
+		$this->assertNull( $this->get_certificate_redirect( $permalink ) );
+		$this->assertFalse( is_404() );
+
+		// Sharing is enabled.
+		wp_set_current_user( 0 );
+		( new LLMS_User_Certificate( $cert ) )->set( 'allow_sharing', 'yes' );
+		$this->assertNull( $this->get_certificate_redirect( $permalink ) );
+		$this->assertFalse( is_404() );
+
+	}
+
+	/**
+	 * Create an awarded certificate which isn't shared.
+	 *
+	 * @return int
+	 */
+	private function create_certificate() {
+
+		return $this->factory->post->create(
+			array(
+				'post_type'   => 'llms_my_certificate',
+				'post_author' => $this->factory->user->create(),
+			)
+		);
+
+	}
+
+	/**
+	 * Visit a URL and retrieve the redirect it triggers.
+	 *
+	 * @param string $url URL to visit.
+	 * @return string|null Message of the redirect exception or `null` when there's no redirect.
+	 */
+	private function get_certificate_redirect( $url ) {
+
+		try {
+			$this->go_to( $url );
+		} catch ( LLMS_Unit_Test_Exception_Redirect $redirect ) {
+			return $redirect->getMessage();
+		}
+
+		return null;
+
+	}
+
+	/**
 	 * Listings of several posts never output an awarded certificate the current user cannot view.
 	 *
 	 * @since 11.1.2
