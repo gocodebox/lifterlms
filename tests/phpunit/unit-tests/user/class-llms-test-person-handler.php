@@ -299,6 +299,38 @@ class LLMS_Test_Person_Handler extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test that password fields in the password reset form display a visibility toggle.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_get_password_reset_fields_visibility_toggle() {
+
+		$assert_toggles = function( $fields, $location ) {
+			$password_fields = 0;
+			foreach ( $fields as $field ) {
+				if ( 'password' !== $field['type'] ) {
+					continue;
+				}
+				$password_fields++;
+				$this->assertStringContainsString( 'llms-visibility-toggle', llms_form_field( $field, false ), sprintf( '%s: %s', $location, $field['id'] ) );
+			}
+			$this->assertSame( 2, $password_fields, $location );
+		};
+
+		// Fallback fields.
+		add_filter( 'llms_forms_required_block_fields', '__return_empty_array' );
+		$assert_toggles( LLMS_Person_Handler::get_password_reset_fields(), 'fallback' );
+		remove_filter( 'llms_forms_required_block_fields', '__return_empty_array' );
+
+		// Custom fields from the checkout form.
+		LLMS_Forms::instance()->create( 'checkout', true );
+		$assert_toggles( LLMS_Person_Handler::get_password_reset_fields(), 'checkout' );
+
+	}
+
+	/**
 	 * Test logging in with a username.
 	 *
 	 * @since 3.29.4
