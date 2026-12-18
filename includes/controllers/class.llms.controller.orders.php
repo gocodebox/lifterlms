@@ -41,6 +41,9 @@ class LLMS_Controller_Orders {
 
 		add_filter( 'wp_untrash_post_status', array( $this, 'set_untrash_status' ), 10, 3 );
 
+		// Keep the GMT post date in sync when the local post date of an order or transaction is updated on its own.
+		add_filter( 'wp_insert_post_data', array( $this, 'maybe_sync_post_date_gmt' ), 10, 2 );
+
 		// This action adds our lifterlms specific actions when order & transaction statuses change.
 		add_action( 'transition_post_status', array( $this, 'transition_status' ), 10, 3 );
 
@@ -777,6 +780,51 @@ class LLMS_Controller_Orders {
 
 		// Maybe schedule a payment.
 		$order->maybe_schedule_payment();
+	}
+
+	/**
+	 * Keep the GMT post date in sync when an order or transaction's local post date is updated on its own.
+	 *
+	 * WordPress keeps the existing GMT date when a post is updated with a new `post_date` and no `post_date_gmt`.
+	 * An explicitly supplied GMT date is preserved. The sync can be disabled with the `llms_sync_post_date_gmt` filter.
+	 *
+	 * @since [version]
+	 *
+	 * @param array $data    Slashed, sanitized post data to be saved.
+	 * @param array $postarr Slashed, sanitized post data.
+	 * @return array
+	 */
+	public function maybe_sync_post_date_gmt( $data, $postarr ) {
+
+		if ( empty( $postarr['ID'] ) || empty( $data['post_type'] ) || ! in_array( $data['post_type'], array( 'llms_order', 'llms_transaction' ), true ) ) {
+			return $data;
+		}
+
+		$original = get_post( $postarr['ID'] );
+		if ( ! $original || $original->post_type !== $data['post_type'] ) {
+			return $data;
+		}
+
+		$post_date     = wp_unslash( $data['post_date'] );
+		$post_date_gmt = wp_unslash( $data['post_date_gmt'] );
+
+		if ( $post_date !== $original->post_date && $post_date_gmt === $original->post_date_gmt ) {
+
+			/**
+			 * Filters whether the GMT post date of an order or transaction is synced when its local post date is updated on its own.
+			 *
+			 * @since [version]
+			 *
+			 * @param boolean $sync     Whether to sync the GMT post date. Default is `true`.
+			 * @param array   $data     Slashed, sanitized post data to be saved.
+			 * @param WP_Post $original Original post object.
+			 */
+			if ( apply_filters( 'llms_sync_post_date_gmt', true, $data, $original ) ) {
+				$data['post_date_gmt'] = get_gmt_from_date( $post_date );
+			}
+		}
+
+		return $data;
 	}
 
 	/**

@@ -212,4 +212,68 @@ class LLMS_Test_Meta_Box_Order_Submit extends LLMS_PostTypeMetaboxTestCase {
 
 	}
 
+	/**
+	 * Test saving unchanged dates after a timezone change doesn't update the saved dates.
+	 *
+	 * @return void
+	 */
+	public function test_save_dates_after_timezone_change() {
+
+		update_option( 'timezone_string', 'UTC' );
+		update_option( 'gmt_offset', 0 );
+
+		$plan  = $this->get_mock_plan( 25.99, 1, 'lifetime', false, true );
+		$order = $this->get_mock_order( $plan );
+		$id    = $order->get( 'id' );
+
+		$order->set( 'date_trial_end', '2030-02-01 10:00:00' );
+		$order->set( 'date_next_payment', '2030-02-01 10:00:00' );
+
+		update_option( 'timezone_string', 'America/Chicago' );
+
+		// Submit the dates as displayed in the metabox after the timezone change: 10:00 UTC is 04:00 in Central time.
+		$this->mockPostRequest(
+			$this->add_nonce_to_array(
+				array(
+					'_llms_date_trial_end'    => array(
+						'date'   => '2030-02-01',
+						'hour'   => '04',
+						'minute' => '00',
+					),
+					'_llms_date_next_payment' => array(
+						'date'   => '2030-02-01',
+						'hour'   => '04',
+						'minute' => '00',
+					),
+				)
+			)
+		);
+
+		$this->main->save( $id );
+
+		// Unchanged dates aren't saved again.
+		$this->assertEquals( '2030-02-01 10:00:00', $order->get( 'date_trial_end' ) );
+		$this->assertEquals( '2030-02-01 10:00:00', $order->get( 'date_next_payment' ) );
+		$this->assertEquals( strtotime( '2030-02-01 10:00:00 UTC' ), get_post_meta( $id, '_llms_date_next_payment_gmt', true )['gmt'] );
+
+		// A changed date is saved as a local date string in the current timezone.
+		$this->mockPostRequest(
+			$this->add_nonce_to_array(
+				array(
+					'_llms_date_next_payment' => array(
+						'date'   => '2030-03-01',
+						'hour'   => '04',
+						'minute' => '00',
+					),
+				)
+			)
+		);
+
+		$this->main->save( $id );
+
+		$this->assertEquals( '2030-03-01 04:00:00', $order->get( 'date_next_payment' ) );
+		$this->assertEquals( strtotime( '2030-03-01 10:00:00 UTC' ), $order->get_recurring_payment_due_date_for_scheduler() );
+
+	}
+
 }

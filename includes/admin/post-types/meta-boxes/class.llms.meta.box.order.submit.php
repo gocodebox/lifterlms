@@ -90,6 +90,30 @@ class LLMS_Meta_Box_Order_Submit extends LLMS_Admin_Metabox {
 	}
 
 	/**
+	 * Retrieve the timestamp of a saved editable date as it's displayed in the metabox.
+	 *
+	 * Uses the order's date getters so dates stored as local strings are read relative to
+	 * the site's current timezone.
+	 *
+	 * @since [version]
+	 *
+	 * @param LLMS_Order $order    Order object.
+	 * @param string     $date_key Date field key. Accepts `next_payment`, `trial_end`, or `access_expires`.
+	 * @return string|false|WP_Error Timestamp of the saved date or a non numeric value when the date isn't set.
+	 */
+	protected function get_saved_date_timestamp( $order, $date_key ) {
+
+		switch ( $date_key ) {
+			case 'next_payment':
+				return $order->get_next_payment_due_date( 'U' );
+			case 'trial_end':
+				return $order->get_trial_end_date( 'U' );
+			default:
+				return $order->get_access_expiration_date( 'U' );
+		}
+	}
+
+	/**
 	 * Save action, update order status
 	 *
 	 * @since 3.0.0
@@ -151,12 +175,14 @@ class LLMS_Meta_Box_Order_Submit extends LLMS_Admin_Metabox {
 				// Format the array of data as a datetime string.
 				$new_date = $dates['date'] . ' ' . sprintf( '%02d', $dates['hour'] ) . ':' . sprintf( '%02d', $dates['minute'] );
 
+				$date_key = str_replace( '_llms_date_', '', $key );
+
 				// Get the existing saved date without seconds (in the same format as $new_date).
-				$saved_date = date_i18n( 'Y-m-d H:i', strtotime( get_post_meta( $post_id, $key, true ) ) );
+				$saved_time = $this->get_saved_date_timestamp( $order, $date_key );
+				$saved_date = is_numeric( $saved_time ) ? date_i18n( 'Y-m-d H:i', $saved_time ) : '';
 
 				// If the dates are not equal, update the date.
 				if ( $new_date !== $saved_date ) {
-					$date_key = str_replace( '_llms_date_', '', $key );
 					$order->set_date( $date_key, $new_date . ':00' );
 
 					if ( 'access_expires' === $date_key ) {
