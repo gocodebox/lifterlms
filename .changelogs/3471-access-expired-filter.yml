@@ -1,0 +1,3 @@
+significance: minor
+type: added
+entry: "Added an Access filter to the Orders & Transactions report to list orders with expired access."
