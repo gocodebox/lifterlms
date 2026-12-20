@@ -600,13 +600,24 @@ class LLMS_Certificates {
 			$certificate_id
 		);
 
-		// Perform the request.
-		$req = wp_safe_remote_get(
+		/**
+		 * Modify the request arguments used to scrape the HTML of a certificate in preparation for a certificate export.
+		 *
+		 * @since [version]
+		 *
+		 * @param array  $args           Request arguments passed to `wp_safe_remote_get()`. Default empty array.
+		 * @param string $url            Certificate permalink with a one-time use authorization token appended as a query string variable.
+		 * @param int    $certificate_id WP_Post ID of the earned certificate (an "llms_my_certificate" post).
+		 */
+		$args = apply_filters(
+			'llms_get_certificate_export_html_request_args',
+			array(),
 			$url,
-			array(
-				'sslverify' => false,
-			)
+			$certificate_id
 		);
+
+		// Perform the request.
+		$req = wp_safe_remote_get( $url, $args );
 
 		// Delete the token after the request.
 		delete_post_meta( $certificate_id, '_llms_auth_nonce', $token );

@@ -1,0 +1,3 @@
+significance: patch
+type: security
+entry: "Enabled TLS certificate verification for the request that scrapes the certificate HTML during an export, with a new filter to change the request arguments."

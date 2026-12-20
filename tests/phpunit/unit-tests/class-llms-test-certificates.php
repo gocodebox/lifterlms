@@ -103,6 +103,64 @@ class LLMS_Test_Certificates extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test the certificate export scrape request verifies TLS and its request args are filterable.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_get_export_scrape_request_sslverify() {
+
+		$user     = $this->factory->user->create();
+		$template = $this->create_certificate_template();
+		$related  = $this->factory->post->create( array( 'post_type' => 'course' ) );
+		$earned   = $this->earn_certificate( $user, $template, $related );
+		$cert_id  = $earned[1];
+
+		$scrape_args = null;
+
+		// Stub the scrape request and capture its arguments.
+		$http_stub = function( $preempt, $args, $url ) use ( &$scrape_args ) {
+			if ( false !== strpos( $url, '_llms_cert_auth=' ) ) {
+				$scrape_args = $args;
+				return array(
+					'body'     => '<html><head><title>Mock</title></head><body><div id="llms-certificate">Mock</div></body></html>',
+					'response' => array(
+						'code'    => 200,
+						'message' => 'OK',
+					),
+					'headers'  => array( 'content-type' => 'text/html' ),
+				);
+			}
+			return $preempt;
+		};
+		add_filter( 'pre_http_request', $http_stub, 10, 3 );
+
+		$path = llms()->certificates()->get_export( $cert_id );
+
+		remove_filter( 'pre_http_request', $http_stub, 10 );
+
+		$this->assertIsString( $path );
+		$this->assertTrue( $scrape_args['sslverify'] );
+
+		// The request arguments can be changed with the filter.
+		$args_filter = function( $args ) {
+			$args['timeout'] = 15;
+			return $args;
+		};
+		add_filter( 'llms_get_certificate_export_html_request_args', $args_filter );
+		add_filter( 'pre_http_request', $http_stub, 10, 3 );
+
+		llms()->certificates()->get_export( $cert_id );
+
+		remove_filter( 'llms_get_certificate_export_html_request_args', $args_filter );
+		remove_filter( 'pre_http_request', $http_stub, 10 );
+
+		$this->assertSame( 15, $scrape_args['timeout'] );
+
+	}
+
+	/**
 	 * Test get_unique_slug()
 	 *
 	 * @since 6.0.0
