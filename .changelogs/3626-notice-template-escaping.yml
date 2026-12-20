@@ -1,0 +1,3 @@
+significance: patch
+type: security
+entry: "Escaped notice messages with wp_kses_post() in the notice, success, and debug templates to match the error template."
