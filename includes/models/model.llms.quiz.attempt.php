@@ -586,7 +586,7 @@ class LLMS_Quiz_Attempt extends LLMS_Abstract_Database_Store {
 
 		$questions = $this->get( 'questions', $cache );
 		if ( $questions ) {
-			return unserialize( $questions );
+			return unserialize( $questions, array( 'allowed_classes' => false ) );
 		}
 		return array();
 	}

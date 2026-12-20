@@ -82,7 +82,7 @@ function llms_update_3160_attempt_migration() {
 
 		if ( ! empty( $record->meta_value ) ) {
 
-			foreach ( unserialize( $record->meta_value ) as $attempt ) {
+			foreach ( unserialize( $record->meta_value, array( 'allowed_classes' => false ) ) as $attempt ) {
 
 				if ( ! is_array( $attempt ) ) {
 					continue;
