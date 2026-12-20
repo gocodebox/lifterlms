@@ -166,7 +166,7 @@ class LLMS_Table_StudentManagement extends LLMS_Admin_Table {
 					),
 					admin_url( 'admin.php' )
 				);
-				$value = '<a href="' . esc_url( $url ) . '">' . $value . '</a>';
+				$value = '<a href="' . esc_url( $url ) . '">' . esc_html( $value ) . '</a>';
 
 				break;
 

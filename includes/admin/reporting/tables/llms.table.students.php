@@ -217,7 +217,7 @@ class LLMS_Table_Students extends LLMS_Admin_Table {
 						'student_id' => $student->get_id(),
 					)
 				);
-				$value = '<a href="' . esc_url( $url ) . '">' . $value . '</a>';
+				$value = '<a href="' . esc_url( $url ) . '">' . esc_html( $value ) . '</a>';
 
 				break;
 

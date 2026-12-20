@@ -1,0 +1,3 @@
+significance: patch
+type: security
+entry: "Escaped student name output in admin reporting tables so stored HTML in first and last names renders as text instead of markup."

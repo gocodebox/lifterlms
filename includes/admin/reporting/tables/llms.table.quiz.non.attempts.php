@@ -123,6 +123,8 @@ class LLMS_Table_Quiz_Non_Attempts extends LLMS_Admin_Table {
 					$value = $last . ', ' . $first;
 				}
 
+				$value = esc_html( $value );
+
 				$id = $student->get_id();
 				if ( current_user_can( 'edit_users', $id ) ) {
 					$value = '<a href="' . esc_url( get_edit_user_link( $id ) ) . '">' . $value . '</a>';
