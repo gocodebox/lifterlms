@@ -162,6 +162,9 @@ class LLMS_AJAX {
 	 */
 	public function favorite_object() {
 
+		// The favorites JS already sends the nonce, so this is backward compatible.
+		check_ajax_referer( self::NONCE );
+
 		// Grab the data if it exists.
 		$user_action = llms_filter_input_sanitize_string( INPUT_POST, 'user_action' );
 		$object_id   = llms_filter_input( INPUT_POST, 'object_id', FILTER_SANITIZE_NUMBER_INT );
@@ -169,6 +172,11 @@ class LLMS_AJAX {
 		$user_id     = get_current_user_id();
 		$student     = llms_get_student( $user_id );
 		if ( is_null( $object_id ) || ! $student ) {
+			return;
+		}
+
+		// The favorites system only supports the "lesson" object type.
+		if ( ! in_array( $object_type, array( 'lesson' ), true ) ) {
 			return;
 		}
 

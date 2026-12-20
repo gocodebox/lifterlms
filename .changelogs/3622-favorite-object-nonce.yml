@@ -1,0 +1,3 @@
+significance: patch
+type: security
+entry: "Verified the ajax nonce and restricted the object type in the favorite object ajax handler so cross-site requests can no longer toggle a student's favorites."
