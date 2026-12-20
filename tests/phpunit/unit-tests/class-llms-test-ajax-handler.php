@@ -798,6 +798,174 @@ class LLMS_Test_AJAX_Handler extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test the per-object capability check in LLMS_AJAX_Handler::update_student_enrollment().
+	 *
+	 * A user with manage_lifterlms who cannot edit the target post must die without a response.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_update_student_enrollment_requires_edit_cap() {
+
+		$student = $this->get_mock_student();
+
+		// LMS Manager has manage_lifterlms but cannot edit a post that does not exist.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'lms_manager' ) ) );
+
+		$request = array(
+			'status'     => 'add',
+			'student_id' => $student->get( 'id' ),
+			'post_id'    => 99999,
+		);
+
+		$caught = false;
+		ob_start(); // Closed by _wp_die_handler().
+		try {
+			LLMS_AJAX_Handler::update_student_enrollment( $request );
+		} catch ( WPAjaxDieContinueException $e ) {
+			$caught = true;
+		}
+
+		$this->assertTrue( $caught, 'Expected wp_die() when the user cannot edit the target post.' );
+	}
+
+	/**
+	 * Test the per-object capability checks in LLMS_AJAX_Handler::bulk_enroll_membership_into_course().
+	 *
+	 * A user with manage_lifterlms who cannot edit the membership or the course must die without a response.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_bulk_enroll_membership_into_course_requires_edit_cap() {
+
+		// LMS Manager has manage_lifterlms but cannot edit a membership that does not exist.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'lms_manager' ) ) );
+
+		$caught = false;
+		ob_start(); // Closed by _wp_die_handler().
+		try {
+			LLMS_AJAX_Handler::bulk_enroll_membership_into_course(
+				array(
+					'post_id'   => 99999,
+					'course_id' => 99999,
+				)
+			);
+		} catch ( WPAjaxDieContinueException $e ) {
+			$caught = true;
+		}
+		$this->assertTrue( $caught, 'Expected wp_die() when the user cannot edit the membership.' );
+
+		// Can edit the membership but not the course.
+		$membership = $this->factory->post->create( array( 'post_type' => 'llms_membership' ) );
+
+		$caught = false;
+		ob_start(); // Closed by _wp_die_handler().
+		try {
+			LLMS_AJAX_Handler::bulk_enroll_membership_into_course(
+				array(
+					'post_id'   => $membership,
+					'course_id' => 99999,
+				)
+			);
+		} catch ( WPAjaxDieContinueException $e ) {
+			$caught = true;
+		}
+		$this->assertTrue( $caught, 'Expected wp_die() when the user cannot edit the course.' );
+	}
+
+	/**
+	 * Test the per-object capability check in LLMS_AJAX_Handler::bulk_enroll_students().
+	 *
+	 * A user with manage_lifterlms who cannot edit the target post must die without a response.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_bulk_enroll_students_requires_edit_cap() {
+
+		$student = $this->get_mock_student();
+
+		// LMS Manager has manage_lifterlms but cannot edit a post that does not exist.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'lms_manager' ) ) );
+
+		$caught = false;
+		ob_start(); // Closed by _wp_die_handler().
+		try {
+			LLMS_AJAX_Handler::bulk_enroll_students(
+				array(
+					'post_id'     => 99999,
+					'student_ids' => array( $student->get( 'id' ) ),
+				)
+			);
+		} catch ( WPAjaxDieContinueException $e ) {
+			$caught = true;
+		}
+		$this->assertTrue( $caught, 'Expected wp_die() when the user cannot edit the target post.' );
+
+		// An administrator who can edit the course can still enroll students.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$course = $this->factory->course->create();
+
+		LLMS_AJAX_Handler::bulk_enroll_students(
+			array(
+				'post_id'     => $course,
+				'student_ids' => array( $student->get( 'id' ) ),
+			)
+		);
+
+		$this->assertTrue( $student->is_enrolled( $course ) );
+	}
+
+	/**
+	 * Test the per-object capability check in LLMS_AJAX_Handler::membership_remove_auto_enroll_course().
+	 *
+	 * A user with manage_lifterlms who cannot edit the membership must die without a response.
+	 *
+	 * @since [version]
+	 *
+	 * @return void
+	 */
+	public function test_membership_remove_auto_enroll_course_requires_edit_cap() {
+
+		// LMS Manager has manage_lifterlms but cannot edit a membership that does not exist.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'lms_manager' ) ) );
+
+		$caught = false;
+		ob_start(); // Closed by _wp_die_handler().
+		try {
+			LLMS_AJAX_Handler::membership_remove_auto_enroll_course(
+				array(
+					'post_id'   => 99999,
+					'course_id' => 99999,
+				)
+			);
+		} catch ( WPAjaxDieContinueException $e ) {
+			$caught = true;
+		}
+		$this->assertTrue( $caught, 'Expected wp_die() when the user cannot edit the membership.' );
+
+		// An administrator who can edit the membership can still remove an auto enroll course.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$membership = $this->factory->post->create( array( 'post_type' => 'llms_membership' ) );
+		$course     = $this->factory->course->create();
+		$membership = new LLMS_Membership( $membership );
+		$membership->add_auto_enroll_courses( array( $course ) );
+
+		LLMS_AJAX_Handler::membership_remove_auto_enroll_course(
+			array(
+				'post_id'   => $membership->get( 'id' ),
+				'course_id' => $course,
+			)
+		);
+
+		$this->assertEquals( array(), $membership->get_auto_enroll_courses() );
+	}
+
+	/**
 	 * Test the update_student_enrollment() method can perform user's enrollment
 	 *
 	 * @since 3.33.0

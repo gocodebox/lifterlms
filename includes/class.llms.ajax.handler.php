@@ -57,6 +57,10 @@ class LLMS_AJAX_Handler {
 			return new WP_Error( 400, __( 'Missing required parameters', 'lifterlms' ) );
 		}
 
+		if ( ! current_user_can( 'edit_membership', $request['post_id'] ) || ! current_user_can( 'edit_post', $request['course_id'] ) ) {
+			wp_die();
+		}
+
 		do_action( 'llms_membership_do_bulk_course_enrollment', $request['post_id'], $request['course_id'] );
 
 		return array(
@@ -81,6 +85,10 @@ class LLMS_AJAX_Handler {
 
 		if ( empty( $request['post_id'] ) || empty( $request['student_ids'] ) || ! is_array( $request['student_ids'] ) ) {
 			return new WP_Error( 400, __( 'Missing required parameters', 'lifterlms' ) );
+		}
+
+		if ( ! current_user_can( 'edit_post', $request['post_id'] ) ) {
+			wp_die();
 		}
 
 		$post_id = intval( $request['post_id'] );
@@ -437,6 +445,10 @@ class LLMS_AJAX_Handler {
 
 		if ( empty( $request['post_id'] ) || empty( $request['course_id'] ) ) {
 			return new WP_Error( 'error', __( 'Missing required parameters.', 'lifterlms' ) );
+		}
+
+		if ( ! current_user_can( 'edit_membership', $request['post_id'] ) ) {
+			wp_die();
 		}
 
 		$membership = new LLMS_Membership( $request['post_id'] );
@@ -1253,6 +1265,10 @@ class LLMS_AJAX_Handler {
 
 		if ( ! in_array( $request['status'], array( 'add', 'remove', 'delete' ), true ) ) {
 			return new WP_Error( 400, __( 'Invalid status', 'lifterlms' ) );
+		}
+
+		if ( ! current_user_can( 'edit_post', $request['post_id'] ) ) {
+			wp_die();
 		}
 
 		$student_id = intval( $request['student_id'] );

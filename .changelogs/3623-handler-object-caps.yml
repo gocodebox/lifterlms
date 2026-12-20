@@ -1,0 +1,3 @@
+significance: patch
+type: security
+entry: "Added per-object capability checks to four ajax handlers so a user who cannot edit a course or membership can no longer change its enrollments or auto-enrollment courses."
