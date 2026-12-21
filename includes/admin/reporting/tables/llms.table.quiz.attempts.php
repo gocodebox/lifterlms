@@ -110,7 +110,7 @@ class LLMS_Table_Quiz_Attempts extends LLMS_Admin_Table {
 				$value   = '&ndash;';
 				$student = $attempt->get_student();
 				if ( $student ) {
-					$value = $student->get_name();
+					$value = esc_html( $student->get_name() );
 				}
 				break;
 

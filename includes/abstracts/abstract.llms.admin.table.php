@@ -1108,7 +1108,7 @@ abstract class LLMS_Admin_Table extends LLMS_Abstract_Exportable_Admin_Table {
 		if ( ! $text ) {
 			$text = $user_id;
 		}
-		return '<a href="' . esc_url( get_edit_user_link( $user_id ) ) . '">' . $text . '</a>';
+		return '<a href="' . esc_url( get_edit_user_link( $user_id ) ) . '">' . esc_html( $text ) . '</a>';
 	}
 
 	/**
