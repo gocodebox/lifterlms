@@ -123,7 +123,7 @@ function llms_update_300_create_access_plans() {
 				$plan['is_free']                   = 'yes';
 				$plan['sku']                       = ! empty( $plan['sku'] ) ? $plan['sku'] . '-membersonly' : '';
 				$plan['availability']              = 'members';
-				$plan['availability_restrictions'] = unserialize( $meta['_llms_restricted_levels'][0] );
+				$plan['availability_restrictions'] = unserialize( $meta['_llms_restricted_levels'][0], array( 'allowed_classes' => false ) );
 
 				$obj = new LLMS_Access_Plan( 'new', __( 'Members Only', 'lifterlms' ) );
 				foreach ( $plan as $key => $val ) {

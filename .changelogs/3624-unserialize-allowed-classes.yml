@@ -1,3 +1,3 @@
 significance: patch
 type: security
-entry: "Restricted the classes that can be created when quiz attempt question data and legacy quiz data are unserialized."
+entry: "Restricted the classes that can be created when quiz attempt question data and legacy quiz and access plan data are unserialized."
