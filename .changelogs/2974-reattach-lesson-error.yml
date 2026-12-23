@@ -1,0 +1,5 @@
+significance: patch
+type: fixed
+links:
+  - "#2974"
+entry: "Fixed an error in the Course Builder when attaching a lesson that was just detached."
