@@ -1,0 +1,5 @@
+significance: patch
+type: fixed
+links:
+  - "#2932"
+entry: "Added a User setting to webhooks, so a webhook can be given a new owner when its owner was deleted or can't view the delivered data."

@@ -56,7 +56,13 @@ class LLMS_Rest_Admin_Settings_Webhooks {
 
 				add_action( 'admin_print_footer_scripts', array( __CLASS__, 'output_scripts' ) );
 
-				$user_id = $hook ? $hook->get( 'user_id' ) : get_current_user_id();
+				$user_id     = $hook ? (int) $hook->get( 'user_id' ) : get_current_user_id();
+				$owner_notes = '';
+				// Saving is rejected for these owners, so select the current user instead.
+				if ( ! get_user_by( 'id', $user_id ) || ! current_user_can( 'edit_user', $user_id ) || ( $hook && ! LLMS_REST_API()->webhooks()->is_topic_allowed( $hook->get( 'topic' ), $user_id ) ) ) {
+					$user_id     = get_current_user_id();
+					$owner_notes = '<br><strong>' . __( 'The current owner was deleted, is not allowed to use this topic, or is a user you are not allowed to edit. Saving will make you the owner, unless you select another user.', 'lifterlms' ) . '</strong>';
+				}
 
 				$settings[] = array(
 					'title' => __( 'Name', 'lifterlms' ),
@@ -74,6 +80,24 @@ class LLMS_Rest_Admin_Settings_Webhooks {
 					'type'    => 'select',
 					'options' => LLMS_REST_API()->webhooks()->get_statuses(),
 					'value'   => $hook ? $hook->get( 'status' ) : '',
+				);
+
+				$settings[] = array(
+					'title'             => __( 'User', 'lifterlms' ),
+					'class'             => 'llms-select2-student',
+					'desc'              => '<br>' . sprintf(
+						// Translators: %1$s = opening anchor tag to capabilities doc; %2$s closing anchor tag.
+						__( 'The owner is used to determine what user %1$scapabilities%2$s are available to the webhook. Select a user who is allowed to view the delivered data.', 'lifterlms' ),
+						'<a href="https://lifterlms.com/docs/roles-and-capabilities/" target="_blank">',
+						'</a>'
+					) . $owner_notes,
+					'custom_attributes' => array(
+						'data-placeholder' => __( 'Select a user', 'lifterlms' ),
+					),
+					'id'                => 'llms_rest_webhook_user_id',
+					'options'           => llms_make_select2_student_array( array( $user_id ) ),
+					'type'              => 'select',
+					'value'             => $user_id,
 				);
 
 				$topic  = '';

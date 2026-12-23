@@ -102,4 +102,66 @@ class LLMS_REST_Test_Admin_Settings_Page extends LLMS_REST_Unit_Test_Case_Base {
 
 	}
 
+	/**
+	 * The webhook owner field selects the current owner, or the current user when the owner can't be kept.
+	 *
+	 * @return void
+	 */
+	public function test_webhook_owner_field() {
+
+		$get_field = function() {
+			$fields = wp_list_filter( LLMS_Rest_Admin_Settings_Webhooks::get_fields(), array( 'id' => 'llms_rest_webhook_user_id' ) );
+			return reset( $fields );
+		};
+
+		$manager = $this->factory->user->create( array( 'role' => 'lms_manager' ) );
+		$owner   = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$hook    = LLMS_REST_API()->webhooks()->create( array(
+			'topic'        => 'course.created',
+			'delivery_url' => 'https://mock.com',
+			'user_id'      => $owner,
+		) );
+
+		wp_set_current_user( $this->user );
+
+		$action_hook = LLMS_REST_API()->webhooks()->create( array(
+			'topic'        => 'action.my_hook',
+			'delivery_url' => 'https://mock.com',
+		) );
+		// The owner lost access to the topic after the webhook was saved.
+		$action_hook->set( 'user_id', $manager, true );
+
+		// New webhook.
+		$this->mockGetRequest( array( 'add-webhook' => '1' ) );
+		$this->assertEquals( $this->user, $get_field()['options'][0]['key'] );
+
+		// Existing owner.
+		$this->mockGetRequest( array( 'edit-webhook' => $hook->get( 'id' ) ) );
+		$field = $get_field();
+		$this->assertEquals( $owner, $field['options'][0]['key'] );
+		$this->assertStringNotContainsString( 'Saving will make you the owner', $field['desc'] );
+
+		// The owner can't be assigned by the current user.
+		wp_set_current_user( $manager );
+		$field = $get_field();
+		$this->assertEquals( $manager, $field['options'][0]['key'] );
+		$this->assertStringContainsString( 'Saving will make you the owner', $field['desc'] );
+
+		// The owner isn't allowed to use the webhook's topic.
+		$this->mockGetRequest( array( 'edit-webhook' => $action_hook->get( 'id' ) ) );
+		wp_set_current_user( $this->user );
+		$field = $get_field();
+		$this->assertEquals( $this->user, $field['options'][0]['key'] );
+		$this->assertStringContainsString( 'Saving will make you the owner', $field['desc'] );
+		$this->mockGetRequest( array( 'edit-webhook' => $hook->get( 'id' ) ) );
+
+		// Deleted owner.
+		wp_set_current_user( $this->user );
+		wp_delete_user( $owner );
+		$field = $get_field();
+		$this->assertEquals( $this->user, $field['options'][0]['key'] );
+		$this->assertStringContainsString( 'Saving will make you the owner', $field['desc'] );
+
+	}
+
 }
