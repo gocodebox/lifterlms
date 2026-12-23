@@ -131,13 +131,24 @@ class LLMS_REST_Admin_Form_Controller {
 			'secret'       => llms_filter_input_sanitize_string( INPUT_POST, 'llms_rest_webhook_secret' ),
 		);
 
+		// When no owner is submitted the current user becomes the owner.
+		$user_id = absint( llms_filter_input( INPUT_POST, 'llms_rest_webhook_user_id', FILTER_SANITIZE_NUMBER_INT ) );
+		if ( $user_id ) {
+			$data['user_id'] = $user_id;
+		}
+
 		if ( 'action' === $data['topic'] ) {
 			$data['topic'] .= '.' . llms_filter_input_sanitize_string( INPUT_POST, 'llms_rest_webhook_action' );
 		}
 
 		$hook_id = llms_filter_input( INPUT_POST, 'llms_rest_webhook_id', FILTER_SANITIZE_NUMBER_INT );
 
-		if ( ! $hook_id ) {
+		// Payloads are built with the owner's capabilities, so only allow owners the current user can edit.
+		if ( $user_id && ! current_user_can( 'edit_user', $user_id ) ) {
+
+			$hook = new WP_Error( 'llms_rest_webhook_invalid_user_id', __( 'You are not allowed to assign this user as the webhook owner.', 'lifterlms' ) );
+
+		} elseif ( ! $hook_id ) {
 
 			$hook = LLMS_REST_API()->webhooks()->create( $data );
 			if ( ! is_wp_error( $hook ) ) {

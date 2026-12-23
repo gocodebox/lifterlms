@@ -87,6 +87,17 @@ class LLMS_REST_Table_Webhooks extends LLMS_Admin_Table {
 				$value = esc_html( llms_trim_string( $webhook->get( $key ), 40 ) );
 				break;
 
+			case 'user_id':
+				$user = get_user_by( 'id', $webhook->get( $key ) );
+				if ( ! $user ) {
+					$value = '<em>' . esc_html__( 'Deleted user', 'lifterlms' ) . '</em>';
+				} elseif ( current_user_can( 'edit_user', $user->ID ) ) {
+					$value = '<a href="' . esc_url( get_edit_user_link( $user->ID ) ) . '">' . esc_html( $user->display_name ) . '</a>';
+				} else {
+					$value = esc_html( $user->display_name );
+				}
+				break;
+
 			default:
 				$value = esc_html( $webhook->get( $key ) );
 
@@ -140,6 +151,7 @@ class LLMS_REST_Table_Webhooks extends LLMS_Admin_Table {
 			'name'         => __( 'Name', 'lifterlms' ),
 			'status'       => __( 'Status', 'lifterlms' ),
 			'topic'        => __( 'Topic', 'lifterlms' ),
+			'user_id'      => __( 'User', 'lifterlms' ),
 			'delivery_url' => __( 'Delivery URL', 'lifterlms' ),
 		);
 

@@ -528,4 +528,110 @@ class LLMS_REST_Test_Admin_Form_Controller extends LLMS_REST_Unit_Test_Case_Base
 
 	}
 
+	/**
+	 * Submit the webhook form to update a webhook.
+	 *
+	 * @param LLMS_REST_Webhook $hook    Webhook object.
+	 * @param int               $user_id WP_User ID to submit as the owner.
+	 * @param array             $data    Additional form data.
+	 * @return true|WP_Error
+	 */
+	private function submit_webhook_owner( $hook, $user_id, $data = array() ) {
+
+		$this->mockPostRequest( array_merge( array(
+			'llms_rest_webhook_nonce'   => wp_create_nonce( 'create-update-webhook' ),
+			'llms_rest_webhook_id'      => $hook->get( 'id' ),
+			'llms_rest_webhook_topic'   => 'course.created',
+			'llms_rest_webhook_user_id' => $user_id,
+		), $data ) );
+
+		return $this->obj->handle_events();
+
+	}
+
+	/**
+	 * A webhook whose owner was deleted delivers data again once it has a new owner.
+	 *
+	 * @return void
+	 */
+	public function test_update_webhook_replaces_deleted_owner() {
+
+		$owner   = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$new     = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$student = $this->factory->student->create();
+		$course  = $this->factory->course->create( array( 'sections' => 0 ) );
+		llms_enroll_student( $student, $course );
+
+		$hook = LLMS_REST_API()->webhooks()->create( array(
+			'delivery_url' => 'https://mock.com',
+			'topic'        => 'enrollment.created',
+			'user_id'      => $owner,
+		) );
+
+		wp_delete_user( $owner );
+		$payload = LLMS_Unit_Test_Util::call_method( $hook, 'get_payload', array( array( $student, $course ) ) );
+		$this->assertEquals( 'llms_rest_unauthorized_request', $payload['code'] );
+
+		$this->assertTrue( $this->submit_webhook_owner( $hook, $new, array( 'llms_rest_webhook_topic' => 'enrollment.created' ) ) );
+
+		$hook = LLMS_REST_API()->webhooks()->get( $hook->get( 'id' ) );
+		$this->assertEquals( $new, $hook->get( 'user_id' ) );
+		$payload = LLMS_Unit_Test_Util::call_method( $hook, 'get_payload', array( array( $student, $course ) ) );
+		$this->assertEquals( $student, $payload['student_id'] );
+		$this->assertEquals( $course, $payload['post_id'] );
+
+	}
+
+	/**
+	 * The user saving the webhook becomes the owner when no owner is submitted.
+	 *
+	 * @return void
+	 */
+	public function test_update_webhook_empty_owner() {
+
+		$hook = LLMS_REST_API()->webhooks()->create( array(
+			'delivery_url' => 'https://mock.com',
+			'topic'        => 'course.created',
+			'user_id'      => $this->factory->user->create( array( 'role' => 'administrator' ) ),
+		) );
+
+		$this->assertTrue( $this->submit_webhook_owner( $hook, '' ) );
+		$this->assertEquals( get_current_user_id(), LLMS_REST_API()->webhooks()->get( $hook->get( 'id' ) )->get( 'user_id' ) );
+
+	}
+
+	/**
+	 * An LMS Manager can only assign owners they are allowed to edit.
+	 *
+	 * @return void
+	 */
+	public function test_webhook_owner_requires_edit_user() {
+
+		$admin      = get_current_user_id();
+		$manager    = $this->factory->user->create( array( 'role' => 'lms_manager' ) );
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+
+		wp_set_current_user( $manager );
+		$hook = LLMS_REST_API()->webhooks()->create( array(
+			'delivery_url' => 'https://mock.com',
+			'topic'        => 'course.created',
+		) );
+
+		$this->assertWPErrorCodeEquals( 'llms_rest_webhook_invalid_user_id', $this->submit_webhook_owner( $hook, $admin ) );
+		$this->assertEquals( $manager, LLMS_REST_API()->webhooks()->get( $hook->get( 'id' ) )->get( 'user_id' ) );
+
+		// The same applies when creating a webhook.
+		$this->mockPostRequest( array(
+			'llms_rest_webhook_nonce'        => wp_create_nonce( 'create-update-webhook' ),
+			'llms_rest_webhook_topic'        => 'course.created',
+			'llms_rest_webhook_delivery_url' => 'https://mock.tld',
+			'llms_rest_webhook_user_id'      => $admin,
+		) );
+		$this->assertWPErrorCodeEquals( 'llms_rest_webhook_invalid_user_id', $this->obj->handle_events() );
+
+		$this->assertTrue( $this->submit_webhook_owner( $hook, $instructor ) );
+		$this->assertEquals( $instructor, LLMS_REST_API()->webhooks()->get( $hook->get( 'id' ) )->get( 'user_id' ) );
+
+	}
+
 }

@@ -662,4 +662,75 @@ class LLMS_REST_Test_Webhooks extends LLMS_REST_Unit_Test_Case_Base {
 
 	}
 
+	/**
+	 * The owner must be an existing user.
+	 *
+	 * @return void
+	 */
+	public function test_owner_must_exist() {
+
+		$user_id = $this->factory->user->create();
+		wp_delete_user( $user_id );
+
+		$ret = $this->webhooks->create( array(
+			'topic'        => 'course.created',
+			'delivery_url' => 'https://mock.com',
+			'user_id'      => $user_id,
+		) );
+		$this->assertWPErrorCodeEquals( 'llms_rest_webhook_invalid_user_id', $ret );
+
+	}
+
+	/**
+	 * A custom action webhook can only be owned by a user who can use the topic.
+	 *
+	 * @return void
+	 */
+	public function test_action_topic_must_be_allowed_for_owner() {
+
+		remove_all_filters( 'llms_rest_webhook_topics' );
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+
+		$data = array(
+			'topic'        => 'action.my_hook',
+			'delivery_url' => 'https://mock.com',
+			'user_id'      => $this->factory->user->create( array( 'role' => 'lms_manager' ) ),
+		);
+		$this->assertWPErrorCodeEquals( 'llms_rest_webhook_invalid_user_id', $this->webhooks->create( $data ) );
+
+		$data['user_id'] = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$this->assertEquals( $data['user_id'], $this->webhooks->create( $data )->get( 'user_id' ) );
+
+	}
+
+	/**
+	 * The webhooks table shows the owner, and when the owner was deleted.
+	 *
+	 * @return void
+	 */
+	public function test_table_user_column() {
+
+		require_once LLMS_REST_API_PLUGIN_DIR . 'includes/admin/tables/class-llms-rest-table-webhooks.php';
+		$table = new LLMS_REST_Table_Webhooks();
+		$owner = $this->factory->user->create( array( 'role' => 'administrator', 'display_name' => 'Owner <b>Name</b>' ) );
+		$hook  = $this->webhooks->create( array(
+			'topic'        => 'course.created',
+			'delivery_url' => 'https://mock.com',
+			'user_id'      => $owner,
+		) );
+
+		$this->assertArrayHasKey( 'user_id', $table->set_columns() );
+
+		// No link for users who can't edit the owner.
+		$name = esc_html( get_userdata( $owner )->display_name );
+		$this->assertEquals( $name, $table->get_data( 'user_id', $hook ) );
+
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertStringContainsString( 'user-edit.php?user_id=' . $owner, $table->get_data( 'user_id', $hook ) );
+
+		wp_delete_user( $owner );
+		$this->assertStringContainsString( 'Deleted user', $table->get_data( 'user_id', $hook ) );
+
+	}
+
 }

@@ -97,8 +97,8 @@ class LLMS_REST_Webhooks extends LLMS_REST_Database_Resource {
 	/**
 	 * Update a webhook.
 	 *
-	 * The user performing the update becomes the webhook's owner, so its topic (new or existing)
-	 * must be allowed for that user.
+	 * The user performing the update becomes the webhook's owner unless a `user_id` is supplied. The topic
+	 * (new or existing) must be allowed for both users.
 	 *
 	 * @since 1.1.3
 	 *
@@ -507,6 +507,17 @@ class LLMS_REST_Webhooks extends LLMS_REST_Database_Resource {
 		if ( isset( $data['topic'] ) && ! $this->is_topic_valid( $data['topic'] ) ) {
 			// Translators: %s = Invalid permission string.
 			return new WP_Error( 'llms_rest_webhook_invalid_topic', sprintf( __( '"%s" is not a valid topic.', 'lifterlms' ), $data['topic'] ) );
+		}
+
+		// Validate the owner.
+		if ( ! empty( $data['user_id'] ) ) {
+			if ( ! get_user_by( 'id', $data['user_id'] ) ) {
+				// Translators: %s = Invalid user id.
+				return new WP_Error( 'llms_rest_webhook_invalid_user_id', sprintf( __( '"%s" is not a valid user ID.', 'lifterlms' ), $data['user_id'] ) );
+			}
+			if ( isset( $data['topic'] ) && ! $this->is_topic_allowed( $data['topic'], $data['user_id'] ) ) {
+				return new WP_Error( 'llms_rest_webhook_invalid_user_id', __( 'Webhooks using a custom "Action" topic must be owned by an administrator.', 'lifterlms' ) );
+			}
 		}
 
 		// Prevent empty / blank values being passed.
