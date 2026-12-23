@@ -38,12 +38,13 @@ export function getParentFieldGroup( clientId ) {
 	const { getBlock, getBlockParentsByBlockName } = select(
 		'core/block-editor'
 	);
-	return getBlock(
-		getBlockParentsByBlockName(
-			clientId,
-			getSupportingParents().map( ( { name } ) => name )
-		)
+	// Get the closest group only, getBlock() accepts a single client ID.
+	const [ parentClientId ] = getBlockParentsByBlockName(
+		clientId,
+		getSupportingParents().map( ( { name } ) => name ),
+		true
 	);
+	return getBlock( parentClientId );
 }
 
 /**
@@ -143,11 +144,8 @@ export default function ( { attributes, clientId, setAttributes } = {} ) {
 
 	const siblingClientId = sibling.clientId;
 
-	// Syncing for confirm group fields.
-	if (
-		attributes.isConfirmationControlField ||
-		attributes.isConfirmationField
-	) {
+	// Sync from the control field only, syncing both ways makes the fields swap values endlessly when they differ.
+	if ( attributes.isConfirmationControlField ) {
 		const groupUpdates = getConfirmGroupUpdates(
 			attributes,
 			sibling.attributes
