@@ -251,4 +251,98 @@ test.describe( 'Course Builder / Attach Existing Lesson', () => {
 		expect( savedSecond.parent_id ).toBe( section.id );
 	} );
 
+	for ( const editorOpen of [ false, true ] ) {
+
+		test( `a detached lesson can be attached again when its editor was ${ editorOpen ? 'open' : 'closed' }`, async ( {
+			page,
+			requestUtils,
+		} ) => {
+
+			const stamp = Date.now();
+			const lessonTitle = `Reattach ${ stamp }`;
+			const newTitle = `Reattached ${ stamp }`;
+			const errors = [];
+
+			page.on( 'pageerror', ( error ) => errors.push( error.message ) );
+
+			const course = await requestUtils.rest( {
+				method: 'POST',
+				path: '/llms/v1/courses',
+				data: {
+					title: `Builder Reattach Course ${ stamp }`,
+					content: 'x',
+					status: 'publish',
+				},
+			} );
+
+			const section = await requestUtils.rest( {
+				method: 'POST',
+				path: '/llms/v1/sections',
+				data: {
+					title: 'Section 1',
+					parent_id: course.id,
+					order: 1,
+				},
+			} );
+
+			const lesson = await requestUtils.rest( {
+				method: 'POST',
+				path: '/llms/v1/lessons',
+				data: {
+					title: lessonTitle,
+					content: 'x',
+					status: 'publish',
+					parent_id: section.id,
+					order: 1,
+				},
+			} );
+
+			await page.goto( `/wp-admin/admin.php?page=llms-course-builder&course_id=${ course.id }` );
+			await page.locator( '.wrap.lifterlms.llms-builder' ).waitFor( { state: 'visible' } );
+
+			const sectionEl = page.locator( `#llms-section-${ section.id }` );
+			const lessonItem = sectionEl.locator( `#llms-lesson-${ lesson.id }` );
+			const editor = page.locator( '#llms-editor-lesson' );
+			const saveBtn = page.locator( '#llms-save-button' );
+
+			await expect( lessonItem ).toBeVisible();
+
+			if ( editorOpen ) {
+				await lessonItem.locator( '.edit-lesson' ).first().click();
+				await expect( editor ).toBeVisible();
+			}
+
+			page.once( 'dialog', ( dialog ) => dialog.accept() );
+			await lessonItem.locator( '.detach--lesson' ).click();
+			await expect( lessonItem ).toHaveCount( 0 );
+			await expect( editor ).toHaveCount( 0 );
+
+			await expect( saveBtn ).toHaveAttribute( 'data-status', 'unsaved', { timeout: 5000 } );
+			await saveBtn.click();
+			await expect( saveBtn ).toHaveAttribute( 'data-status', 'saved', { timeout: 15000 } );
+
+			await attachExistingLessonFromSection( page, sectionEl, lessonTitle );
+			await expect( lessonItem ).toBeVisible( { timeout: 10000 } );
+			await expect( editor ).toBeVisible();
+
+			// Edits must reach the attached lesson, not the detached one.
+			await setContentEditable( editor.locator( '.llms-editable-title' ).first(), newTitle );
+			await expect( lessonItem ).toContainText( newTitle );
+
+			await expect( saveBtn ).toHaveAttribute( 'data-status', 'unsaved', { timeout: 5000 } );
+			await saveBtn.click();
+			await expect( saveBtn ).toHaveAttribute( 'data-status', 'saved', { timeout: 15000 } );
+
+			const saved = await requestUtils.rest( {
+				method: 'GET',
+				path: `/llms/v1/lessons/${ lesson.id }`,
+				params: { context: 'edit' },
+			} );
+			expect( saved.parent_id ).toBe( section.id );
+			expect( saved.title.raw ?? saved.title ).toBe( newTitle );
+			expect( errors ).toEqual( [] );
+		} );
+
+	}
+
 } );

@@ -96,6 +96,22 @@ define( [
 		},
 
 		/**
+		 * Remove the view and its global event listeners.
+		 *
+		 * Without this, the view of a detached lesson still reacts when the same lesson is attached again.
+		 *
+		 * @since [version]
+		 *
+		 * @return {Object} Instance of the view.
+		 */
+		remove: function() {
+
+			Backbone.pubSub.off( null, null, this );
+			return Backbone.View.prototype.remove.apply( this, arguments );
+
+		},
+
+		/**
 		 * Listen for quiz model ID changes so the displayed quiz ID updates after save.
 		 *
 		 * @since 10.1.0
