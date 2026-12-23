@@ -207,13 +207,19 @@ class LLMS_Hasher {
 	 * Decode a hashed string to get the original number
 	 *
 	 * @param    [type] $hash  encoded hash string
-	 * @return   int
+	 * @return   int           original number, or 0 when the string is too long to be a hash
 	 * @since    3.16.7
 	 * @version  3.16.10
 	 */
 	public static function unhash( $hash ) {
 
-		$len       = strlen( $hash );
+		$len = strlen( $hash );
+
+		// The longest string created by hash() has 5 characters, longer ones overflow the calculation below.
+		if ( $len > 5 ) {
+			return 0;
+		}
+
 		$ceil      = pow( 62, $len );
 		$mmiprimes = array_values( self::$golden_primes );
 		$mmi       = $mmiprimes[ $len ];

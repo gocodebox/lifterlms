@@ -40,4 +40,33 @@ class LLMS_Test_Hasher extends LLMS_UnitTestCase {
 
 	}
 
+	/**
+	 * Test unhash() returns 0 for strings longer than any hash created by hash().
+	 *
+	 * @since [version]
+	 *
+	 * @dataProvider provider_long_strings
+	 *
+	 * @param string $string String to decode.
+	 * @return void
+	 */
+	public function test_unhash_long_strings( $string ) {
+		$this->assertSame( 0, LLMS_Hasher::unhash( $string ) );
+	}
+
+	/**
+	 * Data provider: strings that are too long to be a hash.
+	 *
+	 * @since [version]
+	 *
+	 * @return array[]
+	 */
+	public function provider_long_strings() {
+		return array(
+			'one character too long'     => array( 'zzzzzz' ),
+			'longer than the prime list' => array( 'zzzzzzzzzzz' ),
+			'modulo by zero'             => array( '999999999999999999999' ),
+		);
+	}
+
 }

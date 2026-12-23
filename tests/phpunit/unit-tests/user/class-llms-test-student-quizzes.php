@@ -158,6 +158,9 @@ class LLMS_Test_Student_Quizzes extends LLMS_UnitTestCase {
 		// Key doesn't exist.
 		$this->assertFalse( $student->quizzes()->get_attempt_by_key( 'FAKE' ) );
 
+		// Key is too long to be real.
+		$this->assertFalse( $student->quizzes()->get_attempt_by_key( '999999999999999999999' ) );
+
 		// ID exists but Wrong student.
 		wp_set_current_user( $this->factory->user->create() );
 		$this->assertFalse( $student->quizzes()->get_attempt_by_id( $attempt->get( 'id' ) ) );

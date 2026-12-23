@@ -1,0 +1,5 @@
+significance: patch
+type: fixed
+links:
+  - "#2746"
+entry: "Fixed a fatal error on the quiz results page when the attempt key in the URL is too long."
