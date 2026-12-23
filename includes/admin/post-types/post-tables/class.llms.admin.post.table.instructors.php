@@ -38,6 +38,8 @@ class LLMS_Admin_Post_Table_Instructors {
 		}
 
 		add_action( 'pre_get_posts', array( $this, 'pre_get_posts' ) );
+		add_filter( 'posts_where', array( $this, 'limit_posts_where' ), 10, 2 );
+		add_filter( 'wp_count_posts', array( $this, 'limit_post_counts' ), 10, 2 );
 	}
 
 	/**
@@ -78,6 +80,105 @@ class LLMS_Admin_Post_Table_Instructors {
 	}
 
 	/**
+	 * Determine if the current user should only find their own posts in the post table
+	 *
+	 * `current_user_can()` is not used here: LifterLMS grants `edit_others_*`
+	 * to instructors whenever the check carries no post ID.
+	 *
+	 * @since [version]
+	 *
+	 * @param string $post_type Post type name.
+	 * @return bool
+	 */
+	private function is_limited_to_own_posts( $post_type ) {
+
+		if ( ! in_array( $post_type, $this->post_types, true ) || is_super_admin() ) {
+			return false;
+		}
+
+		$cap = get_post_type_object( $post_type )->cap->edit_others_posts;
+
+		return empty( wp_get_current_user()->allcaps[ $cap ] );
+	}
+
+	/**
+	 * Retrieve the SQL condition matching posts the current user is the author or an instructor of
+	 *
+	 * The author is included because posts without saved instructors use the author as the instructor.
+	 *
+	 * @since [version]
+	 *
+	 * @return string
+	 */
+	private function get_own_posts_sql() {
+
+		global $wpdb;
+
+		return $wpdb->prepare(
+			"( {$wpdb->posts}.post_author = %d OR {$wpdb->posts}.ID IN (
+				SELECT post_id FROM {$wpdb->postmeta}
+				WHERE meta_key = '_llms_instructors' AND meta_value LIKE %s
+			) )",
+			get_current_user_id(),
+			'%' . $wpdb->esc_like( $this->get_serialized_id( get_current_user_id() ) ) . '%'
+		);
+	}
+
+	/**
+	 * Limit the post table to the current user's posts when they can't edit the posts of others
+	 *
+	 * @since [version]
+	 *
+	 * @param string   $where The WHERE clause of the query.
+	 * @param WP_Query $query The WP_Query instance.
+	 * @return string
+	 */
+	public function limit_posts_where( $where, $query ) {
+
+		if ( is_admin() && $query->is_main_query() && $this->is_limited_to_own_posts( $query->get( 'post_type' ) ) ) {
+			$where .= ' AND ' . $this->get_own_posts_sql();
+		}
+
+		return $where;
+	}
+
+	/**
+	 * Limit the counts above the post table to the posts the current user can find in the table
+	 *
+	 * @since [version]
+	 *
+	 * @param stdClass $counts    Number of posts for each post status.
+	 * @param string   $post_type Post type name.
+	 * @return stdClass
+	 */
+	public function limit_post_counts( $counts, $post_type ) {
+
+		$screen = is_admin() && function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || 'edit-' . $post_type !== $screen->id || ! $this->is_limited_to_own_posts( $post_type ) ) {
+			return $counts;
+		}
+
+		global $wpdb;
+
+		// Like WordPress does for the post table, leave out private posts of other authors.
+		$private = '';
+		if ( ! current_user_can( get_post_type_object( $post_type )->cap->read_private_posts ) ) {
+			$private = $wpdb->prepare( " AND ( post_status != 'private' OR post_author = %d )", get_current_user_id() );
+		}
+
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- The conditions are prepared above.
+		$results = $wpdb->get_results(
+			$wpdb->prepare( "SELECT post_status, COUNT( * ) AS num_posts FROM {$wpdb->posts} WHERE post_type = %s", $post_type ) .
+			' AND ' . $this->get_own_posts_sql() . $private . ' GROUP BY post_status'
+		); // db call ok; no-cache ok.
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
+
+		$limited = array_fill_keys( array_keys( (array) $counts ), 0 );
+
+		return (object) array_merge( $limited, wp_list_pluck( $results, 'num_posts', 'post_status' ) );
+	}
+
+	/**
 	 * Ensure that the "Mine" view quick link at the top of the table displays the correct number
 	 * Most of this is based on WordPress core functions found in wp-admin/includes/class-wp-posts-list-table.php
 	 *
@@ -92,7 +193,14 @@ class LLMS_Admin_Post_Table_Instructors {
 	 */
 	public function get_views( $views ) {
 
-		$post_type       = llms_filter_input_sanitize_string( INPUT_GET, 'post_type' );
+		$post_type = llms_filter_input_sanitize_string( INPUT_GET, 'post_type' );
+
+		// "All" already lists only the user's own posts.
+		if ( $this->is_limited_to_own_posts( $post_type ) ) {
+			unset( $views['mine'] );
+			return $views;
+		}
+
 		$current_user_id = get_current_user_id();
 		$exclude_states  = get_post_stati(
 			array(

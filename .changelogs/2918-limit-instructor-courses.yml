@@ -1,0 +1,5 @@
+significance: minor
+type: changed
+entry: "The Courses and Memberships lists in the admin now only show Instructors and Instructor's Assistants the courses and memberships they are the author or an instructor of."
+links:
+  - "#2918"
