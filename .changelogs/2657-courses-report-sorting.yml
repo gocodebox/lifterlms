@@ -1,0 +1,5 @@
+significance: patch
+type: fixed
+links:
+  - "#2657"
+entry: "Fixed courses without a calculated average missing from the Courses report when sorting by Average Progress or Average Grade, and sorting by Average Grade using the average progress instead."

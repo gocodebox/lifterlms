@@ -222,12 +222,13 @@ class LLMS_Table_Courses extends LLMS_Admin_Table {
 
 		}
 
-		if ( 'progress' === $this->orderby ) {
-			$query_args['meta_key'] = '_llms_average_progress';
-			$query_args['orderby']  = 'meta_value_num';
-		} elseif ( 'grade' === $this->orderby ) {
-			$query_args['meta_key'] = '_llms_average_progress';
-			$query_args['orderby']  = 'meta_value_num';
+		$calculated = array(
+			'progress' => '_llms_average_progress',
+			'grade'    => '_llms_average_grade',
+		);
+		if ( isset( $calculated[ $this->orderby ] ) ) {
+			$query_args['llms_calculated_meta_key'] = $calculated[ $this->orderby ];
+			add_filter( 'posts_clauses', array( $this, 'sort_by_calculated_value' ), 10, 2 );
 		}
 
 		if ( isset( $args['search'] ) ) {
@@ -254,6 +255,8 @@ class LLMS_Table_Courses extends LLMS_Admin_Table {
 
 		}
 
+		remove_filter( 'posts_clauses', array( $this, 'sort_by_calculated_value' ) );
+
 		$this->max_pages = $query->max_num_pages;
 
 		if ( $this->max_pages > $this->current_page ) {
@@ -261,6 +264,42 @@ class LLMS_Table_Courses extends LLMS_Admin_Table {
 		}
 
 		$this->tbody_data = $query->posts;
+
+	}
+
+	/**
+	 * Sort the courses query by a calculated value stored in the course's metadata.
+	 *
+	 * Courses whose value hasn't been calculated yet don't have the metadata. Sorting with the
+	 * `meta_key` query argument would remove them from the results.
+	 *
+	 * @since [version]
+	 *
+	 * @param string[] $clauses Clauses of the query.
+	 * @param WP_Query $query   Query object.
+	 * @return string[]
+	 */
+	public function sort_by_calculated_value( $clauses, $query ) {
+
+		$meta_key = $query->get( 'llms_calculated_meta_key' );
+		if ( ! $meta_key ) {
+			return $clauses;
+		}
+
+		global $wpdb;
+
+		$order = 'DESC' === strtoupper( $this->order ) ? 'DESC' : 'ASC';
+
+		$clauses['join'] .= $wpdb->prepare( " LEFT JOIN {$wpdb->postmeta} AS llms_calculated ON ( {$wpdb->posts}.ID = llms_calculated.post_id AND llms_calculated.meta_key = %s )", $meta_key );
+
+		// Many courses can share a value, the ID keeps their order the same on every page.
+		$clauses['orderby'] = "COALESCE( llms_calculated.meta_value, 0 ) + 0 {$order}, {$wpdb->posts}.ID {$order}";
+
+		if ( ! $clauses['groupby'] ) {
+			$clauses['groupby'] = "{$wpdb->posts}.ID";
+		}
+
+		return $clauses;
 
 	}
 
