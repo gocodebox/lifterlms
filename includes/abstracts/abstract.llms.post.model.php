@@ -844,6 +844,7 @@ abstract class LLMS_Post_Model implements JsonSerializable {
 	 * @since 3.17.5 Unknown.
 	 * @since 7.7.0 Added function to get provider support.
 	 * @since 11.1.0 Embed `youtube.com/embed/` and `youtube-nocookie.com/embed/` URLs.
+	 * @since [version] Embed Bunny Stream URLs.
 	 *
 	 * @param string $type Optional. Embed type [video|audio]. Default is 'video'.
 	 * @param string $prop Optional. Postmeta property name. Default is empty string.
@@ -860,6 +861,9 @@ abstract class LLMS_Post_Model implements JsonSerializable {
 			$this->get_provider_support( $url );
 
 			$ret = $this->get_youtube_embed( $url );
+			if ( ! $ret ) {
+				$ret = $this->get_bunny_stream_embed( $url );
+			}
 			if ( ! $ret ) {
 				$ret = wp_oembed_get( sanitize_url( $url ) );
 			}
@@ -913,6 +917,90 @@ abstract class LLMS_Post_Model implements JsonSerializable {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Get the player iframe for a Bunny Stream video URL.
+	 *
+	 * Accepts `iframe.mediadelivery.net` (legacy player) and `player.mediadelivery.net` URLs with an
+	 * `/embed/` or `/play/` path. The iframe is built directly instead of through Bunny's oEmbed endpoint,
+	 * which rejects the server-side request for libraries with allowed domains or token authentication.
+	 *
+	 * When a token authentication key is saved for the video's library (LifterLMS > Settings > Security,
+	 * the `LLMS_BUNNY_STREAM_TOKEN_KEY` constant, or the `llms_bunny_stream_token_key` filter), the URL
+	 * is signed on every render.
+	 *
+	 * @since [version]
+	 *
+	 * @param string $url Video URL.
+	 * @return string|false Embed HTML, or `false` if the URL isn't a Bunny Stream video URL.
+	 */
+	private function get_bunny_stream_embed( $url ) {
+
+		if ( ! preg_match( '#^https?://(iframe|player)\.mediadelivery\.net/(?:embed|play)/(\d+)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?\#]|$)#i', $url, $matches ) ) {
+			return false;
+		}
+
+		$host       = strtolower( $matches[1] );
+		$library_id = $matches[2];
+		$video_id   = strtolower( $matches[3] );
+
+		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+		unset( $query['token'], $query['expires'] );
+
+		$only = trim( (string) get_option( 'lifterlms_bunny_stream_library_id', '' ) );
+		$key  = ( '' === $only || $library_id === $only ) ? trim( (string) llms_get_secure_option( 'LLMS_BUNNY_STREAM_TOKEN_KEY', '', 'lifterlms_bunny_stream_token_key' ) ) : '';
+
+		/**
+		 * Filters the token authentication key used to sign a Bunny Stream embed.
+		 *
+		 * Return an empty string to embed the video unsigned.
+		 *
+		 * @since [version]
+		 *
+		 * @param string          $key        Token authentication key of the video's library, or an empty string.
+		 * @param string          $library_id Bunny Stream library ID.
+		 * @param LLMS_Post_Model $llms_post  The LLMS_Post_Model instance.
+		 */
+		$key = apply_filters( 'llms_bunny_stream_token_key', $key, $library_id, $this );
+
+		if ( $key ) {
+
+			/**
+			 * Filters the number of seconds a signed Bunny Stream embed URL stays valid.
+			 *
+			 * @since [version]
+			 *
+			 * @param int             $ttl        Seconds.
+			 * @param string          $library_id Bunny Stream library ID.
+			 * @param LLMS_Post_Model $llms_post  The LLMS_Post_Model instance.
+			 */
+			$expires          = time() + absint( apply_filters( 'llms_bunny_stream_token_ttl', max( 300, absint( get_option( 'lifterlms_bunny_stream_token_ttl', HOUR_IN_SECONDS ) ) ), $library_id, $this ) );
+			$query['token']   = hash( 'sha256', $key . $video_id . $expires );
+			$query['expires'] = $expires;
+
+			/**
+			 * Filters whether to ask page caching plugins not to cache a page with a signed Bunny Stream embed.
+			 *
+			 * A cached page would keep serving the embed after its token expires.
+			 *
+			 * @since [version]
+			 *
+			 * @param bool            $disable   Whether to define `DONOTCACHEPAGE`.
+			 * @param LLMS_Post_Model $llms_post The LLMS_Post_Model instance.
+			 */
+			if ( ! defined( 'DONOTCACHEPAGE' ) && apply_filters( 'llms_bunny_stream_disable_page_cache', true, $this ) ) {
+				define( 'DONOTCACHEPAGE', true );
+			}
+		}
+
+		$src = add_query_arg( rawurlencode_deep( $query ), sprintf( 'https://%1$s.mediadelivery.net/embed/%2$s/%3$s', $host, $library_id, $video_id ) );
+
+		return sprintf(
+			'<iframe src="%1$s" title="%2$s" loading="lazy" style="border:0;" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>',
+			esc_url( $src ),
+			esc_attr( $this->get( 'title' ) )
+		);
 	}
 
 	/**
