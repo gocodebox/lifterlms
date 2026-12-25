@@ -2483,7 +2483,18 @@ class LLMS_Test_LLMS_Order extends LLMS_PostModelUnitTestCase {
 		$this->assertEquals( strtotime( '2030-11-03 07:30:00 UTC' ), $order->get_recurring_payment_due_date_for_scheduler() );
 
 		$order->maybe_schedule_payment( false );
-		$this->assertEquals( strtotime( '2030-11-03 07:30:00 UTC' ), $order->get_next_scheduled_action_time( 'llms_charge_recurring_payment' ) );
+
+		// Check the stored GMT date: PHP < 8.1 loses the second 01:30 when Action Scheduler converts the schedule to local time.
+		global $wpdb;
+		$this->assertEquals(
+			'2030-11-03 07:30:00',
+			$wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT scheduled_date_gmt FROM {$wpdb->actionscheduler_actions} WHERE hook = 'llms_charge_recurring_payment' AND status = 'pending' AND args = %s",
+					wp_json_encode( array( 'order_id' => $order->get( 'id' ) ) )
+				)
+			)
+		);
 
 	}
 
