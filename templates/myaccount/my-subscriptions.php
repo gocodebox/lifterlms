@@ -45,7 +45,7 @@ defined( 'ABSPATH' ) || exit;
 					</td>
 					<td data-label="<?php esc_attr_e( 'Next Payment', 'lifterlms' ); ?>: ">
 						<?php if ( $order->has_scheduled_payment() ) : ?>
-							<?php echo esc_html( $order->get_next_payment_due_date( 'F j, Y' ) ); ?>
+							<?php echo esc_html( $order->get_next_payment_due_date( get_option( 'date_format' ) ) ); ?>
 						<?php else : ?>
 							&ndash;
 						<?php endif; ?>
