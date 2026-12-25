@@ -7,7 +7,7 @@
  * @package LifterLMS/Shortcodes/Classes
  *
  * @since 1.0.0
- * @version 7.0.1
+ * @version 10.3.2
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -76,15 +76,7 @@ class LLMS_Shortcode_Checkout {
 				 * @since 4.2.0
 				 */
 				if ( apply_filters( 'llms_display_checkout_form_enrolled_students_notice', true, $atts['plan'] ) ) {
-					llms_print_notice(
-						sprintf(
-							// Translators: %2$s = The product type (course/membership); %1$s = product permalink.
-							__( 'You already have access to this %2$s! Visit your dashboard <a href="%1$s">here.</a>', 'lifterlms' ),
-							llms_get_page_url( 'myaccount' ),
-							$atts['product']->get_post_type_label()
-						),
-						'notice'
-					);
+					llms_print_notice( llms_get_already_enrolled_message( $atts['plan'] ), 'notice' );
 				}
 
 				/**
@@ -193,6 +185,7 @@ class LLMS_Shortcode_Checkout {
 	 * @since 5.9.0 Stop using deprecated `FILTER_SANITIZE_STRING`.
 	 * @since 7.0.0 Fixed unclosed `div.llms-checkout-wrapper` on empty cart.
 	 * @since 7.0.1 Fixed issue encountered when trying to confirm payment for a non-existent order.
+	 * @since 11.1.0 Require a published product.
 	 *
 	 * @param array $atts Shortcode atts from originating shortcode.
 	 * @return void
@@ -201,9 +194,14 @@ class LLMS_Shortcode_Checkout {
 
 		global $wp;
 
-		$atts = $atts ? $atts : array();
-
-		$atts['cols'] = isset( $atts['cols'] ) ? $atts['cols'] : 2;
+		// Only `cols` is a public shortcode attribute. Other template variables are set below.
+		$atts = shortcode_atts(
+			array(
+				'cols' => 2,
+			),
+			$atts ? $atts : array(),
+			'lifterlms_checkout'
+		);
 
 		self::$uid = get_current_user_id();
 
@@ -246,8 +244,8 @@ class LLMS_Shortcode_Checkout {
 
 			$plan_id = llms_filter_input( INPUT_GET, 'plan', FILTER_SANITIZE_NUMBER_INT );
 
-			// Only retrieve if plan is a llms_access_plan and is published.
-			if ( 0 === strcmp( get_post_status( $plan_id ), 'publish' ) && 0 === strcmp( get_post_type( $plan_id ), 'llms_access_plan' ) ) {
+			// Only retrieve if plan is a published llms_access_plan for a published product.
+			if ( 0 === strcmp( get_post_status( $plan_id ), 'publish' ) && 0 === strcmp( get_post_type( $plan_id ), 'llms_access_plan' ) && 'publish' === get_post_status( get_post_meta( $plan_id, '_llms_product_id', true ) ) ) {
 
 				$coupon = llms()->session->get( 'llms_coupon' );
 

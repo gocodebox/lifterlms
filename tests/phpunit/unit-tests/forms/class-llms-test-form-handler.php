@@ -441,6 +441,89 @@ class LLMS_Test_Form_Handler extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test submitting an email address change without providing, or with wrong current password
+	 *
+	 * @since 11.1.0
+	 *
+	 * @return void
+	 */
+	public function test_submit_account_update_email_change() {
+
+		$args = $this->get_data_for_form_submit(
+			array(
+				'display_name' => 'Disp', // Required on update.
+			)
+		);
+
+		// Register.
+		$user_id = $this->handler->submit( $args, 'checkout' );
+
+		$this->assertTrue( is_int( $user_id ) );
+		$user = new WP_User( $user_id );
+
+		// Update.
+		wp_set_current_user( $user_id );
+
+		// Change the email address without providing the current password.
+		$args['email_address']         = uniqid( 'fake-' ) . '@mock.tld';
+		$args['email_address_confirm'] = $args['email_address'];
+		unset( $args['password'], $args['password_confirm'] );
+
+		$ret = $this->handler->submit( $args, 'account' );
+		$this->assertIsWPError( $ret );
+		$this->assertWPErrorCodeEquals( 'llms-form-missing-required', $ret );
+		$this->assertWPErrorMessageEquals( 'Current Password is a required field.', $ret );
+
+		// Provide a wrong current password.
+		$args['password_current'] = '12345678-wrong';
+		$ret = $this->handler->submit( $args, 'account' );
+		$this->assertIsWPError( $ret );
+		$this->assertWPErrorCodeEquals( 'llms-form-field-invalid', $ret );
+		$this->assertWPErrorMessageEquals( 'The submitted password was not correct.', $ret );
+
+		// Provide the correct current password.
+		$args['password_current'] = '12345678';
+		$this->assertSame( $user_id, $this->handler->submit( $args, 'account' ) );
+
+		$user = new WP_User( $user_id );
+		$this->assertEquals( $args['email_address'], $user->user_email );
+
+	}
+
+	/**
+	 * Test submitting an account update with an unchanged email address and no current password
+	 *
+	 * @since 11.1.0
+	 *
+	 * @return void
+	 */
+	public function test_submit_account_update_unchanged_email_no_current_password() {
+
+		$args = $this->get_data_for_form_submit(
+			array(
+				'display_name' => 'Disp', // Required on update.
+			)
+		);
+
+		// Register.
+		$user_id = $this->handler->submit( $args, 'checkout' );
+
+		$this->assertTrue( is_int( $user_id ) );
+		$user = new WP_User( $user_id );
+
+		// Update without changing the email address or the password.
+		wp_set_current_user( $user_id );
+		$args['first_name'] = 'Maude';
+		unset( $args['password'], $args['password_confirm'] );
+
+		$this->assertSame( $user_id, $this->handler->submit( $args, 'account' ) );
+
+		$user = new WP_User( $user_id );
+		$this->assertEquals( 'Maude', $user->first_name );
+
+	}
+
+	/**
 	 * Test submit() with a country that doesn't require states.
 	 *
 	 * @since 5.0.0
@@ -569,6 +652,191 @@ class LLMS_Test_Form_Handler extends LLMS_UnitTestCase {
 
 		// Re-enable user generation.
 		remove_filter( 'pre_option_lifterlms_registration_generate_username', '__return_empty_string' );
+	}
+
+	/**
+	 * Append a text field block to a form.
+	 *
+	 * @since 10.0.8
+	 *
+	 * @param string $location Form location ID.
+	 * @param array  $attrs    Block attributes.
+	 * @return void
+	 */
+	private function append_field_to_form( $location, $attrs ) {
+
+		$forms     = LLMS_Forms::instance();
+		$forms->create( $location, true );
+		$form_post = $forms->get_form_post( $location );
+
+		$form_post->post_content .= sprintf( '<!-- wp:llms/form-field-text %s /-->', wp_json_encode( $attrs ) );
+		wp_update_post( $form_post );
+
+	}
+
+	/**
+	 * A field that stores to a protected user property prevents the submission.
+	 *
+	 * @since 10.0.8
+	 *
+	 * @return void
+	 */
+	public function test_submit_registration_blocks_protected_field() {
+
+		$this->append_field_to_form(
+			'registration',
+			array(
+				'id'             => 'llms-evil-role',
+				'name'           => 'llms_evil_role',
+				'field'          => 'text',
+				'data_store'     => 'users',
+				'data_store_key' => 'role',
+			)
+		);
+
+		$args = $this->get_data_for_form_submit( array( 'llms_evil_role' => 'administrator' ) );
+		$ret  = $this->handler->submit( $args, 'registration' );
+
+		$this->assertIsWPError( $ret );
+		$this->assertWPErrorCodeEquals( 'llms-form-protected-field', $ret );
+
+		// No user was created.
+		$this->assertFalse( get_user_by( 'email', $args['email_address'] ) );
+
+	}
+
+	/**
+	 * A field that stores to the user's ID cannot turn a registration into an update of an existing user.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_submit_registration_blocks_user_id_field() {
+
+		$admin_id = $this->factory->user->create(
+			array(
+				'role'       => 'administrator',
+				'user_email' => 'victim-admin@mock.tld',
+			)
+		);
+
+		$this->append_field_to_form(
+			'registration',
+			array(
+				'id'             => 'llms-x',
+				'name'           => 'llms_x',
+				'field'          => 'text',
+				'data_store'     => 'users',
+				'data_store_key' => 'ID',
+			)
+		);
+
+		// The guard can't be removed with the filter.
+		add_filter( 'llms_form_protected_user_fields', '__return_empty_array' );
+
+		wp_set_current_user( 0 );
+		$args = $this->get_data_for_form_submit( array( 'llms_x' => (string) $admin_id ) );
+		$ret  = $this->handler->submit( $args, 'registration' );
+
+		remove_filter( 'llms_form_protected_user_fields', '__return_empty_array' );
+
+		$this->assertWPErrorCodeEquals( 'llms-form-protected-field', $ret );
+		$this->assertFalse( get_user_by( 'email', $args['email_address'] ) );
+
+		clean_user_cache( $admin_id );
+		$victim = get_userdata( $admin_id );
+		$this->assertSame( 'victim-admin@mock.tld', $victim->user_email );
+		$this->assertSame( array( 'administrator' ), array_values( $victim->roles ) );
+
+		// Registration data never selects an existing user.
+		$prepared = LLMS_Unit_Test_Util::call_method(
+			$this->handler,
+			'prepare_data_for_insert',
+			array(
+				$args,
+				array(
+					array( 'name' => 'llms_x', 'type' => 'text', 'data_store' => 'users', 'data_store_key' => 'ID' ),
+				),
+				'registration',
+			)
+		);
+		$this->assertArrayNotHasKey( 'ID', $prepared['users'] );
+
+	}
+
+	/**
+	 * A legitimate custom usermeta field is still saved (the guard does not block normal fields).
+	 *
+	 * @since 10.0.8
+	 *
+	 * @return void
+	 */
+	public function test_submit_registration_allows_custom_field() {
+
+		$this->append_field_to_form(
+			'registration',
+			array(
+				'id'             => 'llms-custom-meta',
+				'name'           => 'llms_custom_meta',
+				'field'          => 'text',
+				'data_store'     => 'usermeta',
+				'data_store_key' => 'llms_custom_meta',
+			)
+		);
+
+		$args = $this->get_data_for_form_submit( array( 'llms_custom_meta' => 'hello world' ) );
+		$ret  = $this->handler->submit( $args, 'registration' );
+
+		$this->assertTrue( is_int( $ret ) );
+		$this->assertEquals( 'hello world', get_user_meta( $ret, 'llms_custom_meta', true ) );
+
+	}
+
+	/**
+	 * Directly test the protected field guard against various field shapes.
+	 *
+	 * @since 10.0.8
+	 *
+	 * @return void
+	 */
+	public function test_validate_protected_fields() {
+
+		global $wpdb;
+
+		$validate = function( $fields ) {
+			return LLMS_Unit_Test_Util::call_method( $this->handler, 'validate_protected_fields', array( $fields ) );
+		};
+
+		// Allowed: normal core and custom fields.
+		$this->assertTrue(
+			$validate(
+				array(
+					array( 'data_store' => 'users', 'data_store_key' => 'user_email', 'name' => 'email_address' ),
+					array( 'data_store' => 'usermeta', 'data_store_key' => 'llms_phone', 'name' => 'llms_phone' ),
+					array( 'data_store' => false, 'name' => 'password_confirm' ),
+				)
+			)
+		);
+
+		// Blocked: users.role.
+		$this->assertWPErrorCodeEquals(
+			'llms-form-protected-field',
+			$validate( array( array( 'data_store' => 'users', 'data_store_key' => 'role', 'name' => 'x' ) ) )
+		);
+
+		// Blocked: prefixed capabilities usermeta.
+		$this->assertWPErrorCodeEquals(
+			'llms-form-protected-field',
+			$validate( array( array( 'data_store' => 'usermeta', 'data_store_key' => $wpdb->prefix . 'capabilities', 'name' => 'x' ) ) )
+		);
+
+		// Blocked: key falls back to the field name when no data_store_key is set.
+		$this->assertWPErrorCodeEquals(
+			'llms-form-protected-field',
+			$validate( array( array( 'data_store' => 'users', 'data_store_key' => '', 'name' => 'role' ) ) )
+		);
+
 	}
 
 }

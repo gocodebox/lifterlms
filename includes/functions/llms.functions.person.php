@@ -7,7 +7,7 @@
  * @package LifterLMS/Functions
  *
  * @since 1.0.0
- * @version 7.5.0
+ * @version 11.0.0
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -33,6 +33,24 @@ function llms_can_user_bypass_restrictions( $user = null, $post_id = null ) {
 		return false;
 	}
 
+	/**
+	 * Short-circuit whether a user can bypass enrollment, drip, and prerequisite restrictions.
+	 *
+	 * Return a boolean to bypass the default role and capability checks. Return null
+	 * (the default) to run the standard logic.
+	 *
+	 * @since 11.1.4
+	 *
+	 * @param bool|null         $can_bypass Whether the user can bypass restrictions. Default null.
+	 * @param LLMS_Student      $user       LLMS_Student object for the user being checked.
+	 * @param int|null          $post_id    The WP_Post ID being checked, or null.
+	 */
+	$can_bypass = apply_filters( 'llms_can_user_bypass_restrictions', null, $user, $post_id );
+
+	if ( null !== $can_bypass ) {
+		return (bool) $can_bypass;
+	}
+
 	$roles = get_option( 'llms_grant_site_access', '' );
 	if ( ! $roles ) {
 		$roles = array();
@@ -47,7 +65,6 @@ function llms_can_user_bypass_restrictions( $user = null, $post_id = null ) {
 	}
 
 	return true;
-
 }
 
 /**
@@ -118,7 +135,6 @@ function llms_current_user_can( $cap, $obj_id = null ) {
 	 * @param int  $obj_id WP_Post or WP_User ID.
 	 */
 	return apply_filters( "llms_current_user_can_{$cap}", $grant, $obj_id );
-
 }
 
 /**
@@ -135,6 +151,12 @@ function llms_current_user_can( $cap, $obj_id = null ) {
  * @return bool Whether or not the enrollment records have been successfully removed.
  */
 function llms_delete_student_enrollment( $user_id, $product_id, $trigger = 'any' ) {
+
+	// Without a user, `LLMS_Student` would fall back to the current user.
+	if ( ! $user_id ) {
+		return false;
+	}
+
 	$student = new LLMS_Student( $user_id );
 	return $student->delete_enrollment( $product_id, $trigger );
 }
@@ -180,6 +202,12 @@ add_filter( 'show_admin_bar', 'llms_disable_admin_bar', 10 );
  * @return bool
  */
 function llms_enroll_student( $user_id, $product_id, $trigger = 'unspecified' ) {
+
+	// Without a user, `LLMS_Student` would fall back to the current user (or write an enrollment for user ID 0).
+	if ( ! $user_id ) {
+		return false;
+	}
+
 	$student = new LLMS_Student( $user_id );
 	return $student->enroll( $product_id, $trigger );
 }
@@ -227,7 +255,31 @@ function llms_get_minimum_password_strength_name( $strength = 'strong' ) {
 	 * @param $string $name Translated name of the password strength value.
 	 */
 	return apply_filters( 'llms_get_minimum_password_strength_name_' . $strength, $name );
+}
 
+/**
+ * Retrieve the description shown under the password strength meter.
+ *
+ * The default minimum is "weak", and naming that in the helper text reads as if
+ * a weak password is what the site wants. Medium and strong minimums are named
+ * because they are a bar above that default.
+ *
+ * @since 11.0.0
+ *
+ * @param string $strength Minimum password strength. Accepts "strong", "medium", or "weak".
+ * @return string
+ */
+function llms_get_password_meter_description( $strength = 'weak' ) {
+
+	if ( 'weak' === $strength ) {
+		return __( 'A password with at least 8 characters is required. To make it stronger, use both upper and lower case letters, numbers, and symbols.', 'lifterlms' );
+	}
+
+	return sprintf(
+		// Translators: %s = Minimum password strength.
+		__( 'A %s password is required with at least 8 characters. To make it stronger, use both upper and lower case letters, numbers, and symbols.', 'lifterlms' ),
+		llms_get_minimum_password_strength_name( $strength )
+	);
 }
 
 /**
@@ -270,7 +322,6 @@ function llms_get_usernames_blocklist() {
 	 * @param string[] $list List of banned usernames.
 	 */
 	return apply_filters( 'llms_usernames_blocklist', $list );
-
 }
 
 /**
@@ -423,7 +474,6 @@ function llms_parse_password_reset_cookie() {
 
 	// Success.
 	return compact( 'key', 'login' );
-
 }
 
 /**
@@ -474,7 +524,6 @@ function llms_register_user( $data = array(), $screen = 'registration', $signon 
 	}
 
 	return $user_id;
-
 }
 
 /**
@@ -492,7 +541,6 @@ function llms_set_password_reset_cookie( $val = '' ) {
 	$path    = isset( $_SERVER['REQUEST_URI'] ) ? current( explode( '?', wp_unslash( $_SERVER['REQUEST_URI'] ) ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 	return llms_setcookie( $cookie, $val, $expires, $path, COOKIE_DOMAIN, is_ssl(), true );
-
 }
 
 /**
@@ -524,6 +572,12 @@ add_action( 'wp_login', 'llms_set_user_login_time', 10, 2 );
  * @return bool
  */
 function llms_unenroll_student( $user_id, $product_id, $new_status = 'expired', $trigger = 'any' ) {
+
+	// Without a user, `LLMS_Student` would fall back to the current user.
+	if ( ! $user_id ) {
+		return false;
+	}
+
 	$student = new LLMS_Student( $user_id );
 	return $student->unenroll( $product_id, $trigger, $new_status );
 }

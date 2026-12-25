@@ -239,11 +239,72 @@ class LLMS_Test_View_Manager extends LLMS_UnitTestCase {
 	 */
 	public function test_get_view() {
 
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$this->go_to( get_permalink( $this->factory->post->create( array( 'post_type' => 'course' ) ) ) );
+
 		foreach ( array_keys( LLMS_Unit_Test_Util::call_method( $this->main, 'get_views' ) ) as $view ) {
 
 			$this->mock_view_data( $view );
 			$this->assertEquals( $view, LLMS_Unit_Test_Util::call_method( $this->main, 'get_view' ) );
 
+		}
+
+	}
+
+	/**
+	 * Test get_view() only applies the requested view to content the current user can bypass restrictions on.
+	 *
+	 * @since 11.1.2
+	 *
+	 * @return void
+	 */
+	public function test_get_view_requires_bypass_for_requested_post() {
+
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$own_course = $this->factory->course->create_and_get( array( 'sections' => 1, 'lessons' => 1, 'quizzes' => 0 ) );
+		$own_course->set_instructors( array( array( 'id' => $instructor ) ) );
+		$own_lesson = $own_course->get_lessons( 'ids' )[0];
+		wp_update_post( array( 'ID' => $own_lesson, 'post_author' => $instructor ) );
+
+		$other_course = $this->factory->course->create_and_get( array( 'sections' => 1, 'lessons' => 1, 'quizzes' => 0 ) );
+		$other_lesson = $other_course->get_lessons( 'ids' )[0];
+		$page         = $this->factory->post->create( array( 'post_type' => 'page' ) );
+
+		wp_set_current_user( $instructor );
+
+		// The instructor's own lesson and course.
+		foreach ( array( $own_lesson, $own_course->get( 'id' ) ) as $post_id ) {
+			$this->go_to( get_permalink( $post_id ) );
+			$this->mock_view_data( 'student' );
+			$this->assertEquals( 'student', LLMS_Unit_Test_Util::call_method( $this->main, 'get_view' ) );
+			$this->assertEquals( 'enrolled', $this->main->modify_enrollment_status( false ) );
+		}
+
+		// Another instructor's lesson and course, and a page the instructor can't edit.
+		foreach ( array( $other_lesson, $other_course->get( 'id' ), $page ) as $post_id ) {
+			$this->go_to( get_permalink( $post_id ) );
+			$this->mock_view_data( 'student' );
+			$this->assertEquals( 'self', LLMS_Unit_Test_Util::call_method( $this->main, 'get_view' ) );
+			$this->assertFalse( $this->main->modify_enrollment_status( false ) );
+		}
+
+		// No requested post.
+		$this->go_to( home_url( '/' ) );
+		$this->mock_view_data( 'student' );
+		$this->assertEquals( 'self', LLMS_Unit_Test_Util::call_method( $this->main, 'get_view' ) );
+
+		// A student with a view nonce.
+		wp_set_current_user( $this->factory->student->create() );
+		$this->go_to( get_permalink( $other_lesson ) );
+		$this->mock_view_data( 'student' );
+		$this->assertEquals( 'self', LLMS_Unit_Test_Util::call_method( $this->main, 'get_view' ) );
+
+		// Admins keep the view on any content.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		foreach ( array( $other_lesson, $page ) as $post_id ) {
+			$this->go_to( get_permalink( $post_id ) );
+			$this->mock_view_data( 'student' );
+			$this->assertEquals( 'student', LLMS_Unit_Test_Util::call_method( $this->main, 'get_view' ) );
 		}
 
 	}
@@ -257,6 +318,9 @@ class LLMS_Test_View_Manager extends LLMS_UnitTestCase {
 	 */
 	public function test_modify_dashboard() {
 
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$this->go_to( get_permalink( $this->factory->post->create( array( 'post_type' => 'course' ) ) ) );
+
 		// Unchanged when viewing as self.
 		$this->assertNull( $this->main->modify_dashboard( null ) );
 
@@ -267,6 +331,44 @@ class LLMS_Test_View_Manager extends LLMS_UnitTestCase {
 		// Students see the dashboard.
 		$this->mock_view_data( 'student' );
 		$this->assertTrue( $this->main->modify_dashboard( null ) );
+
+	}
+
+	/**
+	 * Test enable_open_reg() only previews the registration form for a verified visitor view.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_enable_open_reg() {
+
+		$dashboard = $this->factory->post->create( array( 'post_type' => 'page' ) );
+
+		// Logged out, with the parameter but no valid nonce.
+		wp_set_current_user( 0 );
+		$this->go_to( get_permalink( $dashboard ) );
+		$this->mockGetRequest( array( 'llms-view-as' => 'visitor' ) );
+		$this->assertEquals( 'no', $this->main->enable_open_reg( 'no' ) );
+
+		// Logged out, with a nonce created for a logged-out user.
+		$this->mock_view_data( 'visitor' );
+		$this->assertEquals( 'no', $this->main->enable_open_reg( 'no' ) );
+
+		// A student with a view nonce.
+		wp_set_current_user( $this->factory->student->create() );
+		$this->mock_view_data( 'visitor' );
+		$this->assertEquals( 'no', $this->main->enable_open_reg( 'no' ) );
+
+		// An administrator previewing as a visitor.
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$this->go_to( get_permalink( $dashboard ) );
+		$this->mock_view_data( 'visitor' );
+		$this->assertEquals( 'yes', $this->main->enable_open_reg( 'no' ) );
+
+		// An administrator previewing as a student keeps the stored status.
+		$this->mock_view_data( 'student' );
+		$this->assertEquals( 'no', $this->main->enable_open_reg( 'no' ) );
 
 	}
 

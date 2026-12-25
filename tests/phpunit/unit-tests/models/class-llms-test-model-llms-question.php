@@ -11,6 +11,7 @@
  * @since 3.16.12
  * @since 3.30.1 Added more tests for `get_next_choice_marker()` and `get_choices()`
  * @since 4.4.0 Add tests for the `grade()` method.
+ * @since 11.1.0 Add tests for image, video, and image choice sanitization.
  */
 class LLMS_Test_LLMS_Question extends LLMS_PostModelUnitTestCase {
 
@@ -49,7 +50,7 @@ class LLMS_Test_LLMS_Question extends LLMS_PostModelUnitTestCase {
 			'question_type' => 'string',
 			'title' => 'html',
 			'video_enabled' => 'yesno',
-			'video_src' => 'string',
+			'video_src' => 'url',
 		);
 	}
 
@@ -132,6 +133,60 @@ class LLMS_Test_LLMS_Question extends LLMS_PostModelUnitTestCase {
 
 		$this->obj->set( 'video_src', '' );
 		$this->assertFalse( $this->obj->has_video() );
+
+	}
+
+	/**
+	 * Test that image and video source data is sanitized when set and when a question is created.
+	 *
+	 * @since 11.1.0
+	 *
+	 * @return void
+	 */
+	public function test_image_and_video_src_sanitized() {
+
+		$bad_src = 'https://example.tld/img.png" onerror="alert(1)';
+		$bad_vid = 'https://example.tld/video" autofocus onfocus="alert(1)';
+		$img     = array(
+			'enabled' => 'yes',
+			'id'      => '12" x="1',
+			'src'     => $bad_src,
+		);
+
+		$this->create( 'title' );
+		$this->obj->set( 'image', $img );
+		$this->obj->set( 'video_src', $bad_vid );
+
+		$created = new LLMS_Question(
+			'new',
+			array(
+				'image'     => $img,
+				'video_src' => $bad_vid,
+			)
+		);
+
+		foreach ( array( $this->obj, $created ) as $question ) {
+			$saved = $question->get( 'image' );
+			$this->assertSame( 'yes', $saved['enabled'] );
+			$this->assertSame( '', $saved['id'] );
+			$this->assertStringNotContainsString( '"', $saved['src'] );
+			$this->assertStringNotContainsString( '"', $question->get( 'video_src' ) );
+		}
+
+		// Valid values are kept.
+		$this->obj->set( 'image', array( 'enabled' => 'yes', 'id' => '34', 'src' => 'https://example.tld/img.png?a=1&b=2' ) );
+		$this->assertSame( array( 'enabled' => 'yes', 'id' => 34, 'src' => 'https://example.tld/img.png?a=1&b=2' ), $this->obj->get( 'image' ) );
+
+		// Image choice data.
+		$choice_id = $this->obj->create_choice(
+			array(
+				'choice_type' => 'image',
+				'choice'      => $img,
+			)
+		);
+		$choice    = $this->obj->get_choice( $choice_id )->get( 'choice' );
+		$this->assertSame( '', $choice['id'] );
+		$this->assertStringNotContainsString( '"', $choice['src'] );
 
 	}
 
@@ -381,6 +436,172 @@ class LLMS_Test_LLMS_Question extends LLMS_PostModelUnitTestCase {
 		// Unmock.
 		remove_all_filters( 'llms_blank_question_supports', 329 );
 
+	}
+
+	/**
+	 * Test grade() ignores letter case in non-Latin scripts when grading isn't case-sensitive.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @return void
+	 */
+	public function test_grade_conditional_multibyte_case() {
+
+		$question = new LLMS_Question( 'new' );
+		$question->set( 'question_type', 'fake_conditional_type' );
+		$question->set( 'points', 1 );
+		$question->set( 'auto_grade', 'yes' );
+		$question->set( 'correct_value', 'Ездила|Αθήνα|Élan' );
+
+		$supports = function ( $ret, $feature, $option ) {
+			return ( 'grading' === $feature && 'conditional' === $option );
+		};
+		add_filter( 'llms_fake_conditional_type_question_supports', $supports, 10, 3 );
+
+		// Cyrillic, Greek and accented Latin answers that differ only in case are correct.
+		$this->assertEquals( 'yes', $question->grade( array( 'Ездила', 'Αθήνα', 'Élan' ) ) );
+		$this->assertEquals( 'yes', $question->grade( array( 'ездила', 'αθήνα', 'élan' ) ) );
+		$this->assertEquals( 'yes', $question->grade( array( 'ЕЗДИЛА', 'ΑΘΉΝΑ', 'ÉLAN' ) ) );
+
+		// A different answer is still wrong.
+		$this->assertEquals( 'no', $question->grade( array( 'ездил', 'αθήνα', 'élan' ) ) );
+
+		// Greek final sigma: "ς" and "σ" are the same letter, so "ΟΔΌΣ" matches "οδός".
+		$question->set( 'correct_value', 'οδός' );
+		$this->assertEquals( 'yes', $question->grade( array( 'ΟΔΌΣ' ) ) );
+
+		// Spelling differences are not case differences: "ß" is not "ss".
+		$question->set( 'correct_value', 'Straße' );
+		$this->assertEquals( 'yes', $question->grade( array( 'STRAẞE' ) ) );
+		$this->assertEquals( 'no', $question->grade( array( 'Strasse' ) ) );
+
+		// Scripts without letter case, and characters outside the Basic Multilingual Plane, still compare exactly.
+		$question->set( 'correct_value', '东京|𐐀' );
+		$this->assertEquals( 'yes', $question->grade( array( '东京', '𐐨' ) ) );
+		$this->assertEquals( 'no', $question->grade( array( '京东', '𐐨' ) ) );
+
+		$question->set( 'correct_value', 'Ездила|Αθήνα|Élan' );
+
+		// Case matters when grading is case-sensitive.
+		add_filter( 'llms_quiz_grading_case_sensitive', '__return_true' );
+		$this->assertEquals( 'yes', $question->grade( array( 'Ездила', 'Αθήνα', 'Élan' ) ) );
+		$this->assertEquals( 'no', $question->grade( array( 'ездила', 'Αθήνα', 'Élan' ) ) );
+		remove_filter( 'llms_quiz_grading_case_sensitive', '__return_true' );
+
+		remove_filter( 'llms_fake_conditional_type_question_supports', $supports, 10 );
+	}
+
+	/**
+	 * Test get_question() converts br-separated lines to paragraphs for html format.
+	 *
+	 * @since 10.1.0
+	 *
+	 * @return void
+	 */
+	public function test_get_question_converts_br_to_paragraphs() {
+
+		$this->create( 'title' );
+		$this->set_question_title_html( 'Line one<br>Line two<br />Line three' );
+
+		$this->assertSame(
+			'<p>Line one</p><p>Line two</p><p>Line three</p>',
+			$this->obj->get_question( 'html' )
+		);
+	}
+
+	/**
+	 * Test get_question() preserves empty br segments as spacing paragraphs.
+	 *
+	 * @since 10.1.0
+	 *
+	 * @return void
+	 */
+	public function test_get_question_converts_empty_br_segments() {
+
+		$this->create( 'title' );
+		$this->set_question_title_html( 'Line one<br><br>Line two' );
+
+		$this->assertSame(
+			'<p>Line one</p><p><br></p><p>Line two</p>',
+			$this->obj->get_question( 'html' )
+		);
+	}
+
+	/**
+	 * Test get_question() leaves titles without br tags unchanged.
+	 *
+	 * @since 10.1.0
+	 *
+	 * @return void
+	 */
+	public function test_get_question_without_br_unchanged() {
+
+		$this->create( 'title' );
+		$this->set_question_title_html( 'Single line <strong>question</strong>' );
+
+		$this->assertSame(
+			'Single line <strong>question</strong>',
+			$this->obj->get_question( 'html' )
+		);
+	}
+
+	/**
+	 * Test get_question() does not re-wrap titles that already contain paragraphs.
+	 *
+	 * @since 10.1.0
+	 *
+	 * @return void
+	 */
+	public function test_get_question_existing_paragraphs_unchanged() {
+
+		$this->create( 'title' );
+		$this->set_question_title_html( '<p>Line one</p><p>Line two<br>still in para</p>' );
+
+		$this->assertSame(
+			'<p>Line one</p><p>Line two<br>still in para</p>',
+			$this->obj->get_question( 'html' )
+		);
+	}
+
+	/**
+	 * Test get_question() plain format is not converted to paragraphs.
+	 *
+	 * @since 10.1.0
+	 *
+	 * @return void
+	 */
+	public function test_get_question_plain_format_skips_conversion() {
+
+		$this->create( 'title' );
+		$this->set_question_title_html( 'Line one<br>Line two' );
+
+		$this->assertSame(
+			'Line one<br>Line two',
+			$this->obj->get_question( 'plain' )
+		);
+	}
+
+	/**
+	 * Persist HTML in post_title without title_save_pre stripping tags.
+	 *
+	 * @since 10.1.0
+	 *
+	 * @param string $title Question title HTML.
+	 * @return void
+	 */
+	private function set_question_title_html( $title ) {
+
+		global $wpdb;
+
+		$wpdb->update(
+			$wpdb->posts,
+			array( 'post_title' => $title ),
+			array( 'ID' => $this->obj->get( 'id' ) ),
+			array( '%s' ),
+			array( '%d' )
+		);
+		clean_post_cache( $this->obj->get( 'id' ) );
+		$this->obj = llms_get_post( $this->obj->get( 'id' ) );
 	}
 
 }

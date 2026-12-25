@@ -111,6 +111,17 @@ class LLMS_User_Permissions {
 	 */
 	public function filter_rest_user_query( $args, $request ) {
 
+		/**
+		 * The block editor loads the author list with `who=authors`, which only matches users with a user level.
+		 * LifterLMS roles have no user level, so check the `edit_posts` capability instead, like core does since WP 5.9.
+		 *
+		 * @link https://github.com/gocodebox/lifterlms/issues/1953
+		 */
+		if ( isset( $args['who'] ) && 'authors' === $args['who'] ) {
+			unset( $args['who'] );
+			$args['capability'] = 'edit_posts';
+		}
+
 		$user = wp_get_current_user();
 
 		if ( ! $user ) {
@@ -313,7 +324,7 @@ class LLMS_User_Permissions {
 		$user_id   = ! empty( $args[1] ) ? $args[1] : false;
 		$object_id = ! empty( $args[2] ) ? $args[2] : false;
 
-		if ( in_array( $required_cap, array( 'edit_users', 'delete_users' ), true ) ) {
+		if ( in_array( $required_cap, array( 'edit_users', 'delete_users', 'promote_users' ), true ) ) {
 			if ( $user_id && $object_id && false === $this->user_can_manage_user( $user_id, $object_id ) ) {
 				unset( $allcaps[ $required_cap ] );
 			}
@@ -347,7 +358,7 @@ class LLMS_User_Permissions {
 	/**
 	 * Determine if a user can manage another user.
 	 *
-	 * Run on `user_has_cap` filters for the `edit_users` and `delete_users` capabilities.
+	 * Run on `user_has_cap` filters for the `edit_users`, `delete_users`, and `promote_users` capabilities.
 	 *
 	 * @since 3.34.0
 	 * @since 3.41.0 Better handling of users with multiple roles.
@@ -405,9 +416,34 @@ class LLMS_User_Permissions {
 			return false;
 		}
 
+		/**
+		 * Don't allow managing a user who holds a non-LMS role, or was individually granted capabilities,
+		 * the requesting user doesn't have, eg: an Administrator or Editor who also has the student role.
+		 * Legacy user levels are ignored.
+		 */
+		$caps = array_keys( array_filter( $edit_user->caps ) );
+		foreach ( array_diff( $edit_user->roles, $lms_roles ) as $role ) {
+			$role_obj = get_role( $role );
+			$caps     = array_merge( $caps, $role_obj ? array_keys( array_filter( $role_obj->capabilities ) ) : array() );
+		}
+		foreach ( $caps as $cap ) {
+			if ( 0 !== strpos( $cap, 'level_' ) && ! wp_roles()->is_role( $cap ) && empty( $user->allcaps[ $cap ] ) ) {
+				return false;
+			}
+		}
+
 		$edit_roles = array_intersect( $edit_user->roles, $lms_roles );
 
 		$editable_roles = self::get_editable_roles();
+
+		// Don't allow managing a user who holds an LMS role the requesting user's roles can't manage, eg: an LMS Manager who is also an instructor's assistant.
+		$manageable_roles = array();
+		foreach ( $user_roles as $role ) {
+			$manageable_roles = array_merge( $manageable_roles, $editable_roles[ $role ] ?? array() );
+		}
+		if ( array_diff( $edit_roles, $manageable_roles ) ) {
+			return false;
+		}
 
 		foreach ( $user_roles as $role ) {
 

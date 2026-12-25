@@ -90,13 +90,22 @@ class LLMS_Shortcode_User_Info extends LLMS_Shortcode {
 
 		// No user OR no key provided.
 		if ( ! $user_id || ! $key ) {
-			return $default;
+			return wp_kses_post( $default );
 		}
 
 		$user = new WP_User( $user_id );
 		$val  = $user->exists() ? $user->get( $key ) : null;
 
-		return ! empty( $val ) && is_scalar( $val ) ? $val : $default;
+		if ( empty( $val ) || ! is_scalar( $val ) ) {
+			return wp_kses_post( $default );
+		}
+
+		/*
+		 * User data is not template content, so output that is stored and parsed again, such as an
+		 * awarded certificate, must never run it as a shortcode. Hex references are used because
+		 * do_shortcode() turns `&#91;` and `&#93;` back into brackets once it has run.
+		 */
+		return str_replace( array( '[', ']' ), array( '&#x5B;', '&#x5D;' ), wp_kses_post( $val ) );
 
 	}
 

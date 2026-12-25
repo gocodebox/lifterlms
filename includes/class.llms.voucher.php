@@ -19,9 +19,6 @@ defined( 'ABSPATH' ) || exit;
  */
 class LLMS_Voucher {
 
-	// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared
-	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
 	/**
 	 * ID of the voucher
 	 * This will be a LifterLMS Voucher custom post type Post ID
@@ -129,8 +126,12 @@ class LLMS_Voucher {
 
 		$table = $this->get_codes_table_name();
 
-		$query = "SELECT * FROM $table WHERE `voucher_id` = $this->id AND `is_deleted` = 0 LIMIT 1";
-		return $wpdb->get_row( $query );
+		return $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE `voucher_id` = %d AND `is_deleted` = 0 LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$this->id
+			)
+		);
 	}
 
 	/**
@@ -176,13 +177,18 @@ class LLMS_Voucher {
 		$table          = $this->get_codes_table_name();
 		$redeemed_table = $this->get_redemptions_table_name();
 
-		$query = "SELECT c.*, count(r.id) as used
-                  FROM $table as c
-                  LEFT JOIN $redeemed_table as r
-                  ON c.`id` = r.`code_id`
-                  WHERE `voucher_id` = $this->id AND `is_deleted` = 0
-                  GROUP BY c.id";
-		return $wpdb->get_results( $query, $format );
+		return $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				"SELECT c.*, count(r.id) as used
+				FROM {$table} as c
+				LEFT JOIN {$redeemed_table} as r
+				ON c.`id` = r.`code_id`
+				WHERE `voucher_id` = %d AND `is_deleted` = 0
+				GROUP BY c.id",
+				$this->id
+			),
+			$format
+		);
 	}
 
 	/**
@@ -199,8 +205,12 @@ class LLMS_Voucher {
 
 		$table = $this->get_codes_table_name();
 
-		$query = $wpdb->prepare( 'SELECT * FROM $table WHERE `id` = %d AND `is_deleted` = 0 LIMIT 1', $code_id );
-		return $wpdb->get_row( $query );
+		return $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE `id` = %d AND `is_deleted` = 0 LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$code_id
+			)
+		);
 	}
 
 	/**
@@ -304,15 +314,24 @@ class LLMS_Voucher {
 	 *
 	 * @param string $code    Voucher code of the voucher being redeemed.
 	 * @param int    $user_id WP_User ID of the user redeeming the voucher.
-	 * @return bool|WP_Error Error object on failure, `true` when successful.
+	 * @return bool|WP_Error|null Error object on failure, `true` when successful, `null` when the voucher has no products.
 	 */
 	public function use_voucher( $code, $user_id ) {
 
 		$code = sanitize_text_field( $code );
 
-		$voucher = $this->check_voucher( $code );
+		// Overlapping requests redeeming this code run one after another, so each one's checks see the redemptions saved before it.
+		// Without the lock, the checks run as they are.
+		$lock = 'voucher_' . strtolower( $code );
+		LLMS_Locks::instance()->acquire( $lock );
 
-		if ( ! is_wp_error( $voucher ) ) {
+		try {
+
+			$voucher = $this->check_voucher( $code );
+
+			if ( is_wp_error( $voucher ) ) {
+				return $voucher;
+			}
 
 			$this->id = $voucher->voucher_id;
 
@@ -326,45 +345,42 @@ class LLMS_Voucher {
 			// Get products linked to the voucher.
 			$products = $this->get_products();
 
-			if ( ! empty( $products ) ) {
+			if ( empty( $products ) ) {
+				return null;
+			}
 
-				// Loop through all of them and attempt enrollment.
-				foreach ( $products as $product ) {
-
-					llms_enroll_student( $user_id, $product, 'voucher' );
-
-				}
-
-				/**
-				 * Perform action before voucher redeemed.
-				 *
-				 * Action to perform before the voucher redeemed.
-				 *
-				 * @since 2.2.1
-				 * @since 3.24.1 Added $voucher_title parameter.
-				 * @since 3.27.0 Changed $voucher_title to $voucher_code to fix undefined property notice.
-				 *
-				 * @param int    $voucher_id   Voucher id of the voucher being redeemed.
-				 * @param int    $user_id      WP_User ID of the user redeeming the voucher.
-				 * @param string $voucher_code Voucher code of the voucher being redeemed.
-				 */
-				do_action( 'llms_voucher_used', $voucher->id, $user_id, $voucher->code );
-
-				// Use voucher code.
-				$data = array(
+			// Save the redemption before enrolling, so it counts for the next request as soon as the lock is released.
+			$this->save_redeemed_code(
+				array(
 					'user_id' => $user_id,
 					'code_id' => $voucher->id,
-				);
-				$this->save_redeemed_code( $data );
+				)
+			);
 
-				return true;
+		} finally {
+			LLMS_Locks::instance()->release( $lock );
+		}
 
-			}
-		} else {
+		foreach ( $products as $product ) {
 
-			return $voucher;
+			llms_enroll_student( $user_id, $product, 'voucher' );
 
 		}
+
+		/**
+		 * Fires after a voucher code is redeemed and the user is enrolled in its products.
+		 *
+		 * @since 2.2.1
+		 * @since 3.24.1 Added $voucher_title parameter.
+		 * @since 3.27.0 Changed $voucher_title to $voucher_code to fix undefined property notice.
+		 *
+		 * @param int    $voucher_id   Voucher id of the voucher being redeemed.
+		 * @param int    $user_id      WP_User ID of the user redeeming the voucher.
+		 * @param string $voucher_code Voucher code of the voucher being redeemed.
+		 */
+		do_action( 'llms_voucher_used', $voucher->id, $user_id, $voucher->code );
+
+		return true;
 	}
 
 	/**
@@ -382,15 +398,19 @@ class LLMS_Voucher {
 		$redeemed_table = $this->get_redemptions_table_name();
 		$users_table    = $wpdb->prefix . 'users';
 
-		$query = "SELECT r.`id`, c.`id` as code_id, c.`voucher_id`, c.`code`, c.`redemption_count`, r.`user_id`, u.`user_email`, r.`redemption_date`
-                  FROM $table as c
-                  JOIN $redeemed_table as r
-                  ON c.`id` = r.`code_id`
-                  JOIN $users_table as u
-                  ON r.`user_id` = u.`ID`
-                  WHERE c.`is_deleted` = 0 AND c.`voucher_id` = $this->id";
-
-		return $wpdb->get_results( $query, $format );
+		return $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				"SELECT r.`id`, c.`id` as code_id, c.`voucher_id`, c.`code`, c.`redemption_count`, r.`user_id`, u.`user_email`, r.`redemption_date`
+				FROM {$table} as c
+				JOIN {$redeemed_table} as r
+				ON c.`id` = r.`code_id`
+				JOIN {$users_table} as u
+				ON r.`user_id` = u.`ID`
+				WHERE c.`is_deleted` = 0 AND c.`voucher_id` = %d",
+				$this->id
+			),
+			$format
+		);
 	}
 
 	/**
@@ -507,19 +527,22 @@ class LLMS_Voucher {
 	public function is_code_duplicate( $codes ) {
 
 		global $wpdb;
-		$codes_as_string = join( '","', $codes );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$codes = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT code
-             FROM {$this->get_codes_table_name()}
-             WHERE code IN ( {$codes_as_string} )
-               AND voucher_id != %d",
-				array( $this->id )
-			),
+
+		$codes = array_map( 'sanitize_text_field', $codes );
+
+		$placeholders = implode( ', ', array_fill( 0, count( $codes ), '%s' ) );
+		$query        = $wpdb->prepare(
+			"SELECT code
+			FROM {$this->get_codes_table_name()}
+			WHERE code IN ( {$placeholders} )
+			AND voucher_id != %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			array_merge( $codes, array( $this->id ) )
+		);
+
+		$codes = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$query,
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		if ( count( $codes ) ) {
 			return $codes;
@@ -565,6 +588,3 @@ class LLMS_Voucher {
 		);
 	}
 }
-
-// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
-// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared

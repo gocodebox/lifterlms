@@ -75,6 +75,72 @@ class LLMS_Test_Functions_Person extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Test the llms_can_user_bypass_restrictions filter.
+	 *
+	 * @return void
+	 */
+	public function test_llms_can_user_bypass_restrictions_filter() {
+
+		$student_id = $this->factory->user->create( array( 'role' => 'student' ) );
+		$admin_id   = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$course_id  = $this->factory->course->create( array( 'sections' => 1, 'lessons' => 1 ) );
+
+		// Student in allowed list but lacks edit_post on the course.
+		update_option( 'llms_grant_site_access', array( 'student' ) );
+
+		// Default: edit_post gate blocks student.
+		$this->assertFalse( llms_can_user_bypass_restrictions( $student_id, $course_id ) );
+
+		// Filter forces bypass.
+		$callback = function () {
+			return true;
+		};
+		add_filter( 'llms_can_user_bypass_restrictions', $callback );
+		$this->assertTrue( llms_can_user_bypass_restrictions( $student_id, $course_id ) );
+		remove_filter( 'llms_can_user_bypass_restrictions', $callback );
+
+		// Default restored.
+		$this->assertFalse( llms_can_user_bypass_restrictions( $student_id, $course_id ) );
+
+		// Filter can deny access that default would allow.
+		update_option( 'llms_grant_site_access', array( 'administrator' ) );
+		$this->assertTrue( llms_can_user_bypass_restrictions( $admin_id, $course_id ) );
+
+		$deny = function () {
+			return false;
+		};
+		add_filter( 'llms_can_user_bypass_restrictions', $deny );
+		$this->assertFalse( llms_can_user_bypass_restrictions( $admin_id, $course_id ) );
+		remove_filter( 'llms_can_user_bypass_restrictions', $deny );
+
+	}
+
+	/**
+	 * Test the llms_can_user_bypass_restrictions filter receives the post_id.
+	 *
+	 * @return void
+	 */
+	public function test_llms_can_user_bypass_restrictions_filter_args() {
+
+		$student_id = $this->factory->user->create( array( 'role' => 'student' ) );
+		$course_id  = $this->factory->course->create( array( 'sections' => 1, 'lessons' => 1, 'quizzes' => 1 ) );
+
+		$received_post_id = null;
+		$callback = function ( $can_bypass, $user, $post_id ) use ( &$received_post_id ) {
+			$received_post_id = $post_id;
+			return $can_bypass;
+		};
+		add_filter( 'llms_can_user_bypass_restrictions', $callback, 10, 3 );
+
+		llms_can_user_bypass_restrictions( $student_id, $course_id );
+
+		remove_filter( 'llms_can_user_bypass_restrictions', $callback, 10 );
+
+		$this->assertSame( $course_id, $received_post_id );
+
+	}
+
+	/**
 	 * Test llms_get_minimum_password_strength_name().
 	 *
 	 * @since Unknown.
@@ -95,6 +161,92 @@ class LLMS_Test_Functions_Person extends LLMS_UnitTestCase {
 		// Custom option.
 		$this->assertEquals( 'fake', llms_get_minimum_password_strength_name( 'fake' ) );
 
+	}
+
+	/**
+	 * Test llms_get_password_meter_description().
+	 *
+	 * @since 11.0.0
+	 *
+	 * @return void
+	 */
+	public function test_llms_get_password_meter_description() {
+
+		$weak = llms_get_password_meter_description( 'weak' );
+
+		$this->assertSame( 'A password with at least 8 characters is required. To make it stronger, use both upper and lower case letters, numbers, and symbols.', $weak );
+		$this->assertStringNotContainsString( 'weak', $weak );
+
+		$this->assertSame(
+			'A strong password is required with at least 8 characters. To make it stronger, use both upper and lower case letters, numbers, and symbols.',
+			llms_get_password_meter_description( 'strong' )
+		);
+		$this->assertSame(
+			'A medium password is required with at least 8 characters. To make it stronger, use both upper and lower case letters, numbers, and symbols.',
+			llms_get_password_meter_description( 'medium' )
+		);
+
+		update_option( 'lifterlms_registration_password_min_strength', 'weak' );
+		$this->assertSame( $weak, llms_get_user_information_field( 'password' )['meter_description'] );
+
+		update_option( 'lifterlms_registration_password_min_strength', 'strong' );
+		$this->assertSame( llms_get_password_meter_description( 'strong' ), llms_get_user_information_field( 'password' )['meter_description'] );
+
+	}
+
+	/**
+	 * Test llms_enroll_student() refuses to enroll without a user.
+	 *
+	 * @since 11.1.0
+	 *
+	 * @return void
+	 */
+	public function test_llms_enroll_student_no_user() {
+
+		global $wpdb;
+
+		$course_id = $this->factory->course->create( array( 'sections' => 0 ) );
+		$admin_id  = $this->factory->user->create( array( 'role' => 'administrator' ) );
+
+		// Logged out.
+		$this->assertFalse( llms_enroll_student( 0, $course_id ) );
+
+		// Logged in: the current user isn't enrolled in place of the missing user.
+		wp_set_current_user( $admin_id );
+		$this->assertFalse( llms_enroll_student( '0', $course_id ) );
+		$this->assertFalse( llms_is_user_enrolled( $admin_id, $course_id ) );
+		wp_set_current_user( 0 );
+
+		$this->assertSame( '0', $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}lifterlms_user_postmeta WHERE user_id = 0" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+		// A real user is still enrolled.
+		$student_id = $this->factory->student->create();
+		$this->assertTrue( llms_enroll_student( $student_id, $course_id ) );
+		$this->assertTrue( llms_is_user_enrolled( $student_id, $course_id ) );
+	}
+
+	/**
+	 * Test llms_unenroll_student() and llms_delete_student_enrollment() don't fall back to the current user without a user.
+	 *
+	 * @since 11.1.0
+	 *
+	 * @return void
+	 */
+	public function test_llms_unenroll_student_no_user() {
+
+		$course_id = $this->factory->course->create( array( 'sections' => 0 ) );
+		$admin_id  = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		llms_enroll_student( $admin_id, $course_id, 'admin_1' );
+
+		wp_set_current_user( $admin_id );
+		$this->assertFalse( llms_unenroll_student( 0, $course_id, 'cancelled', 'any' ) );
+		$this->assertFalse( llms_delete_student_enrollment( '0', $course_id, 'any' ) );
+		$this->assertTrue( llms_is_user_enrolled( $admin_id, $course_id ) );
+		wp_set_current_user( 0 );
+
+		// A real user is still unenrolled.
+		$this->assertTrue( llms_unenroll_student( $admin_id, $course_id, 'cancelled', 'any' ) );
+		$this->assertFalse( llms_is_user_enrolled( $admin_id, $course_id ) );
 	}
 
 	/**

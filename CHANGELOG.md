@@ -1,6 +1,616 @@
 LifterLMS Changelog
 ===================
 
+v11.1.6 - 2026-12-18
+--------------------
+
+##### Security Fixes
+
++ Additional checks on user information shortcode output.
++ Additional checks on notice output. Thanks [@alepacheco](https://github.com/alepacheco)!
++ Additional checks on user management.
++ Additional checks on course, membership, lesson, and quiz content output.
++ Additional checks on quiz answer output.
+
+
+v11.1.5 - 2026-12-14
+--------------------
+
+##### Bug Fixes
+
++ Fixed a PHP warning on the LifterLMS settings screen when the URL names a settings tab that doesn't exist.
+
+##### Security Fixes
+
++ Additional checks on email delivery provider AJAX requests.
++ Improved escaping of LifterLMS block output.
+
+
+v11.1.4 - 2026-12-10
+--------------------
+
+##### New Features
+
++ Added the `llms_can_user_bypass_restrictions` filter to allow custom and third-party roles to bypass enrollment, drip, and prerequisite restrictions.
+
+##### Bug Fixes
+
++ Improved license key status checks.
+
+##### Security Fixes
+
++ Additional checks when authorizing protected media. Thanks Ipul!
++ Additional security enhancements.
+
+
+v11.1.3 - 2026-12-07
+--------------------
+
+##### Updates and Enhancements
+
++ Search dropdowns, like the student and template selects in the award certificate modal, now show the first results when opened instead of "No options". [#2216](https://github.com/gocodebox/lifterlms/issues/2216)
++ Renamed the "Updated" column to "Enrollment Updated" in the student courses reporting table, so it is clear the date is when the enrollment was last updated.
++ Improved license key handling.
+
+##### Bug Fixes
+
++ Fixed access plan fields, including Price, being too narrow to see or edit when the Access Plans box is moved to the editor sidebar.
++ Fixed the dismiss button of LifterLMS admin notices overlapping the notice text.
++ Fixed centered images showing at the left of awarded certificates, and left and right aligned images not floating, when using a block theme.
++ Fixed database updates staying queued and never running when another plugin stops the page request before it finishes, and later upgrades queuing the same updates again.
++ Fixed a PHP deprecation notice on PHP 8.1+ when an instructor views a course's Students table that links an order they cannot edit.
++ Fixed answers in non-Latin scripts, such as Cyrillic or Greek, being marked wrong when only their letter case differs from the correct answer, on questions that aren't case-sensitive.
++ Fixed a WordPress 7.2 deprecation warning about the InnerBlocks template prop in the form editor.
++ Matched the height of course, membership, and group dropdowns in admin list table toolbars, such as on the Users screen, to the other toolbar controls in WordPress 7.0+. [#3562](https://github.com/gocodebox/lifterlms/issues/3562)
++ The setup wizard progress bar no longer extends past the current step.
++ Changing the Author in the block or classic editor now updates the course's Instructors tab without reloading the page. [#3532](https://github.com/gocodebox/lifterlms/issues/3532)
++ Catalog tile titles use the color set on the title again, so theme and custom CSS that colored `.llms-loop-title` before 11.0.0 reach the linked title text, including its hover color.
+
+##### Performance Improvements
+
++ Improved the loading speed of the Revenue column on the Subscriptions screen on sites with many orders.
+
+##### Security Fixes
+
++ Additional checks on REST API key requests.
++ Additional checks when editing items with the WP-CLI edit command.
++ Additional checks on the course info shortcode.
++ Additional checks on quiz requests.
++ Additional checks on search queries.
++ Additional checks when previewing forms as another user type.
++ Additional security enhancements.
+
+##### Updated Templates
+
++ [templates/checkout/form-switch-source.php](https://github.com/gocodebox/lifterlms/blob/11.1.3/templates/checkout/form-switch-source.php)
+
+
+v11.1.2 - 2026-12-03
+--------------------
+
+##### Bug Fixes
+
++ Fixed the Setup Wizard not opening after LifterLMS is activated on a new site.
++ Fixed shortcodes in the membership restriction notice showing as raw text for restricted posts on archives, search results, and post lists.
+
+##### Security Fixes
+
++ Additional security enhancements.
++ Additional checks when viewing content as another user type. Thanks [@vuxvinh](https://github.com/vuxvinh)!
+
+##### Updated Templates
+
++ [templates/quiz/results-attempt-questions-list.php](https://github.com/gocodebox/lifterlms/blob/11.1.2/templates/quiz/results-attempt-questions-list.php)
++ [templates/quiz/results-attempt.php](https://github.com/gocodebox/lifterlms/blob/11.1.2/templates/quiz/results-attempt.php)
+
+
+v11.1.1 - 2026-11-24
+--------------------
+
+##### Updates and Enhancements
+
++ Changing the primary instructor in the Instructors tab now updates the Author shown in the block and classic editors. [#3523](https://github.com/gocodebox/lifterlms/issues/3523)
+
+##### Bug Fixes
+
++ Prevented trashing or deleting an order from unenrolling a student or deleting their enrollment when another order granting access exists for the same product. [#3464](https://github.com/gocodebox/lifterlms/issues/3464)
++ Fixed the course builder not warning about unsaved changes when leaving the page while a lesson field, such as the title, has focus. [#3498](https://github.com/gocodebox/lifterlms/issues/3498)
++ Fixed access plans that share an order number overwriting each other's settings when saved in the course or membership editor, and access plans created through the REST API all getting the same order number. [#3519](https://github.com/gocodebox/lifterlms/issues/3519)
++ Fixed the course importer treating an unexpected (non-JSON or error) response from the LifterLMS.com exports API as course data instead of showing an error.
++ Instructors, assistants and LMS managers now show in the block editor author list. [#1953](https://github.com/gocodebox/lifterlms/issues/1953)
++ Changing a course's author in the editor now saves and makes them the primary instructor instead of reverting to the previous author. [#3521](https://github.com/gocodebox/lifterlms/issues/3521)
++ Fixed access plan sale start and end dates set via the REST API being ignored when checking if the plan is on sale.
++ On the Edit Account form, the Current Password field no longer disappears when one of the email or password changes is cancelled while the other is still open.
++ Fix fatal error when accessing a quiz whose parent lesson has been deleted. Thanks [@thisismyurl](https://github.com/thisismyurl)!
++ Fixed protected quiz question images not loading for students while taking a quiz or viewing its results.
++ Prevent duplicate orders, enrollments, and accounts when the free enrollment or checkout form is submitted more than once at the same time, such as by a double click.
++ Fixed post titles showing HTML entities, such as `&#8211;` instead of a dash, in post search results like the Award Certificate template search.
++ Fixed HTML entities, such as `&#8211;` or `&amp;`, showing in block editor labels for course, membership, and access plan titles, category names, and user names.
++ Fixed a fatal error when the related courses shortcode finds courses to display.
++ Fixed an instructor added in the Instructors tab after removing another one replacing an existing instructor when the course or membership is saved.
++ Fixed the course information, instructors, pricing table, and syllabus displaying twice to visitors when a course's sales page is set to show custom content but the content is empty.
+
+##### Security Fixes
+
++ Additional checks when deleting access plans.
++ Additional checks on course element shortcodes and blocks.
++ Additional checks on REST API quiz attempt requests.
++ Additional checks on quiz AJAX requests.
++ Additional checks on coupon usage during checkout.
++ Additional checks on voucher redemption.
+
+
+v11.1.0 - 2026-11-17
+--------------------
+
+##### New Features
+
++ Added the `{{STUDENT_FULL_NAME}}` notification merge code, which always outputs the student's name. The `{{STUDENT_NAME}}` merge code is unchanged and still outputs "you" when a student views their own notification. [#1557](https://github.com/gocodebox/lifterlms/issues/1557)
++ Added bulk Move to Trash to the Subscriptions screen. [#3466](https://github.com/gocodebox/lifterlms/issues/3466)
++ Failed webhook deliveries are retried on a delay before the webhook is disabled, and an admin notice explains when a webhook has been disabled. [#3247](https://github.com/gocodebox/lifterlms/issues/3247)
++ Added a bulk "Move to Trash" action to the Orders & Transactions screen.
+
+##### Updates and Enhancements
+
++ Restrict membership auto-enroll course editing to administrators and LMS managers. [#3441](https://github.com/gocodebox/lifterlms/issues/3441)
++ Changing the account email address now requires the current password.
+
+##### Bug Fixes
+
++ Fixed the "Update Payment Method" and "Reactivate Subscription" buttons missing from a student's subscription when its access plan was permanently deleted. [#3433](https://github.com/gocodebox/lifterlms/issues/3433)
++ The My Grades summary widgets wrap onto more rows on small screens, and the grades table scrolls within its own area instead of widening the page. [#3462](https://github.com/gocodebox/lifterlms/issues/3462)
++ The Orders & Transactions and Subscriptions screens and their exports show each order's access status again ("Expires: <date>", "Expired: <date>", or "Lifetime Access"), as the Orders screen did before 11.0.0. [#3465](https://github.com/gocodebox/lifterlms/issues/3465)
++ On the Orders & Transactions and Subscriptions screens, the filters no longer sit flush against the LifterLMS header, and going back to the page no longer shows a filter or search value that the table isn't using. [#3467](https://github.com/gocodebox/lifterlms/issues/3467)
++ Fixed lesson drip dates and times in the course builder and lesson settings saving invalid values or changing on scroll by using standard date and time fields. [#3492](https://github.com/gocodebox/lifterlms/issues/3492)
++ Fixed course builder settings toggling when clicking the empty space next to a setting's label, and added more space between a quiz question's Description, Image, and Video settings.
++ Fixed PHP warnings from the access plans REST API endpoint when the requested `post_id` is not a single course or membership. [#3496](https://github.com/gocodebox/lifterlms/issues/3496)
++ Fixed the create and update course and lesson abilities being rejected by MCP clients because the `meta` input schema encoded its empty `properties` as a JSON list. [#3484](https://github.com/gocodebox/lifterlms/issues/3484)
++ Fixed a quiz question's description editor flashing in the course builder when the question's Image or Video setting is toggled.
++ Fixed the certificate template editor crashing with "The editor has encountered an unexpected error." when the Certificate Title block is hidden or not available in the block inserter.
++ When cloning a course, media protected to the course or its quizzes is copied and protected to the new course, and the new course's content and quizzes use the copies.
++ Fixed merge codes being added to the end of text fields, such as a notification's title or an email's subject, instead of where the cursor is.
++ Fixed the Orders & Transactions screen timing out on large stores while the 11.0.0 database update is still pending.
++ Fixed the Payment Status column showing "trash" for orders in the Trash. It now shows the order's status from before it was trashed.
++ Fixed a PHP warning when exporting a student's personal data, and the missing description for their quiz attempt data in the export. [#3476](https://github.com/gocodebox/lifterlms/issues/3476)
++ Course and lesson videos using `youtube.com/embed/` or `youtube-nocookie.com/embed/` URLs now display a video player instead of a link. `youtube-nocookie.com` URLs keep YouTube's Privacy Enhanced Mode.
+
+##### Breaking Changes
+
++ Removed the Beta Testing tab from the LifterLMS Status screen.
+
+##### Performance Improvements
+
++ Improved the speed of the awarded certificates and achievements lists, which could time out on sites with a lot of student data.
++ When cloning or importing content, featured images and quiz image choices from the same site are copied on the server instead of downloaded again.
+
+##### Security Fixes
+
++ Additional security enhancements.
+
+##### Updated Templates
+
++ [templates/checkout/form-switch-source.php](https://github.com/gocodebox/lifterlms/blob/11.1.0/templates/checkout/form-switch-source.php)
+
+
+v11.0.1 - 2026-11-04
+--------------------
+
+##### Bug Fixes
+
++ Adding missing ActionScheduler file. [#3444](https://github.com/gocodebox/lifterlms/issues/3444)
+
+
+v11.0.0 - 2026-11-03
+--------------------
+
+##### New Features
+
++ Added an admin notice for sites on WP Engine with protected media, linking to instructions for more efficient file serving. [#3365](https://github.com/gocodebox/lifterlms/issues/3365)
++ Added CSS custom properties for frontend colors and corner radius so a single override updates related hovers, focus styles, and tinted backgrounds. [#2286](https://github.com/gocodebox/lifterlms/issues/2286)
++ Added a {related_post_title} merge code for engagement emails and certificates which outputs the title of the post that triggered the engagement. [#3064](https://github.com/gocodebox/lifterlms/issues/3064)
++ Added new engagement triggers: course progress percentage reached, course completed with a low grade, quiz failed multiple times, enrollment cancelled or expired, order failed/refunded/cancelled, and daily-scanned inactivity triggers for no course progress, course never started, days since last login, course completion deadline, and abandoned quiz attempts. [#3051](https://github.com/gocodebox/lifterlms/issues/3051)
++ Added unenrollment notification trigger (popup and email) for courses and memberships, disabled by default.
++ Added a new 'Order Failed' email notification for when an order fails at checkout or after recurring payment retries are exhausted. It is disabled by default and can be enabled for the customer, the product author, and custom recipients.
++ Adds a "My Subscriptions" student dashboard tab and per-transaction receipt downloads.
+
+##### Updates and Enhancements
+
++ Orders now lists transactions (and free orders) with a separate Subscriptions listing, allowing export of transactions and subscriptions to csv.
++ Added CSS custom properties for element border width, border style, and surface hover, using the current values as defaults.
++ Updated the default password strength message so it no longer says a weak password is required. [#3370](https://github.com/gocodebox/lifterlms/issues/3370)
++ Add-on updates are no longer installed from Add-ons & more. Available updates now link to the WordPress Plugins or Themes screen. [#3371](https://github.com/gocodebox/lifterlms/issues/3371)
++ Explained when a password is rejected because it includes other information from the form. [#3401](https://github.com/gocodebox/lifterlms/issues/3401)
++ Course and membership loop tiles and certificate cards now link only the title, and achievement cards open from a title button. The whole card stays clickable. Featured image alt text uses the image's alt text, or is left empty. Themes that override the loop template keep the previous wrapping link until that template is updated.
++ Improved heading structure, labels, tables, and page titles for quizzes, focus mode, and the student dashboard.
++ Updated the bundled Action Scheduler library to version 3.9.3, improving compatibility with PHP 8.4.
++ Clarified the help text for course enrollment, course time period, and access plan sale dates to show the exact time each date starts or ends. [#3341](https://github.com/gocodebox/lifterlms/issues/3341)
+
+##### Bug Fixes
+
++ Fixed a blank Scheduled Actions tab on the LifterLMS Status page after searching or running a row or bulk action. [#3418](https://github.com/gocodebox/lifterlms/issues/3418)
++ Fixed a "headers already sent" PHP warning when a logged-out visitor views the checkout page and another plugin has already flushed the page output. [#3425](https://github.com/gocodebox/lifterlms/issues/3425)
++ Fixed a PHP warning on REST API instructors collection requests that return no results. [#3439](https://github.com/gocodebox/lifterlms/issues/3439)
++ Display an error message when the checkout form is submitted with an expired security nonce instead of silently reloading the form. [#3422](https://github.com/gocodebox/lifterlms/issues/3422)
++ Fixed the permalink of a newly created quiz not being clickable in the Course Builder after saving. [#3414](https://github.com/gocodebox/lifterlms/issues/3414)
++ Fixed icon spacing on LifterLMS buttons rendered with an icon and no supporting CSS from a theme or plugin.
++ Fixed the student dashboard mobile navigation not navigating to the selected endpoint when the Go button is clicked.
++ Fixed manual entry of datepicker dates being mis-parsed on sites using a non-US date format.
++ Fixed lesson progression button layout and text alignment in the block editor.
++ Course and membership loop titles use their previous size and weight again now that they are h2 or h3 headings.
++ Fixed a PHP fatal error when viewing a course's grades page on the student dashboard using the course ID instead of its slug.
++ Fixed frontend notification toasts overlapping when several are displayed at once.
++ Fixed frontend notification toasts stacking with extra space between them when the theme adds margins to notifications.
++ Improved customer search in the combined orders and transactions table to match a customer's full name.
++ On the order update payment method form, only the submit button is now labeled "Reactivate Subscription" for subscriptions pending cancellation.
++ Fixed a PHP 8.1+ "Automatic conversion of false to array is deprecated" notice when uploading a protected non-image file.
+
+##### Developer Notes
+
++ Updated `AGENTS.md` with the add-on and theme repositories agents can clone and how to build them.
++ Replaced `[version]` placeholders left in deprecation and `_doing_it_wrong()` notices with the versions they refer to, and release tooling now replaces any `'[version]'` string, including in multi-line calls.
++ Release preparation bumps the REST API library version when the library changed since the last release, and replaces its `[version]` placeholders with that version.
+
+##### Performance Improvements
+
++ Replaced the unbounded order exclusion list in the Orders & Transactions report with an indexed `_llms_has_transaction` order flag, backfilled via a batched background migration, for better performance on large stores.
++ Improved performance of REST API collection requests and of the protected media folder check in the admin.
+
+##### Security Fixes
+
++ Additional checks when serving protected media.
++ Additional checks on reporting collection requests.
++ Additional checks on REST enrollment collection requests.
++ Additional checks on quiz attempt answers.
++ Additional checks on REST API collection requests.
++ Additional checks when authorizing access to protected media.
++ Additional checks when protecting the media uploads folder.
++ Additional checks on restricted content in post type listings.
++ Additional checks on restricted content in feeds.
++ Additional checks on restricted content in search results and archives.
++ Additional checks on timed quiz answers.
++ Additional checks on REST API sections and access plans requests.
++ Additional checks on student management table requests.
++ Additional checks on webhook topics.
+
+##### Updated Templates
+
++ [templates/achievements/template.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/achievements/template.php)
++ [templates/admin/receipt-transaction.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/admin/receipt-transaction.php)
++ [templates/certificates/preview.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/certificates/preview.php)
++ [templates/checkout/form-switch-source.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/checkout/form-switch-source.php)
++ [templates/content-single-question.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/content-single-question.php)
++ [templates/loop/content.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/loop/content.php)
++ [templates/myaccount/form-edit-account.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/myaccount/form-edit-account.php)
++ [templates/myaccount/my-grades-single-table.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/myaccount/my-grades-single-table.php)
++ [templates/myaccount/my-notifications.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/myaccount/my-notifications.php)
++ [templates/myaccount/my-subscriptions.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/myaccount/my-subscriptions.php)
++ [templates/myaccount/my-transactions.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/myaccount/my-transactions.php)
++ [templates/myaccount/navigation.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/myaccount/navigation.php)
++ [templates/myaccount/receipt-transaction.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/myaccount/receipt-transaction.php)
++ [templates/myaccount/view-order-transactions.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/myaccount/view-order-transactions.php)
++ [templates/quiz/questions/content-choice.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/quiz/questions/content-choice.php)
++ [templates/quiz/questions/content-picture_choice.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/quiz/questions/content-picture_choice.php)
++ [templates/quiz/results.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/quiz/results.php)
++ [templates/single-lesson-focus.php](https://github.com/gocodebox/lifterlms/blob/11.0.0/templates/single-lesson-focus.php)
+
+
+v10.3.2 - 2026-10-09
+--------------------
+
+##### Security Fixes
+
++ Additional checks when loading templates.
+
+
+v10.3.1 - 2026-10-08
+--------------------
+
+##### Updates and Enhancements
+
++ Captcha secret keys are partially hidden in Security settings after they are saved. [#3387](https://github.com/gocodebox/lifterlms/issues/3387)
+
+##### Bug Fixes
+
++ Additional fix for the plan description editor when adding a new access plan in some cases.
++ Clear the post cache after migrating a post to the block editor.
+
+##### Security Fixes
+
++ Additional checks on REST API collection requests. Thanks [@pokeroot](https://github.com/pokeroot) and Huzaifa Jawaid!
++ Additional security enhancements.
+
+
+v10.3.0 - 2026-10-05
+--------------------
+
+##### New Features
+
++ Course builder shows a permalink preview for unsaved lessons and quizzes, based on the title, until the slug is edited.
++ Added an "Add Existing Lesson" button next to "Add New Lesson" in each Course Builder section.
++ Added a Customers screen under Orders with lifetime value, order history, and customer segments.
+
+##### Updates and Enhancements
+
++ Refreshed the course builder settings panels and outline columns.
+
+##### Bug Fixes
+
++ Fix overlapping percentage sign when entering certificate margins. [#3373](https://github.com/gocodebox/lifterlms/issues/3373)
++ Fixed certificate editor sidebar control layout. [#3340](https://github.com/gocodebox/lifterlms/issues/3340)
++ Improved styling in the back end editor for Lesson Progression and Access Plan buttons. [#3359](https://github.com/gocodebox/lifterlms/issues/3359)
++ Fixed the course builder hiding the lesson editor after saving content added in the builder. [#3360](https://github.com/gocodebox/lifterlms/issues/3360)
++ Fixed editing the access plan description on a new plan before it is saved. [#3369](https://github.com/gocodebox/lifterlms/issues/3369)
++ Fixed a blank line in the order billing address when Address 2 is empty. [#3375](https://github.com/gocodebox/lifterlms/issues/3375)
++ Fixed lesson settings in the course builder jumping back down after the drip method is changed. [#3376](https://github.com/gocodebox/lifterlms/issues/3376)
++ Fixed deleting the last course section immediately adding three new lessons. [#3377](https://github.com/gocodebox/lifterlms/issues/3377)
++ Fixed the course builder dropping quiz questions when the quiz editor is opened again while they are still loading.
++ Improved prevention of recurring charges when the site URL no longer matches the stored lock.
++ Show address fields that are populated. Thanks [@robindevitt](https://github.com/robindevitt)! [#3020](https://github.com/gocodebox/lifterlms/issues/3020)
+
+##### Security Fixes
+
++ Additional checks on feeds. Thanks [@Yo1o-sir](https://github.com/Yo1o-sir)!
++ Additional checks on REST API endpoints.
++ Improved validation of course builder and import data.
+
+##### Updated Templates
+
++ [templates/admin/customers/customer.php](https://github.com/gocodebox/lifterlms/blob/10.3.0/templates/admin/customers/customer.php)
++ [templates/admin/customers/list.php](https://github.com/gocodebox/lifterlms/blob/10.3.0/templates/admin/customers/list.php)
++ [templates/admin/customers/orders-table.php](https://github.com/gocodebox/lifterlms/blob/10.3.0/templates/admin/customers/orders-table.php)
++ [templates/admin/customers/orders.php](https://github.com/gocodebox/lifterlms/blob/10.3.0/templates/admin/customers/orders.php)
++ [templates/admin/customers/overview.php](https://github.com/gocodebox/lifterlms/blob/10.3.0/templates/admin/customers/overview.php)
+
+
+v10.2.1 - 2026-09-14
+--------------------
+
+##### New Features
+
++ Added informative notices about available add-ons in the admin.
++ Makes Course IDs easier to find. [#3321](https://github.com/gocodebox/lifterlms/issues/3321) Thanks [@robindevitt](https://github.com/robindevitt)!
+
+##### Updates and Enhancements
+
++ Added a Name Your Price add-on option to the new access plan dialog and removed the Sale template.
++ Redirected the setup wizard skip button to the LifterLMS dashboard and added a Launch Setup Wizard link on the plugins screen.
++ Updates for PHP 8.4 compatibility.
+
+##### Bug Fixes
+
++ Fixed interactive blocks not working in focus mode. [#3350](https://github.com/gocodebox/lifterlms/issues/3350)
++ Disabled the Mark Complete button in markup while a lesson's minimum time is still running, and left it disabled when other progression requirements remain. [#3352](https://github.com/gocodebox/lifterlms/issues/3352)
+
+##### Security Fixes
+
++ Hardened certificate export handling. Thanks [@s3rt4c](https://github.com/s3rt4c)!
++ Additional checks in admin reporting. Thanks [@s3rt4c](https://github.com/s3rt4c)!
++ Additional authorization checks on REST API endpoints. Thanks [@s3rt4c](https://github.com/s3rt4c) and [@MrDarkRoot](https://github.com/MrDarkRoot)!
+
+##### Updated Templates
+
++ [templates/course/complete-lesson-link.php](https://github.com/gocodebox/lifterlms/blob/10.2.1/templates/course/complete-lesson-link.php)
++ [templates/single-lesson-focus.php](https://github.com/gocodebox/lifterlms/blob/10.2.1/templates/single-lesson-focus.php)
+
+
+v10.2.0 - 2026-08-24
+--------------------
+
+##### New Features
+
++ The sections and lessons list endpoints accept `parent_id` as an alias for the `parent` filter.
++ Added a read-only REST API endpoint for student grades with per-lesson course grade breakdowns, added a readonly grade field to student progress responses, and registered a student grades ability with the WordPress Abilities API.
++ Added time-limited signed download URLs for protected media files, exposed as a download_url field in assignment submission and quiz attempt REST API responses.
++ Added a certificate merge code for the student's display name.
++ REST API: added endpoints for quizzes, quiz questions, quiz attempts (including grading), orders and their transactions, certificate templates, and awarded certificates, with new webhook topics and WordPress Abilities API registration.
+
+##### Updates and Enhancements
+
++ The course students reporting table now sorts by student ID by default instead of by name, avoiding expensive name joins and filesorts on large sites. Columns remain click-sortable.
++ Improved cache miss detection and added expiration times to object cache entries for more reliable behavior on persistent object cache backends.
++ Student search is not limited to the student role.
++ List abilities return an empty list instead of a not-found error for empty collections.
++ Ability input schemas reject unknown parameters instead of silently ignoring them.
++ List abilities omit rendered markup when a raw counterpart is available, reducing payload size.
++ Nested abilities accept id as the parent resource identifier.
++ Section and lesson order is optional on create.
+
+##### Bug Fixes
+
++ Course and membership student exports now honor the boosted export page size, reducing the number of requests required to generate an export file by up to 10x.
++ Course reports and exports no longer bulk-create per-lesson time cache rows in user meta, and an automatic database update removes the zero-value rows previously created this way.
++ Awarded certificates and achievements now fall back to the template's post title when the deprecated title meta value is empty.
++ Fixed course builder deep links so the lesson or quiz settings panel opens on load. [#3328](https://github.com/gocodebox/lifterlms/issues/3328)
++ Fixed course builder tooltips being clipped by the editor sidebar and outline. [#3315](https://github.com/gocodebox/lifterlms/issues/3315)
++ Fixed stale object cache values for core forms, membership-associated posts, student grades, product active-subscription counts, and theme template override directories on sites using a persistent object cache (Redis, Memcached). [#3116](https://github.com/gocodebox/lifterlms/issues/3116)
++ Fixed automatic recurring payment retries never running when a failed payment placed an active order on hold.
++ Fixed media protection block editor labels incorrectly showing "Protect Image" for file, video, and audio blocks.
++ Preserve the authorization hook name passed to media upload.
++ Ability reads default to the edit context, returning complete resource data.
++ Declared and validated the `status` parameter on the REST enrollment update endpoint.
++ Cached student progress is reset when lesson progress is deleted via the REST API and when lessons or sections are trashed, restored, deleted, or moved to a new parent.
++ The lesson REST response emits `complete` for `quiz.progression`, matching the documented schema enum and the accepted input values.
++ Clarified the REST schema documentation for the `meta` field serialization and the enrollment `trigger` default.
++ Ability get and list operations now use the edit context when the caller omits it.
++ Hardened quiz attempt answer retrieval.
++ Lesson quiz updates keep the quiz's lesson association in sync.
++ Abilities return not-found errors from missing resources.
+
+##### Performance Improvements
+
++ Course and membership student exports now count the total result set once instead of re-running the count query on every page of the export.
++ Improved the performance of the Time in Course column on the course students reporting screen and export by computing course totals with a single query, adding a lesson index to the time sessions table, and skipping all per-student queries when a course has no tracked time.
+
+##### Security Fixes
+
++ Additional checks on access plan button output. Thanks [@thaer-assfour](https://github.com/thaer-assfour)!
++ Additional checks on settings save. Thanks [@thaer-assfour](https://github.com/thaer-assfour)!
+
+
+v10.1.1 - 2026-08-11
+--------------------
+
+##### Updates and Enhancements
+
++ Increased entropy used when generating order keys. Thanks [@enterlectury](https://github.com/enterlectury)!
+
+##### Bug Fixes
+
++ Fixed saving when attaching an existing lesson after editing its title or permalink in the Course Builder.
++ Fixed the "View add-on details" tooltip being cut off on the Add-ons screen. [#3301](https://github.com/gocodebox/lifterlms/issues/3301)
++ Fixed access plan details not saving when using the course or membership Save button in the block editor. [#3256](https://github.com/gocodebox/lifterlms/issues/3256), [#3300](https://github.com/gocodebox/lifterlms/issues/3300)
++ Fixed duplicate engagement emails sent to all recipients when multiple emails share the same triggering post.
++ Aligned admin Select2 fields with WordPress 7.0 form control sizing. [#3291](https://github.com/gocodebox/lifterlms/issues/3291)
++ Fixed lesson completion being rejected when the Mark Complete button was clicked the moment the minimum time requirement was reached, before the next time-tracking heartbeat had persisted the elapsed time. [#3295](https://github.com/gocodebox/lifterlms/issues/3295)
++ Prevented a fatal error when cloning a course or creating a course cohort if a cloned lesson or course could not be loaded during prerequisite handling.
+
+##### Developer Notes
+
++ Corrected the REST API student progress `status` property description to reflect the completion status rather than the enrollment status, and noted that the students ability lists LifterLMS students only.
+
+##### Security Fixes
+
++ Additional checks on checkout completion redirects. Thanks [@enterlectury](https://github.com/enterlectury)!
++ Additional checks when creating users during course import. Thanks [@enterlectury](https://github.com/enterlectury)!
++ Additional authorization checks on REST API key and webhook admin actions. Thanks [@enterlectury](https://github.com/enterlectury)!
+
+
+v10.1.0 - 2026-07-31
+--------------------
+
+##### New Features
+
++ Added WordPress Abilities API (WP 6.9+) integration, registering the LifterLMS REST API endpoints for courses, sections, lessons, memberships, access plans, students, enrollments, and student progress as discoverable abilities for AI clients and automation tools.
++ Added a Quizzes subtab to the single course reporting view.
++ Added `wp llms course enrollments <id>` command to list students enrolled in a specific course.
++ Added AI agent usage guide (`docs/ai-agents.md`) for CLI with patterns for Claude Code, Cursor, Codex, and similar tools.
++ Added `wp llms course content <id>` command to retrieve course structure (sections and lessons) in a single call.
++ Added course and membership selection to the Pricing Table block. [#3239](https://github.com/gocodebox/lifterlms/issues/3239)
++ Added a HelpScout help beacon to the LifterLMS admin screens.
++ Lesson time tracking and minimum time required on lesson enforcement.
++ Added an accessible expand control on quiz attempt results so students can discover answer details and clarifications.
+
+##### Updates and Enhancements
+
++ Adding quiz ID to the lesson listing in the Course Builder. [#3024](https://github.com/gocodebox/lifterlms/issues/3024)
++ Bundled lifterlms-blocks, lifterlms-cli, lifterlms-helper, lifterlms-rest, and banner-notifications directly into core; standalone copies are no longer released separately.
++ Limited the pricing table to a maximum of 3 access plan columns per row, using 2 columns when there are exactly 4 plans. [#3288](https://github.com/gocodebox/lifterlms/issues/3288)
++ Added the `wp-element-button` class to front-end buttons (pricing tables, checkout, registration, quizzes, dashboard, certificates) so they inherit theme button styling.
++ Increased the voucher admin "Uses" field width so redemption counts with more than two digits are readable.
+
+##### Bug Fixes
+
++ Fixed media library attachment detail screen incorrectly showing course-protected files as protected by an assignment submission.
++ Fixed media protection URL rewrite failing when a persistent object cache is enabled. Thanks [@faisalahammad](https://github.com/faisalahammad)!
++ Added ABSPATH direct file access protection guards. Thanks [@faisalahammad](https://github.com/faisalahammad)!
++ Switched the "Add New Plan" access plan dialog to full screen in the editor.
++ Fixed course titles showing HTML character codes in block settings. [#3239](https://github.com/gocodebox/lifterlms/issues/3239)
++ Made the course selection dropdown in course blocks searchable. [#3239](https://github.com/gocodebox/lifterlms/issues/3239)
++ Fixed reporting stat tiles becoming misaligned depending on the number and height of tiles shown.
++ Fixed course, section, lesson, and quiz titles containing quotes or HTML characters displaying incorrectly in the course builder.
++ Fixed the appearance of the custom fields notice on the forms screen under WordPress 7.0. [#3161](https://github.com/gocodebox/lifterlms/issues/3161)
++ Fixed the parent course lookup when setting up lesson data. Thanks [@soydiloreto](https://github.com/soydiloreto)! [#3230](https://github.com/gocodebox/lifterlms/issues/3230)
++ Fixed multi-line quiz question spacing and accessibility on the front end. [#3286](https://github.com/gocodebox/lifterlms/issues/3286)
++ Fixed LifterLMS buttons in the block editor preview inheriting WordPress admin button styles instead of theme button styles.
+
+##### Developer Notes
+
++ Corrected the docblocks for `get_course()` and `get_lesson()` so the documented `$the_course`/`$the_lesson` and `$args` parameters match the `LLMS_Course` and `LLMS_Lesson` constructors they forward to. [#2175](https://github.com/gocodebox/lifterlms/issues/2175)
+
+##### Security Fixes
+
++ Additional checks on content restriction in feeds.
++ Hardened database queries in the voucher and lesson handler classes.
++ Improved redirect handling in content restriction and lesson completion.
++ Improved redirect handling in the template loader and lesson progression controller.
+
+##### Updated Templates
+
++ [templates/admin/reporting/tabs/courses/overview.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/admin/reporting/tabs/courses/overview.php)
++ [templates/admin/reporting/tabs/courses/quizzes.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/admin/reporting/tabs/courses/quizzes.php)
++ [templates/admin/reporting/tabs/memberships/overview.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/admin/reporting/tabs/memberships/overview.php)
++ [templates/admin/reporting/tabs/quizzes/attempt.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/admin/reporting/tabs/quizzes/attempt.php)
++ [templates/admin/reporting/tabs/quizzes/overview.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/admin/reporting/tabs/quizzes/overview.php)
++ [templates/admin/reporting/tabs/students/courses-course.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/admin/reporting/tabs/students/courses-course.php)
++ [templates/admin/reporting/tabs/students/information.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/admin/reporting/tabs/students/information.php)
++ [templates/certificates/actions.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/certificates/actions.php)
++ [templates/content-single-question.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/content-single-question.php)
++ [templates/course/complete-lesson-link.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/course/complete-lesson-link.php)
++ [templates/lesson/minimum-time.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/lesson/minimum-time.php)
++ [templates/myaccount/dashboard-section.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/myaccount/dashboard-section.php)
++ [templates/myaccount/form-redeem-voucher.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/myaccount/form-redeem-voucher.php)
++ [templates/myaccount/my-grades.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/myaccount/my-grades.php)
++ [templates/myaccount/my-orders.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/myaccount/my-orders.php)
++ [templates/myaccount/view-order-transactions.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/myaccount/view-order-transactions.php)
++ [templates/product/access-plan-button.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/product/access-plan-button.php)
++ [templates/product/free-enroll-form.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/product/free-enroll-form.php)
++ [templates/quiz/results-attempt-questions-list.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/quiz/results-attempt-questions-list.php)
++ [templates/quiz/start-button.php](https://github.com/gocodebox/lifterlms/blob/10.1.0/templates/quiz/start-button.php)
+
+
+v10.0.10 - 2026-07-06
+---------------------
+
+##### Security Fixes
+
++ Additional sanitization of pricing display markup. Thanks Mustafa Ahmed!
++ Additional checks on post search AJAX requests. Thanks [@devploit](https://github.com/devploit)!
+
+
+v10.0.9 - 2026-06-29
+--------------------
+
+##### Bug Fixes
+
++ Fixed the "Add New Plan" access plan dialog not scrolling within the block editor meta boxes area in WordPress 7.0.
+
+##### Security Fixes
+
++ Additional checks when starting a quiz. Thanks [@Civitasmass](https://github.com/Civitasmass)!
++ Additional checks on the add-ons management screen.
++ Additional checks when authenticating REST API requests.
+
+
+v10.0.8 - 2026-06-25
+--------------------
+
+##### Security Fixes
+
++ Additional checks during checkout order creation. Thanks [@0xEr3n](https://github.com/0xEr3n)!
++ Additional checks when creating users during course and membership imports. Thanks [@0xEr3n](https://github.com/0xEr3n)!
++ Additional checks on the data saved when submitting account and registration forms. Thanks [@0xEr3n](https://github.com/0xEr3n)!
+
+
+v10.0.7 - 2026-06-23
+--------------------
+
+##### Performance Improvements
+
++ Anonymous visitors no longer receive a LifterLMS session cookie until session data is actually written (an applied coupon, a queued notice, etc.), so otherwise-anonymous page views stay eligible for full-page caching instead of being skipped by the page cache. [#3210](https://github.com/gocodebox/lifterlms/issues/3210)
+
+##### Security Fixes
+
++ Additional checks in the course builder when associating protected media.
++ Improved validation of submitted filenames in the admin table export workflow. Thanks [Duy Tran](https://mrdarkroot.github.io/)!
++ Additional checks on lesson progression form submissions. Thanks [@0xEr3n](https://github.com/0xEr3n)!
+
+##### Updated Templates
+
++ [templates/course/complete-lesson-link.php](https://github.com/gocodebox/lifterlms/blob/10.0.7/templates/course/complete-lesson-link.php)
+
+
+v10.0.6 - 2026-06-19
+--------------------
+
+##### Developer Notes
+
++ Additional E2E tests.
+
+##### Security Fixes
+
++ Additional check when updating a quiz question. Thanks [@0xEr3n](https://github.com/0xEr3n)!
+
+
 v10.0.5 - 2026-06-08
 --------------------
 

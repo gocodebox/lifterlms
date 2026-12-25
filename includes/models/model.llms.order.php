@@ -108,6 +108,15 @@ class LLMS_Order extends LLMS_Post_Model {
 	protected $model_post_type = 'order';
 
 	/**
+	 * Transaction totals cached for the current request, keyed by order ID, then total type.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @var array
+	 */
+	private static $transaction_totals = array();
+
+	/**
 	 * Meta properties.
 	 *
 	 * @var array
@@ -152,6 +161,7 @@ class LLMS_Order extends LLMS_Post_Model {
 		'coupon_type'          => 'text',
 		'coupon_used'          => 'text',
 		'currency'             => 'text',
+		'has_transaction'      => 'yesno',
 		'on_sale'              => 'text',
 		'order_key'            => 'text',
 		'order_type'           => 'text',
@@ -520,7 +530,7 @@ class LLMS_Order extends LLMS_Post_Model {
 		 * @param string     $order_key The generated order key.
 		 * @param LLMS_Order $order_key Order object.
 		 */
-		return apply_filters( 'lifterlms_generate_order_key', uniqid( 'order-' ), $this );
+		return apply_filters( 'lifterlms_generate_order_key', 'order-' . wp_generate_password( 32, false ), $this );
 	}
 
 	/**
@@ -568,6 +578,34 @@ class LLMS_Order extends LLMS_Post_Model {
 		}
 
 		return apply_filters( 'llms_order_get_access_expiration_date', $ret, $this, $format );
+	}
+
+	/**
+	 * Get a label describing when the order's access expires.
+	 *
+	 * @since 11.1.0
+	 *
+	 * @param string $format Optional. Date format. Defaults to the site's date format.
+	 * @return string "Expires: {date}" or "Expired: {date}" for limited access, otherwise the
+	 *                non-date value of `get_access_expiration_date()`, such as "Lifetime Access".
+	 */
+	public function get_access_expiration_label( $format = '' ) {
+
+		$expires = $this->get_access_expiration_date( 'U' );
+
+		if ( ! is_numeric( $expires ) ) {
+			return $expires;
+		}
+
+		$date = date_i18n( $format ? $format : get_option( 'date_format' ), $expires );
+
+		if ( $expires < llms_current_time( 'timestamp' ) ) {
+			/* translators: %s: date when access expired */
+			return sprintf( _x( 'Expired: %s', 'access plan expiration', 'lifterlms' ), $date );
+		}
+
+		/* translators: %s: date when access expires */
+		return sprintf( _x( 'Expires: %s', 'access plan expiration', 'lifterlms' ), $date );
 	}
 
 	/**
@@ -1031,7 +1069,7 @@ class LLMS_Order extends LLMS_Post_Model {
 	public function get_transaction_total( $type = 'amount' ) {
 
 		// Check the cache.
-		static $cache = array();
+		$cache = &self::$transaction_totals;
 		if ( isset( $cache[ $this->get( 'id' ) ] )
 			&& isset( $cache[ $this->get( 'id' ) ][ $type ] ) ) {
 			return $cache[ $this->get( 'id' ) ][ $type ];
@@ -1081,6 +1119,62 @@ class LLMS_Order extends LLMS_Post_Model {
 		$cache[ $this->get( 'id' ) ][ $type ] = floatval( $grosse );
 
 		return $cache[ $this->get( 'id' ) ][ $type ];
+	}
+
+	/**
+	 * Load the transaction totals of several orders with one query.
+	 *
+	 * Fills the cache read by {@see LLMS_Order::get_transaction_total()} with the same totals
+	 * it would compute order by order, so a list of orders can show revenue without two
+	 * queries per order. Orders already in the cache are skipped.
+	 *
+	 * @since 11.1.3
+	 *
+	 * @param int[] $order_ids WP_Post IDs of the orders.
+	 * @return void
+	 */
+	public static function prime_transaction_totals( $order_ids ) {
+
+		$order_ids = array_diff( array_unique( array_map( 'absint', $order_ids ) ), array( 0 ), array_keys( self::$transaction_totals ) );
+		if ( ! $order_ids ) {
+			return;
+		}
+
+		global $wpdb;
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT m1.meta_value AS order_id,
+					SUM( CASE WHEN m2.meta_key = '_llms_amount' THEN m2.meta_value END ) AS amount,
+					SUM( CASE WHEN m2.meta_key = '_llms_refund_amount' AND p.post_status = 'llms-txn-refunded' THEN m2.meta_value END ) AS refund_amount
+				FROM $wpdb->posts AS p
+				INNER JOIN $wpdb->postmeta AS m1 ON m1.post_id = p.ID
+				INNER JOIN $wpdb->postmeta AS m2 ON m2.post_id = p.ID
+				WHERE p.post_type = 'llms_transaction'
+				  AND p.post_status IN ( 'llms-txn-refunded', 'llms-txn-succeeded' )
+				  AND m1.meta_key = '_llms_order_id'
+				  AND m1.meta_value IN ( " . implode( ', ', array_fill( 0, count( $order_ids ), '%d' ) ) . " )
+				  AND m2.meta_key IN ( '_llms_amount', '_llms_refund_amount' )
+				GROUP BY m1.meta_value;",
+				$order_ids
+			)
+		); // db call ok; no-cache ok.
+
+		$totals = array_fill_keys(
+			$order_ids,
+			array(
+				'amount'        => 0.0,
+				'refund_amount' => 0.0,
+			)
+		);
+		foreach ( $rows as $row ) {
+			$order_id = absint( $row->order_id );
+			if ( isset( $totals[ $order_id ] ) ) {
+				$totals[ $order_id ]['amount']        += floatval( $row->amount );
+				$totals[ $order_id ]['refund_amount'] += floatval( $row->refund_amount );
+			}
+		}
+
+		self::$transaction_totals = $totals + self::$transaction_totals;
 	}
 
 	/**
@@ -1746,15 +1840,20 @@ class LLMS_Order extends LLMS_Post_Model {
 
 		$timestamp = current_time( 'timestamp' ) + $current_rule['delay'];
 
-		$this->set_date( 'next_payment', date_i18n( 'Y-m-d H:i:s', $timestamp ) );
+		/**
+		 * The status must be set before scheduling the retry: transitioning an active order to on-hold
+		 * fires `LLMS_Controller_Orders::error_order()`, which unschedules pending recurring payments
+		 * and would cancel a retry scheduled prior to the status change.
+		 */
 		$this->set_status( $current_rule['status'] );
+		$this->set_date( 'next_payment', date_i18n( 'Y-m-d H:i:s', $timestamp ) );
 		$this->set( 'last_retry_rule', $current_rule_index );
 
 		$this->add_note(
 			sprintf(
 				// Translators: %s = next attempt date.
 				esc_html__( 'Automatic retry attempt scheduled for %s', 'lifterlms' ),
-				date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp )
+				date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp )
 			)
 		);
 
@@ -1825,6 +1924,14 @@ class LLMS_Order extends LLMS_Post_Model {
 		$txn->set( 'payment_gateway', $payment_gateway );
 		$txn->set( 'payment_type', $payment_type );
 		$txn->set( 'status', $status );
+
+		// Flag the order as having at least one transaction so reporting queries can
+		// cheaply exclude it from the "transaction-less orders" set via an indexed
+		// `NOT EXISTS` lookup (see LLMS_Table_Orders_Transactions). Guarded to avoid a
+		// redundant write on every recurring charge.
+		if ( 'yes' !== $this->get( 'has_transaction' ) ) {
+			$this->set( 'has_transaction', 'yes' );
+		}
 
 		return $txn;
 	}

@@ -296,7 +296,18 @@ ul.llms-importable-courses {
 		}
 
 		&.current {
+			border-bottom-color: #ccc;
 			font-weight: 700;
+
+			// Fill the bar only up to the current step's marker.
+			&:before {
+				border-bottom: 4px solid $color-brand-blue;
+				bottom: -4px;
+				content: '';
+				left: 0;
+				position: absolute;
+				width: 50%;
+			}
 
 			&:after {
 				background: #fff;

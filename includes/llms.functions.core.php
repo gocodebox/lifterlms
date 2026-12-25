@@ -28,6 +28,7 @@ require_once 'functions/llms.functions.currency.php';
 require_once 'functions/llms.functions.log.php';
 require_once 'functions/llms.functions.notice.php';
 require_once 'functions/llms.functions.order.php';
+require_once 'functions/llms-functions-customer.php';
 require_once 'functions/llms.functions.page.php';
 require_once 'functions/llms.functions.person.php';
 require_once 'functions/llms.functions.privacy.php';
@@ -455,20 +456,34 @@ function llms_get_engagement_triggers() {
 	return apply_filters(
 		'lifterlms_engagement_triggers',
 		array(
-			'user_registration'      => __( 'Student creates a new account', 'lifterlms' ),
-			'access_plan_purchased'  => __( 'Student Purchases an Access Plan', 'lifterlms' ),
-			'course_enrollment'      => __( 'Student enrolls in a course', 'lifterlms' ),
-			'course_purchased'       => __( 'Student purchases a course', 'lifterlms' ),
-			'course_completed'       => __( 'Student completes a course', 'lifterlms' ),
-			// 'days_since_login' => __( 'Days since user last logged in', 'lifterlms' ), // @todo.
-			'lesson_completed'       => __( 'Student completes a lesson', 'lifterlms' ),
-			'quiz_completed'         => __( 'Student completes a quiz', 'lifterlms' ),
-			'quiz_passed'            => __( 'Student passes a quiz', 'lifterlms' ),
-			'quiz_failed'            => __( 'Student fails a quiz', 'lifterlms' ),
-			'section_completed'      => __( 'Student completes a section', 'lifterlms' ),
-			'course_track_completed' => __( 'Student completes a course track', 'lifterlms' ),
-			'membership_enrollment'  => __( 'Student enrolls in a membership', 'lifterlms' ),
-			'membership_purchased'   => __( 'Student purchases a membership', 'lifterlms' ),
+			'user_registration'               => __( 'Student creates a new account', 'lifterlms' ),
+			'access_plan_purchased'           => __( 'Student Purchases an Access Plan', 'lifterlms' ),
+			'course_enrollment'               => __( 'Student enrolls in a course', 'lifterlms' ),
+			'course_purchased'                => __( 'Student purchases a course', 'lifterlms' ),
+			'course_completed'                => __( 'Student completes a course', 'lifterlms' ),
+			'course_progress'                 => __( 'Student reaches a percentage of course completion', 'lifterlms' ),
+			'course_grade_below'              => __( 'Student completes a course with a grade below a percentage', 'lifterlms' ),
+			'lesson_completed'                => __( 'Student completes a lesson', 'lifterlms' ),
+			'quiz_completed'                  => __( 'Student completes a quiz', 'lifterlms' ),
+			'quiz_passed'                     => __( 'Student passes a quiz', 'lifterlms' ),
+			'quiz_failed'                     => __( 'Student fails a quiz', 'lifterlms' ),
+			'quiz_failed_multiple'            => __( 'Student fails a quiz multiple times', 'lifterlms' ),
+			'section_completed'               => __( 'Student completes a section', 'lifterlms' ),
+			'course_track_completed'          => __( 'Student completes a course track', 'lifterlms' ),
+			'membership_enrollment'           => __( 'Student enrolls in a membership', 'lifterlms' ),
+			'membership_purchased'            => __( 'Student purchases a membership', 'lifterlms' ),
+			'course_enrollment_cancelled'     => __( "Student's course enrollment is cancelled", 'lifterlms' ),
+			'course_enrollment_expired'       => __( "Student's course enrollment expires", 'lifterlms' ),
+			'membership_enrollment_cancelled' => __( "Student's membership enrollment is cancelled", 'lifterlms' ),
+			'membership_enrollment_expired'   => __( "Student's membership enrollment expires", 'lifterlms' ),
+			'order_failed'                    => __( "Student's order fails", 'lifterlms' ),
+			'order_refunded'                  => __( "Student's order is refunded", 'lifterlms' ),
+			'order_cancelled'                 => __( "Student's order is cancelled", 'lifterlms' ),
+			'days_since_login'                => __( 'Student has not logged in for a number of days', 'lifterlms' ),
+			'course_inactivity'               => __( 'Student has no progress in a course for a number of days', 'lifterlms' ),
+			'course_never_started'            => __( 'Student has not started a course a number of days after enrolling', 'lifterlms' ),
+			'course_completion_deadline'      => __( 'Student has not completed a course a number of days after enrolling', 'lifterlms' ),
+			'quiz_attempt_abandoned'          => __( 'Student leaves a quiz attempt incomplete for a number of days', 'lifterlms' ),
 		)
 	);
 }
@@ -483,6 +498,47 @@ function llms_get_engagement_triggers() {
  */
 function llms_current_user_can_edit_product( $product_id ) {
 	return current_user_can( 'edit_course', $product_id ) || current_user_can( 'edit_membership', $product_id );
+}
+
+/**
+ * Verify if the current user can create, edit, or delete the access plans of the given product (course or membership).
+ *
+ * The user must be able to edit the product and must have the `manage_access_plans` capability.
+ * When the "Allow instructors to manage access plans" setting is enabled instructors can also create, edit,
+ * and delete access plans, and instructor's assistants, who cannot create or delete courses and memberships,
+ * can only edit existing ones.
+ *
+ * @since [version]
+ *
+ * @param int    $product_id WP_Post ID of the course or membership.
+ * @param string $action     Optional. Action to check: "create", "edit", or "delete". Default "edit".
+ * @return bool
+ */
+function llms_current_user_can_manage_access_plans( $product_id, $action = 'edit' ) {
+
+	$can_manage = llms_current_user_can_edit_product( $product_id );
+
+	if ( $can_manage && ! current_user_can( 'manage_access_plans' ) ) {
+
+		$can_manage = current_user_can( 'lifterlms_instructor' ) && llms_parse_bool( get_option( 'lifterlms_instructors_manage_access_plans', 'no' ) );
+
+		// Creating and deleting plans follows the role's capabilities for the product's post type.
+		if ( $can_manage && 'edit' !== $action ) {
+			$caps       = get_post_type_object( get_post_type( $product_id ) )->cap;
+			$can_manage = current_user_can( 'create' === $action ? $caps->create_posts : $caps->delete_posts );
+		}
+	}
+
+	/**
+	 * Filters whether the current user can manage the access plans of a product.
+	 *
+	 * @since [version]
+	 *
+	 * @param bool   $can_manage Whether the current user can manage the access plans.
+	 * @param int    $product_id WP_Post ID of the course or membership.
+	 * @param string $action     Action being checked: "create", "edit", or "delete".
+	 */
+	return (bool) apply_filters( 'llms_current_user_can_manage_access_plans', $can_manage, $product_id, $action );
 }
 
 /**
@@ -1210,7 +1266,7 @@ function llms_php_error_constant_to_code( $code ) {
 		E_USER_ERROR        => 'E_USER_ERROR', // 256.
 		E_USER_WARNING      => 'E_USER_WARNING', // 512.
 		E_USER_NOTICE       => 'E_USER_NOTICE', // 1024.
-		E_STRICT            => 'E_STRICT', // 2048.
+		2048                => 'E_STRICT', // Referencing the E_STRICT constant is deprecated as of PHP 8.4.
 		E_RECOVERABLE_ERROR => 'E_RECOVERABLE_ERROR', // 4096.
 		E_DEPRECATED        => 'E_DEPRECATED', // 8192.
 		E_USER_DEPRECATED   => 'E_USER_DEPRECATED', // 16384.

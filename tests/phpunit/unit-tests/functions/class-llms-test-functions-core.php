@@ -237,6 +237,22 @@ class LLMS_Test_Functions_Core extends LLMS_UnitTestCase {
 	}
 
 	/**
+	 * Normalize HTML output that differs between libxml2 versions.
+	 *
+	 * libxml2 < 2.14 wraps bare body text in an implied `<p>` element and encodes non-ASCII characters
+	 * as entities, while newer versions don't add the `<p>` and may output the characters as UTF-8.
+	 *
+	 * @since 11.1.0
+	 *
+	 * @param string $html HTML string.
+	 * @return string
+	 */
+	private function normalize_dom_html( $html ) {
+		$html = preg_replace( '#<body><p>(.*)</p></body>#s', '<body>$1</body>', $html );
+		return html_entity_decode( $html, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	}
+
+	/**
 	 * Test llms_get_dom_document()
 	 *
 	 * @since 4.7.0
@@ -253,12 +269,14 @@ class LLMS_Test_Functions_Core extends LLMS_UnitTestCase {
 		 *
 		 * First value is the input string & the second value is the expected output string.
 		 *
+		 * Output is compared with `normalize_dom_html()` so the test passes with any libxml2 version.
+		 *
 		 * @var array[]
 		 */
 		$tests = array(
 			array(
 				'simple text string',
-				'<p>simple text string</p>',
+				'simple text string',
 			),
 			array(
 				'<h1>html text string</h1><br><div class="test"><em>wow!</em></div>',
@@ -266,11 +284,11 @@ class LLMS_Test_Functions_Core extends LLMS_UnitTestCase {
 			),
 			array(
 				'Ḷ𝝄𝔯𝚎ɱ ĭ𝓹ᵴǘɱ ժөḻ𝝈ɍ 𝘀𝗂ᴛ.',
-				'<p>&#7734;&#120644;&#120111;&#120462;&#625; &#301;&#120057;&#7540;&#472;&#625; &#1386;&#1257;&#7739;&#120648;&#589; &#120320;&#120258;&#7451;.</p>',
+				'&#7734;&#120644;&#120111;&#120462;&#625; &#301;&#120057;&#7540;&#472;&#625; &#1386;&#1257;&#7739;&#120648;&#589; &#120320;&#120258;&#7451;.',
 			),
 			array(
 				'Contains &mdash; Char Codes and special – !',
-				'<p>Contains &mdash; Char Codes and special &ndash; !</p>',
+				'Contains &mdash; Char Codes and special &ndash; !',
 			),
 			array(
 				'<!DOCTYPE html><html lang="en-US"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width" /></head><body>And &gt;>&gt; a <b>full</b> HTML docum𝞔nt!</body></html>',
@@ -283,7 +301,7 @@ class LLMS_Test_Functions_Core extends LLMS_UnitTestCase {
 
 			$dom = llms_get_dom_document( $test[0] );
 			$this->assertTrue( $dom instanceof DOMDocument, $test[1] );
-			$this->assertStringContainsString( sprintf( '<body>%s</body></html>', $test[1] ), $dom->saveHTML() );
+			$this->assertStringContainsString( $this->normalize_dom_html( sprintf( '<body>%s</body></html>', $test[1] ) ), $this->normalize_dom_html( $dom->saveHTML() ) );
 
 		}
 
@@ -294,7 +312,7 @@ class LLMS_Test_Functions_Core extends LLMS_UnitTestCase {
 
 			$dom = llms_get_dom_document( $test[0] );
 			$this->assertTrue( $dom instanceof DOMDocument, $test[1] );
-			$this->assertStringContainsString( sprintf( '<body>%s</body></html>', $test[1] ), $dom->saveHTML() );
+			$this->assertStringContainsString( $this->normalize_dom_html( sprintf( '<body>%s</body></html>', $test[1] ) ), $this->normalize_dom_html( $dom->saveHTML() ) );
 
 		}
 
@@ -948,7 +966,7 @@ class LLMS_Test_Functions_Core extends LLMS_UnitTestCase {
 			E_USER_ERROR        => 'E_USER_ERROR',
 			E_USER_WARNING      => 'E_USER_WARNING',
 			E_USER_NOTICE       => 'E_USER_NOTICE',
-			E_STRICT            => 'E_STRICT',
+			2048                => 'E_STRICT', // Referencing the E_STRICT constant is deprecated as of PHP 8.4.
 			E_RECOVERABLE_ERROR => 'E_RECOVERABLE_ERROR',
 			E_DEPRECATED        => 'E_DEPRECATED',
 			E_USER_DEPRECATED   => 'E_USER_DEPRECATED',
@@ -1072,6 +1090,75 @@ class LLMS_Test_Functions_Core extends LLMS_UnitTestCase {
 		$this->assertEquals( 'ya.',     llms_trim_string( 'yasssss', 3, '.' ) );
 		$this->assertEquals( 'yassss$', llms_trim_string( 'yassss$s', 7, '' ) );
 
+	}
+
+	/**
+	 * Test llms_current_user_can_manage_access_plans().
+	 *
+	 * @return void
+	 */
+	public function test_llms_current_user_can_manage_access_plans() {
+
+		$instructor = $this->factory->user->create( array( 'role' => 'instructor' ) );
+		$assistant  = $this->factory->user->create( array( 'role' => 'instructors_assistant' ) );
+		$course     = $this->factory->course->create( array( 'sections' => 0, 'post_author' => $instructor ) );
+		llms_get_post( $course )->set_instructors( array( array( 'id' => $instructor ), array( 'id' => $assistant ) ) );
+		$other = $this->factory->course->create( array( 'sections' => 0 ) );
+
+		$users = array(
+			'admin'      => $this->factory->user->create( array( 'role' => 'administrator' ) ),
+			'manager'    => $this->factory->user->create( array( 'role' => 'lms_manager' ) ),
+			'instructor' => $instructor,
+			'assistant'  => $assistant,
+			'student'    => $this->factory->user->create( array( 'role' => 'student' ) ),
+		);
+
+		$expected = array(
+			'no'  => array( 'admin' => true, 'manager' => true, 'instructor' => false, 'assistant' => false, 'student' => false ),
+			'yes' => array( 'admin' => true, 'manager' => true, 'instructor' => true, 'assistant' => true, 'student' => false ),
+		);
+
+		foreach ( $expected as $option => $results ) {
+			update_option( 'lifterlms_instructors_manage_access_plans', $option );
+			foreach ( $results as $user => $can ) {
+				wp_set_current_user( $users[ $user ] );
+				$this->assertSame( $can, llms_current_user_can_manage_access_plans( $course ), "{$user} with setting {$option}" );
+			}
+		}
+
+		// A missing option behaves like the setting's "no" default.
+		delete_option( 'lifterlms_instructors_manage_access_plans' );
+		wp_set_current_user( $instructor );
+		$this->assertFalse( llms_current_user_can_manage_access_plans( $course ), 'instructor with no option' );
+		update_option( 'lifterlms_instructors_manage_access_plans', 'yes' );
+
+		// With the setting on, assistants can edit plans but cannot create or delete them.
+		foreach ( array( 'create', 'delete' ) as $action ) {
+			foreach ( array_merge( $expected['yes'], array( 'assistant' => false ) ) as $user => $can ) {
+				wp_set_current_user( $users[ $user ] );
+				$this->assertSame( $can, llms_current_user_can_manage_access_plans( $course, $action ), "{$user} {$action}" );
+			}
+		}
+
+		// Same for memberships.
+		$membership = $this->factory->membership->create( array( 'post_author' => $instructor ) );
+		llms_get_post( $membership )->set_instructors( array( array( 'id' => $instructor ), array( 'id' => $assistant ) ) );
+		foreach ( array( 'create', 'edit', 'delete' ) as $action ) {
+			wp_set_current_user( $instructor );
+			$this->assertTrue( llms_current_user_can_manage_access_plans( $membership, $action ) );
+			wp_set_current_user( $assistant );
+			$this->assertSame( 'edit' === $action, llms_current_user_can_manage_access_plans( $membership, $action ) );
+		}
+
+		// Instructors never manage the plans of a course they cannot edit.
+		wp_set_current_user( $instructor );
+		$this->assertFalse( llms_current_user_can_manage_access_plans( $other ) );
+
+		// The result can be filtered.
+		add_filter( 'llms_current_user_can_manage_access_plans', '__return_false' );
+		wp_set_current_user( $users['admin'] );
+		$this->assertFalse( llms_current_user_can_manage_access_plans( $course ) );
+		remove_filter( 'llms_current_user_can_manage_access_plans', '__return_false' );
 	}
 
 }

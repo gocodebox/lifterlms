@@ -188,3 +188,8 @@ Form Styles
 		max-width: 100%;
 	}
 }
+
+// Search control menus rendered on <body> (award certificate modal) sit above the modal so they are not cut off.
+body .llms-search-control__menu-portal {
+	z-index: 100001;
+}
