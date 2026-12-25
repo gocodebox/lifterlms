@@ -1,0 +1,5 @@
+significance: patch
+type: fixed
+entry: "Fixed recurring payment dates shifting after a site timezone change, which could cause a trial order to be charged twice on the same day."
+links:
+  - "#2889"
