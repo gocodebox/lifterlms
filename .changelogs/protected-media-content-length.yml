@@ -1,0 +1,5 @@
+significance: patch
+type: fixed
+entry: Fixed protected media files failing to load on some servers when the web server, instead of PHP, delivers the file.
+links:
+  - "#3640"

@@ -902,6 +902,7 @@ class LLMS_Media_Protector {
 	 * {@see https://developer.mozilla.org/en-US/docs/Web/HTTP/Range_requests HTTP range requests}.
 	 *
 	 * @since 7.7.0
+	 * @since [version] Send the `Content-Length` header here instead of in {@see LLMS_Media_Protector::send_headers()}.
 	 *
 	 * @param string $file_name The file path and name.
 	 * @return void
@@ -913,6 +914,12 @@ class LLMS_Media_Protector {
 
 		// Tell the HTTP client that we do not handle HTTP range requests.
 		header( 'Accept-Ranges: none' );
+
+		// Only send the length when PHP outputs the file. When the HTTP server sends the file, PHP's response is empty.
+		$file_size = @filesize( $file_name ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( $file_size ) {
+			header( "Content-Length: $file_size" );
+		}
 
 		// Turn off all output buffers to avoid running out of memory with large files.
 		// @see https://www.php.net/readfile#refsect1-function.readfile-notes.
@@ -1127,6 +1134,7 @@ class LLMS_Media_Protector {
 	 * Send headers for the download.
 	 *
 	 * @since 7.7.0
+	 * @since [version] No longer sends the `Content-Length` header, which is wrong when the HTTP server sends the file.
 	 *
 	 * @param string $file_name The file path and name.
 	 * @param int    $media_id  The post ID of the media file.
@@ -1143,7 +1151,6 @@ class LLMS_Media_Protector {
 		$content_type = $media_file->post_mime_type;
 
 		header( "Content-Type: $content_type" );
-		header( "Content-Length: $file_size" );
 		header( 'X-Robots-Tag: noindex, nofollow', true );
 	}
 
